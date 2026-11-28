@@ -145,3 +145,94 @@ test('drag badan trendline di M5 tidak membuang waktu ujung yang di luar data', 
   expect(r.after[0]).toBe(info.before[0]);
   assertNoPageErrors(page);
 });
+
+// ---- cakupan tool lain (#240 hanya diuji dgn trendline) ----
+// BAR_ANCHOR (garis vertikal, long/short position) diparkir lewat jalur berbeda (tsToFracIndex,
+// bukan barIdxAt+centerVt), jadi wajib diuji sendiri. rect & fib mewakili tool sub-bar lain.
+// `mk(li)` → titik H1 yang SELURUHNYA lebih tua dari jendela M5 (~41 jam = 41 bar H1).
+const TOOLS = {
+  verticalStraightLine: 'li=>[{dataIndex:li-300,value:1.1}]',
+  longPosition:
+    'li=>{const L=li-300,R=li-285;return[{dataIndex:L,value:1.1},{dataIndex:R,value:1.11},{dataIndex:R,value:1.095},{dataIndex:L,value:1.11},{dataIndex:L,value:1.095},{dataIndex:R,value:1.1}]}',
+  shortPosition:
+    'li=>{const L=li-300,R=li-285;return[{dataIndex:L,value:1.1},{dataIndex:R,value:1.09},{dataIndex:R,value:1.105},{dataIndex:L,value:1.09},{dataIndex:L,value:1.105},{dataIndex:R,value:1.1}]}',
+  rect: 'li=>[{dataIndex:li-300,value:1.10},{dataIndex:li-250,value:1.12}]',
+  fibonacciLine: 'li=>[{dataIndex:li-300,value:1.10},{dataIndex:li-250,value:1.12}]',
+};
+
+for (const [tool, mkPts] of Object.entries(TOOLS)) {
+  for (const [step, code] of Object.entries(STEPS)) {
+    test(`${tool}: H1→M5→H1 (${step}) waktu titik utuh`, async ({ page }) => {
+      await gotoApp(page);
+      await setupWindows(page);
+      const r = await page.evaluate(
+        async ({ tool, mkPts, code }) => {
+          const li = revealed('H1').length - 1;
+          const id = chart.createOverlay({ name: tool, points: eval(mkPts)(li) });
+          drawIds.push(id);
+          render(true);
+          const saved = () => serializeDraws()[0].points.map((p) => p.vt);
+          const before = saved();
+          await switchTF('M5');
+          eval(code);
+          const onM5 = saved();
+          // tergambar di luar layar kiri (indeks < 0), bukan ditumpuk di bar pertama M5
+          const o = chart.getOverlayById(drawIds[0]);
+          const x0 = idxToPx(0);
+          const xs = o.points.map((p) => (p.timestamp != null ? tsToPx(p.timestamp) : idxToPx(p.dataIndex)));
+          await switchTF('H1');
+          render(true);
+          return { before, onM5, after: saved(), xs, x0 };
+        },
+        { tool, mkPts, code }
+      );
+      expect(r.onM5, 'waktu titik berubah selama di M5').toEqual(r.before);
+      expect(r.after, 'kembali ke H1, objek pindah tempat').toEqual(r.before);
+      for (const x of r.xs) expect(x, 'titik ditumpuk di bar pertama M5').toBeLessThan(r.x0);
+      assertNoPageErrors(page);
+    });
+  }
+}
+
+// Kotak posisi yang ujung kirinya di luar data M5 tapi ujung kanannya tampak: menyeret badannya
+// dulu menulis ulang timestamp ujung kiri ke bar pertama M5 (klinecharts drag badan).
+test('drag badan long position di M5 tak membuang waktu sisi kiri yang di luar data', async ({ page }) => {
+  await gotoApp(page);
+  await setupWindows(page);
+  const info = await page.evaluate(async () => {
+    const li = revealed('H1').length - 1, L = li - 300, R = li - 3;
+    const pts = [
+      { dataIndex: L, value: 1.1 }, { dataIndex: R, value: 1.104 }, { dataIndex: R, value: 1.098 },
+      { dataIndex: L, value: 1.104 }, { dataIndex: L, value: 1.098 }, { dataIndex: R, value: 1.1 },
+    ];
+    const id = chart.createOverlay(Object.assign({ name: 'longPosition', points: pts }, delHooks()));
+    drawIds.push(id);
+    render(true);
+    const before = serializeDraws()[0].points.map((p) => p.vt);
+    await switchTF('M5');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { id, before };
+  });
+  const rect = await chartRect(page);
+  const obj = (await overlays(page)).find((o) => o.id === info.id);
+  const px = await toPixels(page, obj.points);
+  // di dalam kotak TP (antara entry & TP), sedikit di kiri sisi kanan yang tampak
+  const spot = { x: px[1].x - 40, y: (px[0].y + px[1].y) / 2 };
+  expect(spot.x, 'sisi kanan kotak harus tampak').toBeGreaterThan(rect.width * 0.2);
+  await page.mouse.move(rect.x + spot.x, rect.y + spot.y, { steps: 4 });
+  expect(await page.evaluate((id) => hoverId === id, info.id), 'badan posisi tak ter-hover').toBe(true);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + spot.x, rect.y + spot.y - 40, { steps: 10 });
+  await page.mouse.up();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const r = await page.evaluate(async (id) => {
+    const values = chart.getOverlayById(id).points.map((p) => p.value);
+    const onM5 = serializeDraws()[0].points.map((p) => p.vt);
+    await switchTF('H1');
+    return { values, onM5, after: serializeDraws()[0].points.map((p) => p.vt) };
+  }, info.id);
+  expect(r.values[0], 'drag tak terjadi — test tak menguji apa-apa').not.toBe(1.1);
+  expect(r.onM5, 'waktu titik posisi berubah karena drag di M5').toEqual(info.before);
+  expect(r.after).toEqual(info.before);
+  assertNoPageErrors(page);
+});
