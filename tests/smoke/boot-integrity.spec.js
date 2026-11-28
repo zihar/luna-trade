@@ -85,6 +85,7 @@ const SENTINEL = {
   'load-chart.js': 'chartLoad',
   'switch-tf.js': 'switchTF',
   'render.js': 'render',
+  'history-load.js': 'loadOlderHistory',
   'replay-control.js': 'togglePlay',
   'live-refresh.js': 'LIVE_MIN',
   'sizing-pnl.js': 'instSpec',

@@ -168,6 +168,14 @@
     .cl-glow{ opacity:.6; }
   }
 
+  /* Muat history saat scroll kiri (js/history-load.js): pil kecil di tepi kiri, chart tetap bisa dipakai */
+  .history-loading{ position:absolute; left:12px; top:50%; z-index:30; pointer-events:none;
+    transform:translateY(-50%); padding:5px 10px; border-radius:999px;
+    font-family:var(--font-display); font-size:11px; letter-spacing:.02em;
+    color:var(--muted); background:var(--panel); border:1px solid var(--border);
+    opacity:0; visibility:hidden; transition:opacity .2s ease, visibility 0s linear .2s; }
+  .history-loading.is-on{ opacity:.95; visibility:visible; transition:opacity .2s ease; }
+
   /* toggle jadi ghost button */
   #replayToggle,#bottomToggle{ background:transparent; border-color:transparent; color:var(--muted); padding:4px 9px; }
   #replayToggle:hover,#bottomToggle:hover{ color:var(--txt); background:var(--btn-hover); }
