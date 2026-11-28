@@ -95,6 +95,7 @@ function buildDrawsFromArray(arr){
       if(d.hidden) objHidden[id]=true;
       if(typeof d.oname==='string' && d.oname) objName[id]=d.oname.slice(0,60);   // nama pilihan (js/draw-object-tree.js)
       grpRestore(id,d);   // grp/gname → keanggotaan grup (js/draw-groups.js)
+      try{ parkOutOfRangeTs(id); }catch(_){}   // ts:1 di luar bar yang dimuat → jangan menyusut ke tepi (js/util.js)
       try{ applyXDateFlag(chart.getOverlayById(id)); }catch(_){}   // restore full-point tak picu onDrawEnd → set flag di sini
       if(d.lock) try{ applyLockVisual(id,true); }catch(_){}        // muncul tanpa handle sejak awal
       if(d.style){ objStyle[id]=d.style; if(!BUILTIN_LINE[d.name]) try{chart.overrideOverlay({id,points:pts});}catch(_){} } }

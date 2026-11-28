@@ -131,11 +131,15 @@ function barAnchorFromPx(x){ const fa=fracAnchorFromPx(x); return fa&&isFinite(f
 function snapPxToBar(x){ const a=barAnchorFromPx(x); const p=a?idxToPx(a.dataIndex):null; return p!=null?p:x; }
 // fractional dataIndex → wall-clock ms. In-data: interpolasi antar 2 bar tetangga (anti-gap
 // weekend). Future (idx>=li): ekstrapolasi linear DUR. Kebalikan dari tsToFracIndex.
+// SEBELUM bar pertama (idx<0) juga DIEKSTRAPOLASI, bukan dijepit ke bar 0: tiap TF hanya memuat
+// 5000 bar, jadi trendline H1 yang jauh di belakang berada di kiri data M5. Dijepit = waktu aslinya
+// hilang → kembali ke H1 garisnya sudah pindah (keluhan 2026-11-28). Indeks negatif aman di
+// klinecharts: piksel diekstrapolasi linear & applyNewData tak menempelkan timestamp ke titiknya.
 function fidxToTs(idx){
   const a=revealed(currentTF); if(!a.length||idx==null) return null;
   const li=a.length-1;
   if(idx>=li) return Math.round(tsAfterSteps(currentTF, a[li].timestamp, idx-li));
-  if(idx<=0) return a[0].timestamp;
+  if(idx<=0) return Math.round(tsAfterSteps(currentTF, a[0].timestamp, idx));
   const i=Math.floor(idx), f=idx-i, t0=a[i].timestamp, t1=a[Math.min(i+1,li)].timestamp;
   return Math.round(t0 + f*(t1-t0));
 }
@@ -145,7 +149,7 @@ function tsToFracIndex(vt){
   const a=revealed(currentTF); if(!a.length||vt==null) return null;
   const li=a.length-1, lt=a[li].timestamp;
   if(vt>=lt) return li + barStepsFrom(currentTF, lt, vt);
-  if(vt<=a[0].timestamp) return 0;
+  if(vt<=a[0].timestamp) return barStepsFrom(currentTF, a[0].timestamp, vt);   // ≤0: kiri data
   let lo=0,hi=li; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<vt) lo=m+1; else hi=m; }
   const i=Math.max(0,lo-1), t0=a[i].timestamp, t1=a[Math.min(i+1,li)].timestamp;
   const fr=(t1>t0)?(vt-t0)/(t1-t0):0; return i+fr;
@@ -162,7 +166,7 @@ function slotTs(a, tf, idx){
   if(!a||!a.length||idx==null||!isFinite(idx)) return null;
   const li=a.length-1, k=Math.floor(idx+0.5);
   if(k>=li) return Math.round(tsAfterSteps(tf, a[li].timestamp, idx-li+0.5));
-  if(idx<=-0.5) return a[0].timestamp;
+  if(idx<=-0.5) return Math.round(tsAfterSteps(tf, a[0].timestamp, idx+0.5));   // kiri data: ekstrapolasi
   const t0=a[k].timestamp, t1=a[k+1].timestamp;
   return Math.round(t0 + (idx+0.5-k)*(t1-t0));
 }
@@ -170,7 +174,7 @@ function slotIdx(a, tf, vt){
   if(!a||!a.length||vt==null) return null;
   const li=a.length-1, lt=a[li].timestamp;
   if(vt>=lt) return li-0.5 + barStepsFrom(tf, lt, vt);
-  if(vt<=a[0].timestamp) return -0.5;
+  if(vt<=a[0].timestamp) return -0.5 + barStepsFrom(tf, a[0].timestamp, vt);
   let lo=0,hi=li; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<=vt) lo=m+1; else hi=m; }
   const k=lo-1, t0=a[k].timestamp, t1=a[k+1].timestamp;
   return k-0.5 + (t1>t0 ? (vt-t0)/(t1-t0) : 0);
@@ -186,7 +190,7 @@ function isCenterIdx(idx){ return idx!=null && isFinite(idx) && Math.abs(idx-Mat
 function barOpenTs(a, tf, k){
   if(!a||!a.length||k==null||!isFinite(k)) return null;
   const li=a.length-1; k=Math.round(k);
-  if(k<=0) return a[0].timestamp;
+  if(k<0) return Math.round(tsAfterSteps(tf, a[0].timestamp, k));
   if(k<=li) return a[k].timestamp;
   return Math.round(tsAfterSteps(tf, a[li].timestamp, k-li));
 }
@@ -194,7 +198,7 @@ function barIdxAt(a, tf, vt){
   if(!a||!a.length||vt==null) return null;
   const li=a.length-1, lt=a[li].timestamp;
   if(vt>=lt) return li + Math.floor(barStepsFrom(tf, lt, vt) + 1e-6);
-  if(vt<=a[0].timestamp) return 0;
+  if(vt<a[0].timestamp) return Math.floor(barStepsFrom(tf, a[0].timestamp, vt) + 1e-6);   // kiri data: negatif
   let lo=0,hi=li; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<=vt) lo=m+1; else hi=m; }
   return lo-1;
 }
@@ -209,6 +213,26 @@ function centerTsOf(id, i, idx){
   const a=revealed(currentTF), m=centerVt.get(id), vt=m?m[i]:null;
   if(vt!=null && barIdxAt(a, currentTF, vt)===Math.round(idx)) return vt;
   return barOpenTs(a, currentTF, idx);
+}
+// Titik ber-TIMESTAMP di luar bar yang dimuat TF ini. Asalnya: magnet, atau titik indeks yang sudah
+// ditempeli timestamp oleh applyNewData (klinecharts melakukannya pada tiap render penuh — jadi ini
+// jalur UMUM, bukan khusus magnet). klinecharts menggambar titik timestamp di bar TERDEKAT (binary
+// search), sehingga trendline H1 yang lebih tua dari 5000 bar M5 menyusut ke tepi kiri M5, dan drag
+// di sana menulis ulang timestamp-nya ke bar tepi itu → waktu aslinya hilang. Parkir sebagai
+// dataIndex ekstrapolasi (barIdxAt, boleh negatif) + ingat waktu aslinya (centerVt): garis tergambar
+// di tempat yang benar dari luar layar, dan pindah TF/simpan memakai waktu asli lewat centerTsOf.
+function parkOutOfRangeTs(id){
+  const o=chart.getOverlayById(id); if(!o||!o.points||!subBar(o.name)) return;
+  const a=revealed(currentTF); if(!a.length) return;
+  const li=a.length-1; let changed=false;
+  const pts=o.points.map((p,i)=>{
+    if(!p||p.timestamp==null) return p;
+    const k=barIdxAt(a, currentTF, p.timestamp);
+    if(k==null||(k>=0&&k<=li)) return p;
+    changed=true; rememberCenterTs(id, i, p.timestamp);
+    return {dataIndex:k, value:p.value};
+  });
+  if(changed) chart.overrideOverlay({id, points:pts});
 }
 // timestamp (virtual bila future) — untuk label/durasi/anchor teks
 function tsOf(p){ if(!p) return null; if(p.timestamp!=null) return p.timestamp;
