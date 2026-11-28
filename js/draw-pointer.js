@@ -1,15 +1,38 @@
+// ===== sumbu harga/waktu saat menggambar (T3, tests/drawing/12-axis-click.spec.js) =====
+// TradingView: selama tool armed / objek sedang digambar, kursor di atas sumbu harga atau sumbu
+// waktu TAK berpengaruh — klik diabaikan (tool tetap armed) dan titik karet BERHENTI di posisi
+// terakhir dalam pane. klinecharts mentah memperlakukan event dari widget sumbu sbg event pane dgn
+// koordinat RELATIF SUMBU (x≈0–52 di sumbu harga, y≈0–22 di sumbu waktu) → titik tertanam di tepi
+// kiri/atas chart: Ray berbalik arah, Circle raksasa, H-line/Text/Long jatuh di tepi kiri, dst.
+// Penawarnya: di fase CAPTURE #chart (didaftarkan PALING AWAL di #chart, stopImmediatePropagation →
+// listener capture Luna lain di #chart (pendingClicks, dst.) maupun widget klinecharts tak menerima
+// event yg sama) event mouse di luar area plot dihentikan. Termasuk mousemove → klinecharts tak
+// memindah titik karet, reticle & crosshair ikut diam. Wheel sengaja dibiarkan (zoom tetap jalan);
+// contextmenu dibiarkan (klik kanan = batal/selesai, sama di mana pun).
+// Konsekuensi yg diterima: seret sumbu harga (skala) tak tersedia SELAMA menggambar.
+function plotWidth(){ try{ const s=chart.getSize('candle_pane','main'); if(s && s.width>0) return s.width; }catch(_){} return null; }
+function plotBottom(){ try{ const s=chart.getSize('x_axis_pane','root'); if(s && s.top>0) return s.top; }catch(_){} return null; }
+// px relatif #chart di dalam area plot (bukan sumbu harga pane mana pun, bukan sumbu waktu)?
+function inPlot(x, y){
+  const w=plotWidth(), b=plotBottom();
+  return x>=0 && y>=0 && (w==null || x<w) && (b==null || y<b);
+}
+function evInPlot(ev){ const r=$('#chart').getBoundingClientRect(); return inPlot(ev.clientX-r.left, ev.clientY-r.top); }
+['mousedown','mouseup','click','dblclick','mousemove'].forEach(t=>$('#chart').addEventListener(t, ev=>{
+  if(inProgressId && !evInPlot(ev)) ev.stopImmediatePropagation();
+}, true));
+
 // Posisi pointer di ruang #chart, dicatat di fase CAPTURE (sebelum klinecharts memproses event yg
 // sama) — sumber X/Y titik karet di onDrawing (js/draw-tools.js). e.x milik klinecharts TAK bisa
 // dipakai mentah: saat kursor di atas sumbu harga, event datang dari widget sumbu-Y dgn x RELATIF
-// SUMBU (≈0–60px), dan titik karet terlempar ke tepi KIRI chart. X di-clamp ke area plot: di atas
-// sumbu harga titik menempel di tepi kanan, spt TV. Pointer events → mouse & sentuh sama-sama tercatat.
+// SUMBU. Di luar area plot posisi TIDAK di-update → karet berhenti di posisi terakhir dlm pane (T3).
+// Pointer events → mouse & sentuh sama-sama tercatat.
 let drawPtrPx=null;
-function plotWidth(){ try{ const s=chart.getSize('candle_pane','main'); if(s && s.width>0) return s.width; }catch(_){} return null; }
 ['pointermove','pointerdown'].forEach(t=>$('#chart').addEventListener(t, ev=>{
   if(!inProgressId){ drawPtrPx=null; return; }
-  const r=$('#chart').getBoundingClientRect(), w=plotWidth();
-  let x=ev.clientX-r.left; if(w!=null) x=Math.min(Math.max(x,0), w-1);
-  drawPtrPx={x, y:ev.clientY-r.top};
+  const r=$('#chart').getBoundingClientRect(), x=ev.clientX-r.left, y=ev.clientY-r.top;
+  if(!inPlot(x, y)) return;
+  drawPtrPx={x, y};
 }, true));
 
 // tangkap klik PRESISI saat menggambar (sebelum klinecharts snap ke bar) → simpan
