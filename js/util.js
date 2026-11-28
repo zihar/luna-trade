@@ -221,15 +221,20 @@ function centerTsOf(id, i, idx){
 // di sana menulis ulang timestamp-nya ke bar tepi itu → waktu aslinya hilang. Parkir sebagai
 // dataIndex ekstrapolasi (barIdxAt, boleh negatif) + ingat waktu aslinya (centerVt): garis tergambar
 // di tempat yang benar dari luar layar, dan pindah TF/simpan memakai waktu asli lewat centerTsOf.
+// BAR_ANCHOR (garis vertikal, long/short position) diparkir lewat tsToFracIndex: di luar data ia
+// ekstrapolasi linear yang dibalik PERSIS oleh fidxToTs (tsOf, dipakai serialize/snapshot tool
+// ini), jadi waktunya utuh tanpa ingatan centerVt.
 function parkOutOfRangeTs(id){
-  const o=chart.getOverlayById(id); if(!o||!o.points||!subBar(o.name)) return;
+  const o=chart.getOverlayById(id); if(!o||!o.points) return;
   const a=revealed(currentTF); if(!a.length) return;
-  const li=a.length-1; let changed=false;
+  const li=a.length-1, sb=subBar(o.name); let changed=false;
   const pts=o.points.map((p,i)=>{
     if(!p||p.timestamp==null) return p;
     const k=barIdxAt(a, currentTF, p.timestamp);
     if(k==null||(k>=0&&k<=li)) return p;
-    changed=true; rememberCenterTs(id, i, p.timestamp);
+    changed=true;
+    if(!sb) return {dataIndex:tsToFracIndex(p.timestamp), value:p.value};
+    rememberCenterTs(id, i, p.timestamp);
     return {dataIndex:k, value:p.value};
   });
   if(changed) chart.overrideOverlay({id, points:pts});
