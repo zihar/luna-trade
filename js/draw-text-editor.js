@@ -76,19 +76,17 @@ function openOverlayTextEditor(o, removeIfEmpty){
   editingTextId=o.id; try{chart.overrideOverlay({id:o.id,points:o.points});}catch(e){}
   ta.focus(); ta.select();
 
+  // Esc, blur (klik ke tempat lain) — semua jalur keluar MENYIMPAN, seperti TradingView. Teks kosong:
+  // `text` dihapus (removeIfEmpty), `callout` dikosongkan (render default).
   let done=false;
-  const close=(save)=>{
+  const close=()=>{
     if(done) return; done=true;
     try{ta.remove();}catch(e){} if(textEditorEl===ta) textEditorEl=null;
     editingTextId=null;   // tampilkan kembali teks overlay (commit di bawah akan me-render ulang)
-    const fresh=(o.extendData==null||o.extendData==='');
-    if(save){
-      const v=ta.value;
-      if(v.trim()===''){ if(removeIfEmpty){ try{chart.removeOverlay(o.id);}catch(e){} } else { try{chart.overrideOverlay({id:o.id,extendData:''});}catch(e){} } }
-      else { try{chart.overrideOverlay({id:o.id,extendData:v});}catch(e){} }
-      scheduleSaveDraws();
-    }else if(fresh && removeIfEmpty){ try{chart.removeOverlay(o.id);}catch(e){} }  // batal saat baru (khusus Text)
-    else { try{ const ov=chart.getOverlayById(o.id); if(ov) chart.overrideOverlay({id:o.id,points:ov.points}); }catch(e){} }  // batal edit: tampilkan lagi teks lama
+    const v=ta.value;
+    if(v.trim()===''){ if(removeIfEmpty){ try{chart.removeOverlay(o.id);}catch(e){} } else { try{chart.overrideOverlay({id:o.id,extendData:''});}catch(e){} } }
+    else { try{chart.overrideOverlay({id:o.id,extendData:v});}catch(e){} }
+    scheduleSaveDraws();
   };
   const grow=()=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px';
     if(ta.value===''){ ta.style.width='64px'; }                              // ruang utk placeholder "Add text"
@@ -96,8 +94,8 @@ function openOverlayTextEditor(o, removeIfEmpty){
   ta.addEventListener('input',grow); grow();
   ta.addEventListener('keydown',ev=>{
     ev.stopPropagation();                              // Enter = baris baru (perilaku textarea default)
-    if(ev.key==='Escape'){ ev.preventDefault(); close(false); }
+    if(ev.key==='Escape'){ ev.preventDefault(); close(); }
   });
-  ta.addEventListener('blur',()=>close(true));         // simpan saat klik ke tempat lain
+  ta.addEventListener('blur',close);                   // simpan saat klik ke tempat lain
 }
 

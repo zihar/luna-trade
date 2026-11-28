@@ -109,9 +109,8 @@ function defaultTargets(rect, n) {
  * Tutup editor teks inline yang terbuka sendiri untuk tool text/callout
  * (applyTextInput → editTextOverlay, index.html pra-Fase-2:3306).
  *
- * PENTING: Escape pada tool `text` yang masih kosong MENGHAPUS objeknya
- * (close(false) + removeIfEmpty, index.html pra-Fase-2:3370) — jadi jangan pakai Escape di sini.
- * Isi teks lalu blur = jalur simpan (index.html pra-Fase-2:3382).
+ * PENTING: Escape & blur sama-sama menyimpan (js/draw-text-editor.js), tapi teks KOSONG pada
+ * tool `text` MENGHAPUS objeknya (removeIfEmpty) — jadi isi teks dulu, lalu blur.
  */
 async function commitTextEditor(page, value = 'E2E') {
   const ta = page.locator('textarea.text-editor');
@@ -226,8 +225,8 @@ async function measureParity(page, name, opts = {}) {
     completed = false;
   }
 
-  // Tool text/callout membuka editor inline sendiri → commit dulu (Escape akan MENGHAPUS
-  // objek `text` yang masih kosong, index.html pra-Fase-2:3370).
+  // Tool text/callout membuka editor inline sendiri → commit dulu (Escape pada editor yang masih
+  // kosong akan MENGHAPUS objek `text`).
   const textCommitted = spec.autoEditor ? await commitTextEditor(page) : false;
 
   // Deselect + jauhkan pointer supaya handle bulat (hover/selected) tak ikut ter-foto.
