@@ -145,7 +145,7 @@ test.describe('teks inline', () => {
     });
   }
 
-  test('text: membatalkan editor saat masih kosong MENGHAPUS objek (sesuai desain)', async ({ page }) => {
+  test('text: Escape saat editor masih kosong MENGHAPUS objek (teks kosong dibuang)', async ({ page }) => {
     // index.html pra-Fase-2:3370 — removeIfEmpty untuk tool `text`. Diuji eksplisit supaya perubahan
     // perilaku ini tak lolos diam-diam.
     await gotoApp(page);
@@ -158,6 +158,45 @@ test.describe('teks inline', () => {
     await expect(page.locator('textarea.text-editor')).toBeVisible();
     await page.locator('textarea.text-editor').press('Escape');
     await expect.poll(async () => (await overlays(page)).length, { timeout: 3000 }).toBe(0);
+    assertNoPageErrors(page);
+  });
+
+  // T4 (perilaku TradingView): Escape di editor inline MENYIMPAN teks — bukan membatalkan.
+  for (const name of ['text', 'callout']) {
+    test(`${name}: Escape di editor inline MENYIMPAN teks yang diketik`, async ({ page }) => {
+      await gotoApp(page);
+      const { armTool, clickAt, defaultTargets, CLICK_GAP_MS } = require('../helpers/draw');
+      const { chartRect } = require('../helpers/chart');
+      const rect = await chartRect(page);
+      await armTool(page, name);
+      for (const t of defaultTargets(rect, byName(name).clicks)) {
+        await clickAt(page, rect, t);
+        await page.waitForTimeout(CLICK_GAP_MS);
+      }
+      const ta = page.locator('textarea.text-editor');
+      await expect(ta).toBeVisible();
+      await ta.fill('Esc simpan');
+      await ta.press('Escape');
+      await expect(ta).toHaveCount(0);
+      const objs = await overlays(page);
+      expect(objs.length, 'objek tetap ada').toBe(1);
+      expect(objs[0].extendData).toBe('Esc simpan');
+      assertNoPageErrors(page);
+    });
+  }
+
+  test('text: Escape saat mengedit ulang menyimpan teks baru', async ({ page }) => {
+    await gotoApp(page);
+    await drawTool(page, 'text', { text: 'lama' });
+    await page.evaluate(() => editTextOverlay(chart.getOverlayById(drawIds[0])));
+    const ta = page.locator('textarea.text-editor');
+    await expect(ta).toBeVisible();
+    await ta.fill('baru');
+    await ta.press('Escape');
+    await expect(ta).toHaveCount(0);
+    const objs = await overlays(page);
+    expect(objs.length).toBe(1);
+    expect(objs[0].extendData).toBe('baru');
     assertNoPageErrors(page);
   });
 

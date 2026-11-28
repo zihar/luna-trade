@@ -138,8 +138,8 @@ Enam jebakan yang sudah memakan waktu; 1–4 dan 6 sudah ditangani helper, janga
    pernah hijau di lokal & merah di CI padahal aplikasinya benar.
 
 Tambahan: `text` & `callout` membuka editor teks inline sendiri setelah jadi. Menekan
-Escape di editor `text` yang masih kosong **menghapus objeknya** (memang desainnya) — pakai
-`commitTextEditor()`.
+Escape di editor menyimpan teks (seperti TradingView), tapi bila masih kosong objek `text`
+**dihapus** (memang desainnya) — pakai `commitTextEditor()`.
 
 Tambahan 2: **`measure` adalah tool EPHEMERAL pertama** (`TOOL_SPEC.ephemeral`). Ia sengaja dibuang
 oleh Escape, oleh mousedown berikutnya di chart, saat tool lain di-arm, dan saat ganti TF/instrumen —
