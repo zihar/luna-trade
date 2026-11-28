@@ -81,9 +81,15 @@ function tsAfterSteps(tf, from, steps){
   const o = stepBarTs(tf, from, n), e = stepBarTs(tf, o, 1);
   return o + f * (e - o);
 }
-// Kebalikannya: berapa bar (pecahan) dari open `from` ke waktu `to` (dipakai hanya saat to >= from).
+// Kebalikannya: berapa bar (pecahan) dari open `from` ke waktu `to`. `to < from` → NEGATIF (kiri bar
+// pertama yang dimuat; js/util.js mengekstrapolasi titik gambar ke sana alih-alih menjepitnya).
 function barStepsFrom(tf, from, to){
   if(tf !== 'MN'){ const d = DUR[tf]; return d ? (to - from) / d : 0; }
+  if(to < from){
+    let n = -1, e = from, o = stepBarTs(tf, from, -1);
+    while(to < o && n > -1200){ e = o; o = stepBarTs(tf, o, -1); n--; }
+    return n + (e > o ? (to - o) / (e - o) : 0);
+  }
   let n = 0, o = from, e = stepBarTs(tf, o, 1);
   // Batas 1200 bar (~100 tahun) — cukup jauh untuk area future chart mana pun, sekaligus menahan
   // loop liar kalau `to` datang dari nilai yang tak masuk akal.
