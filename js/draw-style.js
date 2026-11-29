@@ -3,7 +3,7 @@ const DRAW_DEFAULT = {
   trendline:{color:'#4a71ff',size:1,style:'solid',textAlign:'center',textValign:'top'},
   rect:{color:'#4a71ff',size:1,style:'solid',textAlign:'center',textValign:'middle',fillColor:'#4a71ff',fillAlpha:10},
   fib3:{color:'#4a71ff',size:1,style:'solid',textAlign:'center',textValign:'top'},
-  dateRange:{color:'#4a71ff',size:2,style:'solid',textAlign:'center',textValign:'top'},
+  dateRange:{color:'#4a71ff',size:1,style:'solid',textAlign:'center',textValign:'top',fillColor:'#4a71ff',fillAlpha:20},
   text:{color:'',size:13,style:'solid',textAlign:'left',textValign:'top'},
   horizontalStraightLine:{color:'#4a71ff',size:1,style:'dotted',textAlign:'right',textValign:'top'},  // default dotted, warna bisa diganti
   verticalStraightLine:{color:'#4a71ff',size:1,style:'dotted',textAlign:'right',textValign:'bottom'},   // bawah: atas pane ditempati legenda OHLC
