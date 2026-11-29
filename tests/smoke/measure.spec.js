@@ -24,7 +24,7 @@ async function drawMeasure(page, rect) {
 }
 
 test.describe('measure: statistik & format', () => {
-  test('Δprice bertanda, %, pips, bar plural, durasi', async ({ page }) => {
+  test('format ala TradingView: Δprice (Δ%) tick · n bars, durasi · Vol', async ({ page }) => {
     await gotoApp(page);
 
     const out = await page.evaluate(() => {
@@ -33,7 +33,8 @@ test.describe('measure: statistik & format', () => {
       const p0 = { timestamp: a[i].timestamp, value: 1.1 };
       const p1 = { timestamp: a[j].timestamp, value: 1.1012 };
       const st = measureStats(p0, p1);
-      return { st, lines: fmtMeasure(st), pip: instSpec().pip };
+      let vol = 0; for (let k = i; k <= j; k++) vol += +a[k].volume || 0;
+      return { st, lines: fmtMeasure(st), pip: instSpec().pip, tick: Math.pow(10, -priceDecimals()), vol };
     });
 
     expect(out.st.bars, '15 bar terpisah di ruang indeks').toBe(15);
@@ -42,12 +43,16 @@ test.describe('measure: statistik & format', () => {
     expect(out.st.dPips).toBeCloseTo(0.0012 / out.pip, 6);
     expect(out.lines[0], 'Δprice harus bertanda + saat naik').toMatch(/^\+/);
     expect(out.lines[0], 'persen ikut di baris pertama').toContain('%');
-    expect(out.lines[0], 'pips ada untuk instrumen FX').toContain('pips');
-    expect(out.lines[1], 'plural bars').toMatch(/^15 bars · /);
+    expect(out.st.dTicks).toBe(Math.round(0.0012 / out.tick));
+    expect(out.lines[0], 'TV: Δharga (Δ%) <tick>').toMatch(new RegExp(`\\(\\+0\\.11%\\) \\+${out.st.dTicks}$`));
+    expect(out.lines[0], 'tanpa segmen pips (TV memakai tick)').not.toContain('pips');
+    expect(out.lines[1], 'plural bars, pemisah koma').toMatch(/^15 bars, /);
+    expect(out.st.vol, 'volume = jumlah volume bar di rentang').toBe(out.vol);
+    expect(out.lines[2]).toMatch(/^Vol /);
     assertNoPageErrors(page);
   });
 
-  test('turun → tanda minus; 1 bar singular; instrumen tanpa pip → tanpa segmen pips', async ({ page }) => {
+  test('turun → tanda minus (harga & tick); 1 bar singular; fmtVol K/M', async ({ page }) => {
     await gotoApp(page);
 
     const turun = await page.evaluate(() => {
@@ -57,7 +62,9 @@ test.describe('measure: statistik & format', () => {
       return fmtMeasure(measureStats(p0, p1));
     });
     expect(turun[0], 'turun → minus').toMatch(/^-/);
-    expect(turun[1], 'satu bar → singular').toMatch(/^1 bar · /);
+    expect(turun[0], 'tick ikut minus').toMatch(/ -\d+$/);
+    expect(turun[1], 'satu bar → singular').toMatch(/^1 bar, /);
+    expect(await page.evaluate(() => [fmtVol(950), fmtVol(12345), fmtVol(2500000)])).toEqual(['950', '12.35K', '2.5M']);
 
     // Instrumen di luar tabel INSTRUMENT (mis. saham) → pip tak punya arti → dPips null.
     const saham = await page.evaluate(() => {
@@ -73,7 +80,7 @@ test.describe('measure: statistik & format', () => {
       return { dPips: st.dPips, lines };
     });
     expect(saham.dPips, 'saham tak punya pip').toBeNull();
-    expect(saham.lines[0], 'baris pertama tanpa segmen pips').not.toContain('pips');
+    expect(saham.lines[0], 'baris pertama tanpa segmen pips').not.toContain('pips');   // (TV: tick, bukan pip)
     assertNoPageErrors(page);
   });
 
