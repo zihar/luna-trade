@@ -6,18 +6,24 @@
 // satuan kedua sumbu chart tak sebanding. Konsekuensi yang diterima (TV sama): ubah zoom → sudut
 // garis yang sudah jadi ikut berubah.
 
-// Tool yang kena. Bentuk (rect/circle/ellipse), fib, position, dan text sengaja di luar — di TV
-// Shift pada bentuk berarti "kunci rasio 1:1", perilaku yang berbeda dan belum dicakup di sini.
-const ANGLE_LOCK={trendline:1, rayLine:1, straightLine:1, arrow:1, parallelStraightLine:1, priceChannelLine:1, path:1};
+// Tool yang kena. Fib, position, dan text sengaja di luar (TV juga tak mengunci).
+// Circle: titik radius terkunci ke kelipatan 45° dari pusat (TV).
+const ANGLE_LOCK={trendline:1, rayLine:1, straightLine:1, arrow:1, parallelStraightLine:1, priceChannelLine:1, path:1, circle:1};
+// Bentuk kotak: Shift = rasio 1:1 di ruang piksel — Rectangle jadi bujur sangkar, Ellipse (bounding
+// box 2 sudut) jadi lingkaran. Perilaku TradingView.
+const SQUARE_LOCK={rect:1, ellipse:1};
 
 // Jangkar penguncian = indeks titik yang jadi pangkal sinar 45°, atau -1 (tak dikunci).
 // Path (polyline N titik): TIAP segmen terkunci terhadap titik SEBELUMNYA, seperti TradingView.
 // Tool lain: hanya titik ke-2 terhadap titik ke-1 (titik #3 channel cuma jarak paralel).
 function lockAnchorIdx(name, m){        // m = indeks titik yang sedang digambar
+  if(squareLockOn(name)) return m===1 ? 0 : -1;
   if(!angleLockOn(name) || m<1) return -1;
   return name==='path' ? m-1 : (m===1 ? 0 : -1);
 }
 function dragLockAnchorIdx(name, i, n){ // i = indeks ujung yang diseret, n = jumlah titik
+  // Rect sudah 8 titik (boxPressedMove) → handle-nya tak dikunci; Ellipse 2 titik: sudut seberang.
+  if(squareLockOn(name)) return (n===2 && (i===0||i===1)) ? 1-i : -1;
   if(!angleLockOn(name) || n<2 || i==null || i<0) return -1;
   if(name==='path') return i>0 ? i-1 : 1;
   return i<2 ? (i===0?1:0) : -1;
@@ -36,6 +42,7 @@ addEventListener('mousemove',(e)=>{ shiftHeld=e.shiftKey; },{capture:true});
 addEventListener('mousedown',(e)=>{ shiftHeld=e.shiftKey; },{capture:true});
 
 function angleLockOn(name){ return shiftHeld && !!ANGLE_LOCK[name]; }
+function squareLockOn(name){ return shiftHeld && !!SQUARE_LOCK[name]; }
 
 // Titik overlay → pixel container-relative (ruang yang sama dgn e.x/e.y klinecharts &
 // fracAnchorFromPx). null bila titiknya tak punya anchor yang bisa dikonversi.
@@ -64,7 +71,14 @@ function constrainPx(ax, ay, x, y){
 // constrainPx + X di pusat candle (js/util.js barAnchorFromPx). X dibulatkan ke pusat bar, lalu Y
 // dihitung ulang di SINAR yang sama → sudut tetap persis kelipatan 45°. Sinar vertikal dibiarkan
 // (X-nya = X jangkar, yang sudah di pusat candle).
-function lockPx(ax, ay, x, y){
+// name: tool SQUARE_LOCK → kotak 1:1 (sisi = |dx|/|dy| terbesar; X ke pusat bar lalu tinggi = lebar).
+function lockPx(ax, ay, x, y, name){
+  if(SQUARE_LOCK[name]){
+    const dx=x-ax, dy=y-ay, s=Math.max(Math.abs(dx), Math.abs(dy)), sx=dx<0?-1:1, sy=dy<0?-1:1;
+    if(s<1e-6) return {x, y};
+    const xs=snapPxToBar(ax+sx*s);
+    return {x:xs, y: ay + sy*Math.abs(xs-ax)};
+  }
   const c=constrainPx(ax, ay, x, y), dx=c.x-ax;
   if(Math.abs(dx)<1e-6) return c;
   const xs=snapPxToBar(c.x);

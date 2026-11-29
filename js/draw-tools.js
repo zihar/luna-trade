@@ -121,7 +121,7 @@ function delHooks(){ return {
     let ex=pp.x, ey=pp.y, locked=false;
     const ai=lockAnchorIdx(o.name, m);   // Path: tiap segmen terhadap titik sebelumnya
     if(ai>=0){ const a=anchorPx(o.points[ai]);
-      if(a){ const c=lockPx(a.x, a.y, pp.x, pp.y); ex=c.x; ey=c.y; locked=true; } }
+      if(a){ const c=lockPx(a.x, a.y, pp.x, pp.y, o.name); ex=c.x; ey=c.y; locked=true; } }
     const fa=barAnchorFromPx(ex); let v=pxToValue(ey);
     if(magnetActive() && !locked && v!=null){ const xa=xAnchorFromPx(ex);
       if(xa && xa.timestamp!=null){ const s=magnetSnap(tsOf(xa), v, ex, ey);
@@ -181,7 +181,7 @@ function delHooks(){ return {
     const dai=fk.indexOf('overlay_figure_point_')===0 ? dragLockAnchorIdx(o.name, e.figureIndex, o.points.length) : -1;
     if(dai>=0){
       const a=anchorPx(o.points[dai]);
-      if(a){ const c=lockPx(a.x, a.y, ex, ey); ex=c.x; ey=c.y; locked=true; } }
+      if(a){ const c=lockPx(a.x, a.y, ex, ey, o.name); ex=c.x; ey=c.y; locked=true; } }
     const xa=barAnchorFromPx(ex), v=pxToValue(ey);
     if(!xa || v==null) return false;
     const pts=o.points.map(p=>Object.assign({},p));

@@ -53,7 +53,7 @@ function clickEntryAt(ev, k){
       // biasa menggeser jangkar s/d ½ bar, dan garis "vertikal" meleset beberapa piksel.
       const pc=pendingClicks[ai];
       const a=anchorPx(pc.mag||!isFinite(pc.fidx) ? pc : {dataIndex:pc.fidx, value:pc.value});
-      if(a){ const c=lockPx(a.x, a.y, px, py); px=c.x; py=c.y; locked=true; } } }
+      if(a){ const c=lockPx(a.x, a.y, px, py, nm); px=c.x; py=c.y; locked=true; } } }
   const xa=xAnchorFromPx(px), v=pxToValue(py);
   if(!xa||v==null) return null;
   // fidx = fractional dataIndex PRESISI di piksel klik (utk trendline; tsToPx meng-snap timestamp
@@ -145,7 +145,7 @@ function updateMagDot(ev){
   let locked=false;
   const ai0=(o0 && o0.points) ? lockAnchorIdx(o0.name, o0.points.length-1) : -1;
   if(ai0>=0){ const a=anchorPx(o0.points[ai0]);
-    if(a){ const c=lockPx(a.x, a.y, px, py); px=c.x; py=c.y; locked=true; } }
+    if(a){ const c=lockPx(a.x, a.y, px, py, o0.name); px=c.x; py=c.y; locked=true; } }
   const v=pxToValue(py); if(v==null){ hideMagDot(); return; }
   // Reticle WAJIB memakai anchor yg IDENTIK dgn titik yg akan di-commit, lalu dirender lewat
   // convertToPixel yg SAMA dgn mesin render → dijamin mendarat tepat di posisi titik sebenarnya.
