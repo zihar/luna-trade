@@ -40,8 +40,12 @@ test('handle kotak: sisi = ns/ew-resize, sudut = diagonal', async ({ page }) => 
   const { obj, rect } = await drawTool(page, 'rect');
   expect(obj.points).toHaveLength(8);
   const px = await toPixels(page, obj.points);
-  // hover badan dulu supaya handle aktif (needDefaultPointFigure muncul saat hover)
-  expect(await hoverableSpot(page, obj, rect)).not.toBeNull();
+  // PILIH objek dulu supaya handle selalu tergambar. Hover saja tak cukup sejak isi rect bukan
+  // area hit (T12): perjalanan kursor antar-handle melintasi isi kotak → hover lepas di tengah jalan.
+  const spot = await hoverableSpot(page, obj, rect);
+  expect(spot).not.toBeNull();
+  await page.mouse.click(rect.x + spot.x, rect.y + spot.y);
+  await expect.poll(() => page.evaluate(() => selectedId)).toBe(obj.id);
   const expectAt = async (i, want) => {
     await page.mouse.move(rect.x + px[i].x, rect.y + px[i].y, { steps: 4 });
     await expect.poll(() => page.evaluate(() => {

@@ -1,6 +1,10 @@
 // fill bentuk tertutup (rect/circle/ellipse/callout): warna + opacity per objek (tab Style → Background).
 // Default #4a71ff @10% = nilai hardcode lama → objek tersimpan tak berubah rupa.
 function shapeFill(st){ const c=(st&&st.fillColor)||'#4a71ff', a=(st&&st.fillAlpha!=null)?st.fillAlpha:10; return c+alphaHex(a); }
+// Area hit ala TradingView: bentuk tertutup (rect/circle/ellipse) hanya bisa dipilih lewat TEPI-nya —
+// isinya tembus ke chart (klik = pan/klik chart). Figur isi diberi ignoreEvent, lalu satu polyline
+// transparan menyusuri tepi menjadi area hit (toleransi garis klinecharts, sama dgn trendline).
+function edgeHitFig(pts){ return {type:'line', attrs:{coordinates:pts}, styles:{color:'rgba(0,0,0,0)', size:1, style:'solid'}}; }
 // ===================== custom overlay: rectangle/zona =====================
 klinecharts.registerOverlay({
   name:'rect', totalStep:3, needDefaultPointFigure:true,
@@ -12,8 +16,9 @@ klinecharts.registerOverlay({
     const x=Math.min(...xs), y=Math.min(...ys), w=Math.max(...xs)-x, h=Math.max(...ys)-y;
     const st=dstyle(overlay);
     const rl=lsLine(st);
-    const figs=[{ type:'rect', attrs:{x,y,width:w,height:h},
-      styles:{ style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:rl.style, borderDashedValue:rl.dashedValue||[2,2] } }];
+    const figs=[{ type:'rect', ignoreEvent:true, attrs:{x,y,width:w,height:h},
+      styles:{ style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:rl.style, borderDashedValue:rl.dashedValue||[2,2] } },
+      edgeHitFig([{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h},{x,y}])];
     const t=overlay&&overlay.extendData!=null?String(overlay.extendData):'';    // teks opsional → posisi via textAlign/textValign
     if(t!=='') figs.push(...boxTextFigs(overlay,{x,y,w,h}));
     else if(showAddTextHint(overlay) && w>=ADDTEXT_MIN_W && h>=ADDTEXT_MIN_H)    // kosong + hover/terpilih & kotak sanggup memuat label → undangan "+ Add text" menyatu di tengah (ala TradingView); kotak kecil dibiarkan bersih
@@ -30,8 +35,10 @@ klinecharts.registerOverlay({
     if(coordinates.length<2) return [];
     const C=subBarCoords(overlay,coordinates), a=C[0], b=C[1];
     const r=Math.sqrt((b.x-a.x)**2+(b.y-a.y)**2); const st=dstyle(overlay); const rl=lsLine(st);
-    return [{type:'circle', attrs:{x:a.x,y:a.y,r},
+    const ring=[]; for(let i=0;i<=48;i++){ const t=i/48*2*Math.PI; ring.push({x:a.x+r*Math.cos(t), y:a.y+r*Math.sin(t)}); }
+    return [{type:'circle', ignoreEvent:true, attrs:{x:a.x,y:a.y,r},
       styles:{style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:rl.style, borderDashedValue:rl.dashedValue||[2,2]}},
+      edgeHitFig(ring),
       ...boxTextFigs(overlay,{x:a.x-r,y:a.y-r,w:2*r,h:2*r})];
   }
 });
@@ -45,8 +52,9 @@ klinecharts.registerOverlay({
     const rx=Math.abs(xs[1]-xs[0])/2, ry=Math.abs(ys[1]-ys[0])/2;
     const st=dstyle(overlay); const rl=lsLine(st);
     const pts=[]; const N=48; for(let i=0;i<=N;i++){ const t=i/N*2*Math.PI; pts.push({x:cx+rx*Math.cos(t), y:cy+ry*Math.sin(t)}); }
-    return [{type:'polygon', attrs:{coordinates:pts},
+    return [{type:'polygon', ignoreEvent:true, attrs:{coordinates:pts},
       styles:{style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:rl.style, borderDashedValue:rl.dashedValue||[2,2]}},
+      edgeHitFig(pts),
       ...boxTextFigs(overlay,{x:cx-rx,y:cy-ry,w:2*rx,h:2*ry})];
   }
 });
@@ -108,7 +116,7 @@ klinecharts.registerOverlay({
     const ts=textStyle(overlay), lines=t.split('\n'), lh=ts.lh, pad=6, cw=Math.max(...lines.map(l=>l.length))*textCharW(ts)+pad*2, ch=lines.length*lh+pad*2;
     const bx=b.x-cw/2, by=b.y-ch/2;
     const figs=[
-      {type:'line', attrs:{coordinates:[a,{x:b.x,y:b.y}]}, styles:Object.assign({color:st.color,size:st.size},ls)},
+      {type:'line', ignoreEvent:true, attrs:{coordinates:[a,{x:b.x,y:b.y}]}, styles:Object.assign({color:st.color,size:st.size},ls)},   // TV: penunjuk bukan area hit, hanya kotak label
       {type:'rect', attrs:{x:bx,y:by,width:cw,height:ch}, styles:{style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:ls.style}},
     ];
     if(overlay.id===editingTextId) return figs;   // sedang diedit → teks dirender oleh editor (kotak+penunjuk tetap tampil)
@@ -256,12 +264,13 @@ klinecharts.registerOverlay({
   tpl.createPointFigures=(args)=>{
     const figs=base.createPointFigures(args)||[], ln=figs.find(f=>f&&f.type==='line'), L=ln&&ln.attrs;
     const st=dstyle(args.overlay), pre=[];
-    if(Array.isArray(L)&&L.length>=2&&+st.fillAlpha>0){
+    if(Array.isArray(L)&&L.length>=2){
       const [p,q]=L.length>2?[L[1],L[2]]:[L[0],L[1]];
-      // ignoreEvent: isi tak ikut hit-test → klik di dalam channel tetap ke chart, spt sebelumnya
-      pre.push({type:'polygon', ignoreEvent:true,
+      // TV: isi channel ADALAH area hit (klik di dalam memilih / menyeret channel). Tanpa fill
+      // poligonnya tetap ada, transparan, khusus utk hit-test.
+      pre.push({type:'polygon',
         attrs:{coordinates:[p.coordinates[0],p.coordinates[1],q.coordinates[1],q.coordinates[0]]},
-        styles:{style:'fill', color:shapeFill(st)}});
+        styles:{style:'fill', color:+st.fillAlpha>0 ? shapeFill(st) : 'rgba(0,0,0,0)'}});
     }
     const c=args.coordinates;
     return pre.concat(figs, c&&c.length>=2 ? lineTextFigs(args.overlay,[c[0],c[1]]) : []);
