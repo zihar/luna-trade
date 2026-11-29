@@ -31,7 +31,8 @@ async function dblclickObject(page, obj, rect) {
 
 test.describe('modal setting objek', () => {
   for (const spec of TOOL_SPEC.filter((t) => t.settings === 'modal')) {
-    test(`${spec.name}: double-click membuka modal, tab awal ${spec.text && !STYLE_FIRST.has(spec.text) ? 'Text' : 'Style'}`, async ({ page }) => {
+    const expectTab = spec.dblTab || (spec.text && !STYLE_FIRST.has(spec.text) ? 'text' : 'style');
+    test(`${spec.name}: double-click membuka modal, tab awal ${expectTab === 'text' ? 'Text' : 'Style'}`, async ({ page }) => {
       await gotoApp(page);
       const { obj, rect } = await drawTool(page, spec.name);
       expect(obj, 'objek harus terbentuk lebih dulu').toBeTruthy();
@@ -40,8 +41,7 @@ test.describe('modal setting objek', () => {
       const modal = page.locator('.dmodal-scrim.show');
       await expect(modal, `modal ${spec.name} harus terbuka`).toBeVisible();
 
-      // Tab awal: Text untuk objek bisa-teks, Style untuk sisanya (index.html pra-Fase-2:5580).
-      const expectTab = spec.text && !STYLE_FIRST.has(spec.text) ? 'text' : 'style';
+      // Tab awal: Text untuk objek bisa-teks (+ dblTab ala TV), Style untuk sisanya (index.html pra-Fase-2:5580).
       await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', expectTab);
       // Pane yang tampil harus sesuai tab aktif.
       await expect(modal.locator(`.dm-pane[data-pane="${expectTab}"]`)).toBeVisible();
