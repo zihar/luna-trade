@@ -182,7 +182,8 @@ test.describe('tab Coordinates: menulis balik ke objek', () => {
     assertNoPageErrors(page);
   });
 
-  test('horizontalRayLine: satu harga menggerakkan KEDUA titik', async ({ page }) => {
+  // H-Ray baru = 1 jangkar; muatan lama 2 titik: semua titik ikut supaya garis tetap horizontal.
+  test('horizontalRayLine: satu harga menggerakkan SEMUA titik', async ({ page }) => {
     await gotoApp(page);
     const { obj, rect } = await drawTool(page, 'horizontalRayLine');
     const modal = await openCoords(page, obj, rect);
@@ -192,8 +193,20 @@ test.describe('tab Coordinates: menulis balik ke objek', () => {
     await setField(modal, 'p0', target);
 
     const after = (await overlays(page))[0];
+    expect(after.points.length, 'H-Ray baru = satu jangkar').toBe(1);
     expect(after.points[0].value).toBeCloseTo(target, 5);
-    expect(after.points[1].value, 'garis harus tetap horizontal').toBeCloseTo(target, 5);
+
+    // Muatan lama 2 titik
+    const legacy = await page.evaluate((v) => {
+      const d = chart.getDataList(), n = d.length;
+      const id = chart.createOverlay({ name: 'horizontalRayLine', points: [
+        { timestamp: d[n - 10].timestamp, value: d[n - 10].close }, { timestamp: d[n - 5].timestamp, value: d[n - 10].close }] });
+      const o = chart.getOverlayById(id);
+      applyCoord(o, 'p0', v);
+      return chart.getOverlayById(id).points.map((p) => p.value);
+    }, target);
+    expect(legacy.length).toBe(2);
+    expect(legacy[1], 'garis lama harus tetap horizontal').toBeCloseTo(target, 5);
     assertNoPageErrors(page);
   });
 
