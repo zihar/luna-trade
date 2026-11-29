@@ -28,7 +28,7 @@ test('flyout: judul seksi ala TV, tool di bawah seksinya', async ({ page }) => {
     'Vertical Line', 'Price Line', '#CHANNELS', 'Parallel Channel', 'Price Channel']);
   await page.keyboard.press('Escape');
   await openFlyout(page, 'shapes');
-  expect(await read()).toEqual(['#ARROWS', 'Arrow', 'Arrow Mark Up', 'Arrow Mark Down',
+  expect(await read()).toEqual(['#BRUSHES', 'Brush', 'Highlighter', '#ARROWS', 'Arrow', 'Arrow Mark Up', 'Arrow Mark Down',
     '#SHAPES', 'Rectangle', 'Path', 'Circle', 'Ellipse']);
   await page.keyboard.press('Escape');
   await openFlyout(page, 'positions');
