@@ -58,7 +58,7 @@ test.describe('teks pada garis', () => {
     assertNoPageErrors(page);
   });
 
-  test('modal: double-click → Style dulu; tab Text menulis teks & alignment', async ({ page }) => {
+  test('modal dibuka di Style; tab Text menulis teks & alignment', async ({ page }) => {
     await gotoApp(page);
     const { obj } = await drawTool(page, 'horizontalStraightLine');
     await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 10, 10, 'style'), obj.id);

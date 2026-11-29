@@ -20,8 +20,8 @@ const BOX_TEXT={rect:1,circle:1,ellipse:1};
 // dulu (sama dgn LINE_TEXT; penanda panah: Text dulu, DBL_TEXT_FIRST). Fib: teks di dalam kotak tarikan (boxTextFigs); penanda panah: di ujung ekor (markTextFigs).
 const AUX_TEXT={fib3:1,fibExtension:1,fibonacciLine:1,arrowMarkUp:1,arrowMarkDown:1};
 // pengecualian "Style dulu": double-click membuka tab Text, meniru TradingView (diverifikasi 2026-11-27).
-// Fib & Fib Ext tetap Style; H-line & channel belum terverifikasi tab-nya (R2) → tetap Style.
-const DBL_TEXT_FIRST={rayLine:1,straightLine:1,horizontalRayLine:1,verticalStraightLine:1,priceLine:1,arrow:1,
+// Fib & Fib Ext tetap Style; H-line → Text (terverifikasi R2, 2026-11-29); channel belum terverifikasi → Style.
+const DBL_TEXT_FIRST={horizontalStraightLine:1,rayLine:1,straightLine:1,horizontalRayLine:1,verticalStraightLine:1,priceLine:1,arrow:1,
   arrowMarkUp:1,arrowMarkDown:1,dateRange:1};
 // teks pengguna sebuah objek: umumnya extendData (string). fib3 sudah memakai extendData utk arah
 // tarikan ({zeroTop,startLeft}, js/box-resize.js) → teksnya disimpan di objStyle.textBody

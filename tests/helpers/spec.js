@@ -44,7 +44,7 @@ const TOOL_SPEC = [
   { name: 'trendline', group: 'trend', groupTitle: 'Trend tools', title: 'Trend Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal+inline', settings: 'modal', coords: 'points', persist: true, sc: 'T' },
   { name: 'rayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Ray', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'points', persist: true, sc: 'Y', builtin: true },
   { name: 'straightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Extended Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'points', persist: true, sc: 'E', builtin: true },
-  { name: 'horizontalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'price', persist: true, sc: 'H' },
+  { name: 'horizontalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'price', persist: true, sc: 'H' },
   // Horizontal Ray: 1 klik = 1 jangkar, sinar selalu ke kanan (TradingView). Muatan lama 2 titik
   // (klik ke-2 = penentu arah, Y diabaikan) tetap dirender — lihat tests/drawing/92-hray-one-click.
   { name: 'horizontalRayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Ray', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'hray', persist: true, builtin: true },
