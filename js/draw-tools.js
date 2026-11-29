@@ -20,6 +20,7 @@ function disarmIcons(){ document.querySelectorAll('.dtool:not(#magBtn)').forEach
 // Membuang overlay saja tak cukup: pendingClicks, tombol rail yang 'armed', dan reticle titik
 // ikut nyangkut. drawIds dibersihkan oleh onRemoved. Balikan: true bila memang ada yg dibatalkan.
 function cancelInProgressDraw(){
+  if(disarmBrush()){ disarmIcons(); return true; }   // Brush/Highlighter armed (js/draw-brush.js) → keluar
   if(!inProgressId) return false;
   try{chart.removeOverlay(inProgressId);}catch(_){}
   inProgressId=null; pendingClicks=[]; disarmIcons(); try{hideMagDot();}catch(_){}
@@ -229,7 +230,7 @@ function delHooks(){ return {
       for(let i=0;i<pts.length;i++){ const sp=dragBase.pts[i]; if(!sp) continue;
         const bi=(sp.dataIndex!=null)?sp.dataIndex:fidxOf(sp);
         // Math.round: objek lama (anchor pecahan, sebelum X=pusat candle) ikut ter-snap begitu digeser.
-        pts[i]={dataIndex: Math.round(bi+dIdx), value: (sp.value!=null?sp.value:v)+dV}; }
+        pts[i]={dataIndex: BRUSH_TOOLS[o.name] ? bi+dIdx : Math.round(bi+dIdx), value: (sp.value!=null?sp.value:v)+dV}; }   // goresan bebas tetap pecahan (js/draw-brush.js)
     }
     try{ chart.overrideOverlay({id:o.id, points:pts}); }catch(_){}
     return true;                                        // lewati snap bawaan klinecharts
@@ -415,7 +416,9 @@ function createDraw(name,btn,extra,instant,rearm){
   // jarang terjadi (arm tool A lalu B tanpa menggambar); dengan keep-drawing "tool selalu armed"
   // membuatnya jalur biasa — mis. Alt+H lalu Alt+H lagi.
   if(inProgressId) try{ cancelInProgressDraw(); }catch(_){}
+  try{ disarmBrush(); }catch(_){}   // Brush/Highlighter armed tanpa inProgressId → tool baru menggantikannya
   try{ clearMeasure(); }catch(_){}   // gestur baru → hasil ukur sebelumnya tak relevan (js/measure.js)
+  if(BRUSH_TOOLS[name]){ armBrush(name, btn); return; }   // goresan bebas: tanpa overlay in-progress (js/draw-brush.js)
   try{
     pendingClicks=[];
     if(drawsHidden){ drawsHidden=false; applyDrawsVisibility(); syncHideDrawBtn(); }   // mau gambar baru → tampilkan lagi
