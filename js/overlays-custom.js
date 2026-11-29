@@ -42,20 +42,38 @@ klinecharts.registerOverlay({
       ...boxTextFigs(overlay,{x:a.x-r,y:a.y-r,w:2*r,h:2*r})];
   }
 });
-// ===================== custom overlay: ellipse (bounding box 2 sudut) =====================
+// ===================== custom overlay: ellipse (3 klik ala TradingView) =====================
+// P0–P1 = ujung sumbu (boleh miring), P2 = tinggi: setengah sumbu lain = jarak TEGAK LURUS P2 ke
+// garis P0–P1 (di ruang piksel, seperti Shift-lock). Selama menggambar dgn 2 titik, yang tampak
+// hanya garis sumbu. Ellipse TERSIMPAN LAMA (2 titik = sudut kotak pembatas) sengaja tak dimigrasi:
+// 2 titik di luar sesi menggambar tetap dirender sbg kotak pembatas spt dulu.
+function ellipseFigs(overlay, cx, cy, a, b, ang){
+  const st=dstyle(overlay), rl=lsLine(st), ca=Math.cos(ang), sa=Math.sin(ang);
+  const pts=[]; const N=64; for(let i=0;i<=N;i++){ const t=i/N*2*Math.PI, u=a*Math.cos(t), v=b*Math.sin(t);
+    pts.push({x:cx+u*ca-v*sa, y:cy+u*sa+v*ca}); }
+  const ex=Math.sqrt((a*ca)**2+(b*sa)**2), ey=Math.sqrt((a*sa)**2+(b*ca)**2);   // kotak pembatas
+  return [{type:'polygon', ignoreEvent:true, attrs:{coordinates:pts},
+    styles:{style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:rl.style, borderDashedValue:rl.dashedValue||[2,2]}},
+    edgeHitFig(pts),
+    ...boxTextFigs(overlay,{x:cx-ex,y:cy-ey,w:2*ex,h:2*ey})];
+}
 klinecharts.registerOverlay({
-  name:'ellipse', totalStep:3, needDefaultPointFigure:true,
+  name:'ellipse', totalStep:4, needDefaultPointFigure:true,
   createPointFigures:({overlay,coordinates})=>{
     if(coordinates.length<2) return [];
-    const C=subBarCoords(overlay,coordinates); const xs=C.map(c=>c.x), ys=C.map(c=>c.y);
-    const cx=(Math.min(...xs)+Math.max(...xs))/2, cy=(Math.min(...ys)+Math.max(...ys))/2;
-    const rx=Math.abs(xs[1]-xs[0])/2, ry=Math.abs(ys[1]-ys[0])/2;
-    const st=dstyle(overlay); const rl=lsLine(st);
-    const pts=[]; const N=48; for(let i=0;i<=N;i++){ const t=i/N*2*Math.PI; pts.push({x:cx+rx*Math.cos(t), y:cy+ry*Math.sin(t)}); }
-    return [{type:'polygon', ignoreEvent:true, attrs:{coordinates:pts},
-      styles:{style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:rl.style, borderDashedValue:rl.dashedValue||[2,2]}},
-      edgeHitFig(pts),
-      ...boxTextFigs(overlay,{x:cx-rx,y:cy-ry,w:2*rx,h:2*ry})];
+    const C=subBarCoords(overlay,coordinates);
+    if(C.length===2 && overlay && overlay.id===inProgressId){   // sedang menarik sumbu
+      const st=dstyle(overlay);
+      return [{type:'line', attrs:{coordinates:[C[0],C[1]]}, styles:Object.assign({color:st.color,size:st.size},lsLine(st))}];
+    }
+    if(C.length===2){                                           // muatan lama: kotak pembatas 2 sudut
+      const xs=C.map(c=>c.x), ys=C.map(c=>c.y);
+      return ellipseFigs(overlay, (xs[0]+xs[1])/2, (ys[0]+ys[1])/2, Math.abs(xs[1]-xs[0])/2, Math.abs(ys[1]-ys[0])/2, 0);
+    }
+    const p=C[0], q=C[1], r=C[2], L=Math.hypot(q.x-p.x, q.y-p.y);
+    if(L<1e-6) return [];
+    const b=Math.abs((q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x))/L;
+    return ellipseFigs(overlay, (p.x+q.x)/2, (p.y+q.y)/2, L/2, b, Math.atan2(q.y-p.y, q.x-p.x));
   }
 });
 // ===================== custom overlay: arrow (pangkal → ujung, dgn kepala) =====================

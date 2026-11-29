@@ -44,10 +44,14 @@ test.describe('area hit bentuk (T12)', () => {
   test('ellipse: pusat tembus, keliling kena', async ({ page }) => {
     await gotoApp(page);
     const { obj, rect } = await drawTool(page, 'ellipse');
-    const [a, b] = await toPixels(page, obj.points);
-    const c = mid(a, b);
+    // 3 titik: P0–P1 sumbu, P2 tinggi (jarak tegak lurus ke sumbu)
+    const [a, b, h] = await toPixels(page, obj.points);
+    const c = mid(a, b), L = Math.hypot(b.x - a.x, b.y - a.y);
+    const nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L;
+    const d = (h.x - c.x) * nx + (h.y - c.y) * ny;   // bertanda: sisi P2
     expect(await hoverAt(page, rect, c), 'isi ellipse').toBeNull();
-    expect(await hoverAt(page, rect, { x: Math.max(a.x, b.x), y: c.y }), 'ujung kanan ellipse').toBe(obj.id);
+    // ujung sumbu pendek di sisi P2 — titik di keliling yang bukan handle
+    expect(await hoverAt(page, rect, { x: c.x + nx * d, y: c.y + ny * d }), 'keliling ellipse').toBe(obj.id);
     assertNoPageErrors(page);
   });
 

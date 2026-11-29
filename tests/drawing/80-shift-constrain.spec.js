@@ -191,8 +191,8 @@ test.describe('Shift: kunci sudut 45°', () => {
     return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
   };
 
-  // TV: Shift pada bentuk = rasio 1:1 (Rectangle bujur sangkar, Ellipse lingkaran).
-  for (const tool of ['rect', 'ellipse']) {
+  // TV: Shift pada Rectangle = rasio 1:1 (bujur sangkar). Ellipse: lihat test P3 di bawah.
+  for (const tool of ['rect']) {
     test(`${tool} dgn Shift → kotak 1:1 (sisi = sumbu terpanjang kursor)`, async ({ page }) => {
       await gotoApp(page);
       const rect = await chartRect(page);
@@ -204,6 +204,32 @@ test.describe('Shift: kunci sudut 45°', () => {
       assertNoPageErrors(page);
     });
   }
+
+  test('ellipse: Shift pada klik ke-3 → tinggi = setengah sumbu (lingkaran)', async ({ page }) => {
+    await gotoApp(page);
+    const rect = await chartRect(page);
+    const p1 = { x: Math.round(rect.width * 0.35), y: Math.round(rect.height * 0.5) };
+    const p2 = { x: p1.x + 200, y: p1.y - 40 };   // sumbu sengaja miring
+    const p3 = { x: p1.x + 130, y: p1.y - 60 };   // tinggi kursor jauh dari setengah sumbu
+    await armTool(page, 'ellipse');
+    await clickAt(page, rect, p1);
+    await page.waitForTimeout(CLICK_GAP_MS);
+    await clickAt(page, rect, p2);
+    await page.waitForTimeout(CLICK_GAP_MS);
+    await page.keyboard.down('Shift');
+    await page.mouse.move(rect.x + p3.x, rect.y + p3.y, { steps: 6 });
+    await page.waitForTimeout(80);
+    await clickAt(page, rect, p3);
+    await page.waitForTimeout(CLICK_GAP_MS);
+    await page.keyboard.up('Shift');
+    await page.waitForFunction(() => inProgressId == null, null, { timeout: 5000 });
+    const px = await toPixels(page, (await overlays(page))[0].points);
+    expect(px.length).toBe(3);
+    const L = Math.hypot(px[1].x - px[0].x, px[1].y - px[0].y);
+    const h = Math.abs((px[1].x - px[0].x) * (px[2].y - px[0].y) - (px[1].y - px[0].y) * (px[2].x - px[0].x)) / L;
+    expect(Math.abs(h - L / 2), `tinggi ${h} ≠ setengah sumbu ${L / 2}`).toBeLessThanOrEqual(3);
+    assertNoPageErrors(page);
+  });
 
   test('circle dgn Shift → titik radius dikunci ke kelipatan 45° dari pusat', async ({ page }) => {
     await gotoApp(page);
