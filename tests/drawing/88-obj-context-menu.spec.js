@@ -288,3 +288,13 @@ test('Reverse tak ada utk tool selain Long/Short; objek terkunci → Reverse non
   expect((await overlays(page))[0].name).toBe('shortPosition');
   assertNoPageErrors(page);
 });
+
+test('Arrow: menu punya "Add alert on Arrow…" (TradingView) dan membuka tab Alert', async ({ page }) => {
+  await gotoApp(page);
+  const { obj, rect } = await drawTool(page, 'arrow');
+  const labels = await rightClickObj(page, obj, rect);
+  expect(labels[0]).toBe('Add alert on Arrow…');
+  await item(page, 'Add alert on Arrow…').click();
+  await expect(page.locator('.dm-tab.on')).toHaveText('Alert');
+  assertNoPageErrors(page);
+});
