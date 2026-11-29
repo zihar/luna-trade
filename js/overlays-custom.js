@@ -283,7 +283,11 @@ klinecharts.registerOverlay({
 // mengikuti default — pola yang sama dgn setelan posisi (js/draw-position-inputs.js).
 // fibLevels di objStyle SELALU diganti array baru (tak pernah dimutasi): clone menyalin objStyle
 // secara dangkal, jadi mutasi di tempat akan ikut mengubah salinannya.
-const FIB_DEFAULT=[0,0.5,1];
+// default Fib Retracement ala TradingView (diverifikasi 2026-11-27). Dulu [0,0.5,1]: Fib LAMA tanpa
+// snapshot level (dibuat sebelum snapshotFibSettings ada) tetap memakai default lama itu selama
+// pengguna belum pernah menyetel default sendiri → objek tersimpan tak berubah tampilan.
+const FIB_DEFAULT=[0,0.5,0.618,0.786,1];
+const FIB_DEFAULT_LEGACY=[0,0.5,1];
 // warna per-level ala TradingView (level umum di-map; lainnya pakai palet berputar) — dipakai sbg warna default
 const FIB_COLORS={0:'#787b86',0.236:'#f23645',0.382:'#ff9800',0.5:'#4caf50',0.618:'#089981',0.786:'#00bcd4',1:'#787b86',1.272:'#f23645',1.414:'#ff9800',1.618:'#4caf50',2:'#787b86',2.618:'#089981'};
 const FIB_PALETTE=['#787b86','#f23645','#ff9800','#4caf50','#089981','#00bcd4','#2962ff','#9c27b0'];
@@ -301,8 +305,12 @@ function normFibLevels(raw){
   return out.length?out:null;
 }
 let fibLevels;   // DEFAULT level utk Fib baru (& Fib lama tanpa snapshot)
-try{ fibLevels=normFibLevels(JSON.parse(localStorage.getItem('br_fibLevels')))||defaultFibLevels(); }
-catch(e){ fibLevels=defaultFibLevels(); }
+try{ fibLevels=normFibLevels(JSON.parse(localStorage.getItem('br_fibLevels'))); }catch(e){ fibLevels=null; }
+// referensi default bawaan: selama fibLevels masih objek INI (pengguna belum menyetel default),
+// Fib lama tanpa snapshot memakai FIB_DEFAULT_LEGACY, bukan FIB_DEFAULT yang baru
+const FIB_BUILTIN=fibLevels?null:defaultFibLevels();
+if(!fibLevels) fibLevels=FIB_BUILTIN;
+const FIB_LEGACY_LEVELS=FIB_DEFAULT_LEGACY.map((v,i)=>({value:v,color:fibColor(v,i),on:true}));
 // default terpisah utk Fib Extension (level-nya beda total: 1.618/2.618/… tak lazim di Retracement)
 let fibExtLevels;
 try{ fibExtLevels=normFibLevels(JSON.parse(localStorage.getItem('br_fibExtLevels')))||defaultFibLevels({name:'fibExtension'}); }
@@ -320,7 +328,15 @@ catch(e){ fibExtBg={on:false,opacity:12}; }
 function saveFibBg(){ try{localStorage.setItem('br_fibBg',JSON.stringify(fibBg));}catch(e){} redrawFibs(); }
 function alphaHex(pct){ const a=Math.max(0,Math.min(255,Math.round(pct/100*255))); return a.toString(16).padStart(2,'0'); }
 // level & background efektif sebuah Fib: snapshot objek, fallback ke default global
-function fibLevelsOf(o){ const s=(o&&objStyle[o.id])||{}; return normFibLevels(s.fibLevels)||(isFibExt(o)?fibExtLevels:fibLevels); }
+// default yang dipakai objek TANPA snapshot: Fib Retracement yang sedang digambar (inProgressId) ikut
+// default baru; Fib lama tanpa snapshot ikut default lama selama default global belum disetel pengguna
+function fibDefaultFor(o){
+  if(isFibExt(o)) return fibExtLevels;
+  let ip=null; try{ ip=inProgressId; }catch(_){}   // js/draw-tools.js (dimuat belakangan)
+  if(fibLevels===FIB_BUILTIN && o && o.id!==ip) return FIB_LEGACY_LEVELS;
+  return fibLevels;
+}
+function fibLevelsOf(o){ const s=(o&&objStyle[o.id])||{}; return normFibLevels(s.fibLevels)||fibDefaultFor(o); }
 function fibBgOf(o){ const s=(o&&objStyle[o.id])||{}, d=isFibExt(o)?fibExtBg:fibBg;
   return {on: s.fibBg!=null?!!s.fibBg:d.on, opacity: s.fibBgAlpha!=null?Math.max(0,Math.min(100,+s.fibBgAlpha||0)):d.opacity}; }
 // dipanggil saat Fib selesai digambar: bekukan default saat ini ke objek
@@ -329,7 +345,7 @@ function snapshotFibSettings(o){
   const s=objStyle[o.id]||{};
   if(Array.isArray(s.fibLevels)) return;   // sudah punya (paste/clone/restore)
   const bg=fibBgOf(o);
-  setObjStyle(o.id,{fibLevels:fibLevelsOf(o).map(l=>Object.assign({},l)), fibBg:bg.on, fibBgAlpha:bg.opacity});
+  setObjStyle(o.id,{fibLevels:(isFibExt(o)?fibExtLevels:fibLevels).map(l=>Object.assign({},l)), fibBg:bg.on, fibBgAlpha:bg.opacity});   // Fib BARU → default saat ini (bukan fallback lama)
 }
 // tulis level/background ke objek DAN default (Fib berikutnya mewarisi setelan terakhir)
 function setFibLevels(o, levels){

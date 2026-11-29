@@ -21,7 +21,7 @@ test('Fib Extension: level = C + (B−A)·Lv, trend A→B→C, default level sen
   expect(obj.points.length).toBe(3);
   const lv = await page.evaluate((i) => objStyle[i].fibLevels.map((l) => l.value), obj.id);
   expect(lv, 'snapshot default Extension (ala TV)').toEqual([0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618, 3.618, 4.236]);
-  expect(await page.evaluate(() => fibLevels.map((l) => l.value)), 'default Retracement tak tersentuh').toEqual([0, 0.5, 1]);
+  expect(await page.evaluate(() => fibLevels.map((l) => l.value)), 'default Retracement tak tersentuh').toEqual([0, 0.5, 0.618, 0.786, 1]);
 
   // harga tiap level dihitung dari titik yang benar-benar tersimpan
   await page.evaluate((i) => setObjStyle(i, { fibShowPrices: true, fibShowLevels: false }), obj.id);

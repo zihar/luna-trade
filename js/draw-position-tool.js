@@ -1,4 +1,5 @@
-const DEFAULT_POS_RR = 3;  // klik tool → klik 1x di chart → posisi 1:3, lalu bisa di-adjust
+const DEFAULT_POS_RR = 1;  // klik tool → klik 1x di chart → posisi 1:1 (default TradingView), lalu bisa di-adjust.
+                           // Hanya posisi BARU: TP posisi tersimpan ada di titiknya sendiri, tak dihitung ulang.
 // risk default = rata-rata range candle (ATR sederhana) TF aktif → ukuran selalu proporsional TF
 function tfDefaultRisk(){
   const arr=revealed(currentTF), n=arr.length;
