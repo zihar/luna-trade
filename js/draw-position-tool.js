@@ -50,9 +50,17 @@ function posPressedMove(t){
   if(!pts||pts.length<6||pp==null) return;
   // klinecharts SUDAH mengubah titik yg di-drag sebelum handler ini → baca nilai stabil
   // dari titik KEMBAR yg tak di-drag (entry di 0&5, tp di 1&3, sl di 2&4).
-  const entry = (k===0)?pts[5].value : pts[0].value;
+  let entry = (k===0)?pts[5].value : pts[0].value;
   const tpRef = (k===1)?pts[3].value : pts[1].value;
   const slRef = (k===2)?pts[4].value : pts[2].value;
+  // Handle Entry-kiri (k===0) = jangkar: ala TradingView ia mengubah waktu DAN harga Entry. TP/SL
+  // tetap di harganya (yang berubah R:R). Entry di-clamp di ANTARA kedua level — sisakan satu tick
+  // supaya Entry tak pernah berimpit dgn level (sisi level jadi ambigu → clamp di bawah salah arah).
+  if(k===0 && isFinite(pp.value)){
+    const lo=Math.min(tpRef,slRef), hi=Math.max(tpRef,slRef);
+    let tick=1e-5; try{ tick=Math.pow(10,-priceDecimals()); }catch(_){}
+    if(hi-lo>2*tick) entry=Math.min(hi-tick, Math.max(lo+tick, pp.value));
+  }
   // Arah tiap level relatif Entry. Kalau referensinya PAS di Entry (sign 0) — persis yang terjadi
   // sesaat setelah sebuah level ter-clamp — jangan pakai orientasi long sebagai fallback: pada
   // shortPosition TP ada di BAWAH & SL di ATAS, jadi fallback itu membalik arah clamp dan gerakan
