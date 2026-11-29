@@ -204,6 +204,11 @@ test.describe('drag setelah objek jadi — badan', () => {
       for (let k = 0; k < before.length; k++) {
         if (!before[k] || !after[k]) continue;
         const dx = after[k].x - before[k].x, dy = after[k].y - before[k].y;
+        // Callout (TradingView): badan = kotak label → hanya label (#1) yang pindah; ujung penunjuk (#0) diam.
+        if (spec.name === 'callout' && k === 0) {
+          expect(Math.hypot(dx, dy), 'callout: ujung penunjuk tak boleh ikut pindah saat label diseret').toBeLessThanOrEqual(1);
+          continue;
+        }
         if (Math.abs(dx) + Math.abs(dy) > 20) anyMoved = true;
         expect(Math.abs(dx - wantDx), `${spec.name}: titik #${k} tak bergeser sebesar kursor (X, toleransi ${tx}px)`).toBeLessThanOrEqual(tx);
         expect(Math.abs(dy - move.dy), `${spec.name}: titik #${k} tak bergeser sebesar kursor (Y)`).toBeLessThanOrEqual(TOL_Y_PX);
