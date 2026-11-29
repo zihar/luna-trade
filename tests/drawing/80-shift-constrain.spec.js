@@ -172,13 +172,9 @@ test.describe('Shift: kunci sudut 45°', () => {
     assertNoPageErrors(page);
   });
 
-  test('tool di luar daftar (rect) tak terpengaruh Shift', async ({ page }) => {
-    await gotoApp(page);
-    const rect = await chartRect(page);
-    const p1 = { x: Math.round(rect.width * 0.4), y: Math.round(rect.height * 0.45) };
-    const p2 = { x: p1.x + 200, y: p1.y + 60 }; // rasio sengaja bukan 1:1 & bukan kelipatan 45
-
-    await armTool(page, 'rect');
+  /** Gambar 2 klik dgn Shift ditahan saat klik ke-2; balikan piksel titik-titiknya. */
+  async function drawShift(page, rect, tool, p1, p2) {
+    await armTool(page, tool);
     await clickAt(page, rect, p1);
     await page.waitForTimeout(CLICK_GAP_MS);
     await page.keyboard.down('Shift');
@@ -188,12 +184,44 @@ test.describe('Shift: kunci sudut 45°', () => {
     await page.waitForTimeout(CLICK_GAP_MS);
     await page.keyboard.up('Shift');
     await page.waitForFunction(() => inProgressId == null, null, { timeout: 5000 });
+    return (await toPixels(page, (await overlays(page))[0].points)).filter(Boolean);
+  }
+  const box = (px) => {
+    const xs = px.map((p) => p.x), ys = px.map((p) => p.y);
+    return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
 
-    const px = await toPixels(page, (await overlays(page))[0].points);
-    const xs = px.filter(Boolean).map((p) => p.x), ys = px.filter(Boolean).map((p) => p.y);
-    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
-    expect(Math.abs(w - 200), 'lebar rect berubah karena Shift').toBeLessThanOrEqual(3);
-    expect(Math.abs(h - 60), 'tinggi rect berubah karena Shift (rect tak boleh jadi persegi)').toBeLessThanOrEqual(3);
+  // TV: Shift pada bentuk = rasio 1:1 (Rectangle bujur sangkar, Ellipse lingkaran).
+  for (const tool of ['rect', 'ellipse']) {
+    test(`${tool} dgn Shift → kotak 1:1 (sisi = sumbu terpanjang kursor)`, async ({ page }) => {
+      await gotoApp(page);
+      const rect = await chartRect(page);
+      const p1 = { x: Math.round(rect.width * 0.4), y: Math.round(rect.height * 0.35) };
+      const p2 = { x: p1.x + 200, y: p1.y + 60 }; // rasio sengaja bukan 1:1
+      const { w, h } = box(await drawShift(page, rect, tool, p1, p2));
+      expect(Math.abs(w - h), `${tool}: lebar ${w} ≠ tinggi ${h}`).toBeLessThanOrEqual(TOL_PX);
+      expect(Math.abs(w - 200), 'sisi mengikuti sumbu kursor terpanjang (± setengah bar)').toBeLessThanOrEqual(12);
+      assertNoPageErrors(page);
+    });
+  }
+
+  test('circle dgn Shift → titik radius dikunci ke kelipatan 45° dari pusat', async ({ page }) => {
+    await gotoApp(page);
+    const rect = await chartRect(page);
+    const p1 = { x: Math.round(rect.width * 0.45), y: Math.round(rect.height * 0.5) };
+    const p2 = { x: p1.x + 150, y: p1.y + 110 };   // ~36°, bukan kelipatan 45
+    const px = await drawShift(page, rect, 'circle', p1, p2);
+    expect(distFromRay(px[0], px[1], 45), 'radius tak di sinar 45°').toBeLessThanOrEqual(TOL_PX);
+    assertNoPageErrors(page);
+  });
+
+  test('tool di luar daftar (fibonacciLine) tak terpengaruh Shift', async ({ page }) => {
+    await gotoApp(page);
+    const rect = await chartRect(page);
+    const p1 = { x: Math.round(rect.width * 0.4), y: Math.round(rect.height * 0.35) };
+    const p2 = { x: p1.x + 200, y: p1.y + 60 };
+    const px = await drawShift(page, rect, 'fibonacciLine', p1, p2);
+    expect(Math.abs(px[1].y - px[0].y - 60), 'fib terkunci padahal tak boleh').toBeLessThanOrEqual(3);
     assertNoPageErrors(page);
   });
 });
