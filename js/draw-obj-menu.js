@@ -36,8 +36,8 @@ function objMenuItems(o){
     {label:'Bring forward',  disabled:!zCanMove(id,'forward'),  fn:()=>zMove(id,'forward')},
     {label:'Send backward',  disabled:!zCanMove(id,'backward'), fn:()=>zMove(id,'backward')},
   ]});
-  const tfMode=drawTfVisMode(id);
-  items.push({label:'Visibility on intervals', sub:TF_VIS_MODES.map(([m,l])=>({label:(tfMode===m?'✓ ':'')+l, fn:()=>setDrawTfVis(id,m)}))});
+  // TV: submenu tanpa tanda centang — tiap pilihan menimpa seluruh aturan TF objek.
+  items.push({label:'Visibility on intervals', sub:TF_VIS_MODES.map(([m,l])=>({label:l, fn:()=>setDrawTfVis(id,m)}))});
   items.push({label:'Object tree', fn:()=>objMenuShowInTree(id)});
   items.push({sep:true});
   items.push({label:'Clone', kbd:`${mod}${IS_MAC?' ':''}Drag`, fn:()=>objMenuClone(id)});

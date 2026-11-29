@@ -36,16 +36,6 @@ function setDrawTfVis(id, mode){
   try{ scheduleSaveDraws(); }catch(_){}
   objTreeDirty();
 }
-// Mode yang cocok dgn daftar objek DILIHAT DARI TF aktif (utk tanda ✓ di submenu), atau null.
-function drawTfVisMode(id){
-  const v=objTfVis[id]; if(!v) return 'all';
-  const i=TF_LIST.indexOf(currentTF), eq=(a)=>a.length===v.length && a.every((t,k)=>t===v[k]);
-  if(i<0) return null;
-  if(eq([currentTF])) return 'only';
-  if(eq(TF_LIST.slice(i))) return 'above';
-  if(eq(TF_LIST.slice(0,i+1))) return 'below';
-  return null;
-}
 function setDrawHidden(id,on){
   if(id==null) return;
   if(on) objHidden[id]=true; else delete objHidden[id];

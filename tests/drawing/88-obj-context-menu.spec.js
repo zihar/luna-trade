@@ -155,7 +155,9 @@ test('Visibility on intervals: objek hanya tampak di TF pilihannya; tersimpan & 
 
   await rightClickObj(page, obj, rect);
   await item(page, 'Visibility on intervals').hover();
-  await expect(page.locator('.ctxsub .ctxitem', { hasText: 'All intervals' })).toContainText('✓');
+  // TV: tanpa tanda centang
+  expect(await page.locator('.ctxsub .ctxitem', { hasText: 'interval' }).allTextContents()).toEqual(
+    ['Current interval and above', 'Current interval and below', 'Current interval only', 'All intervals']);
   await page.locator('.ctxsub .ctxitem', { hasText: 'Current interval only' }).click();
   expect(await vis()).toBe(true);
   expect(await page.evaluate(() => selectedId)).toBe(obj.id);
