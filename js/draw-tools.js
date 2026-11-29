@@ -244,6 +244,7 @@ function delHooks(){ return {
   },
   // scheduleSaveDraws() WAJIB ikut: tanpa itu hasil drag tak tersimpan & tak masuk history undo.
   onPressedMoveEnd:(e)=>{ dragBase=null; cloneArmed=false; cloneDone=false; dragSelDone=false; try{ msDragEnd(); }catch(_){}
+    try{ if(e&&e.overlay) anchorAfterDrag(e.overlay.id); }catch(_){}   // Text ber-anchor: posisi layar baru (js/draw-anchor.js)
     try{ if(magnetActive()&&e&&e.overlay) refineMagnetPoints(e.overlay.id); }catch(_){}
     try{scheduleSaveDraws();}catch(_){} return false; },
   onDrawStart:(e)=>{ pendingClicks=[]; return false; },   // buang sisa klik dari gambar yg batal
@@ -372,7 +373,7 @@ function delHooks(){ return {
   onMouseEnter:(e)=>{ hoverId=e.overlay.id; hoverName=e.overlay.name; try{ zApply(); }catch(_){} posRerender(e.overlay); return false; },   // zApply: hover klinecharts menaikkan zLevel ke MAX selamanya (js/draw-zorder.js)
   onMouseLeave:(e)=>{ if(hoverId===e.overlay.id){ hoverId=null; hoverName=null; posRerender(e.overlay); } return false; },
   onRemoved:(e)=>{ drawIds=drawIds.filter(x=>x!==e.overlay.id); if(selectedId===e.overlay.id) selectedId=null; if(hoverId===e.overlay.id) hoverId=null;
-    try{ delete objHidden[e.overlay.id]; delete objName[e.overlay.id]; delete objTfVis[e.overlay.id]; }catch(_){}   // js/draw-object-tree.js
+    try{ delete objHidden[e.overlay.id]; delete objName[e.overlay.id]; delete objTfVis[e.overlay.id]; delete objAnchor[e.overlay.id]; }catch(_){}   // js/draw-object-tree.js
     try{ msForget(e.overlay.id); }catch(_){}           // js/draw-multi-select.js
     try{ grpForget(e.overlay.id); }catch(_){}          // js/draw-groups.js
     // Objek dihapus di sesi ini → alertnya seketika, tanpa menunggu penyapuan saat muat berikutnya.
