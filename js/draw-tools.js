@@ -7,6 +7,9 @@ try{ $('#chart').addEventListener('mousedown',()=>{ selDownId=selectedId; },true
 // State gestur clone (Ctrl/⌘ + seret badan). Hidup berdampingan dgn dragBase karena ia bagian
 // dari daur hidup drag yang sama, dan direset bersamanya di onPressedMoveEnd.
 let cloneArmed=false, cloneDone=false;
+// Seret objek = objek itu jadi TERPILIH (TV, terverifikasi 2026-11-27). Ditandai per gestur supaya
+// seleksi dipasang sekali, di GERAKAN PERTAMA (lihat dragSelect di onPressedMoving).
+let dragSelDone=false;
 // Keep drawing mode ("Stay in Drawing Mode" ala TradingView): tool tetap aktif setelah objek jadi.
 // State-nya hidup di sini (bukan di draw-rail.js) karena yang memakainya createDraw/onDrawEnd;
 // tombolnya cuma UI. Default MATI, sama seperti TV.
@@ -154,9 +157,19 @@ function delHooks(){ return {
     // terkunci, jadi jalur ini tak pernah tercapai — tapi mengandalkan itu diam-diam mahal.
     // Anggota seleksi ganda juga sah (selectedId = primer, belum tentu objek yang diseret).
     cloneArmed = !!(cloneModHeld && o && !o.lock && (selectedId===o.id || (multiSel.size>=2 && multiSel.has(o.id)))); cloneDone=false;
+    dragSelDone=false;
     try{ msDragStart(o,e); }catch(_){}   // seleksi ganda → anggota lain ikut (js/draw-multi-select.js)
     return false; },
   onPressedMoving:(e)=>{ try{ msDragMove(e); }catch(_){}   // SEBELUM guard subBar: vertical line pun boleh memimpin
+    // TV: menyeret badan/titik objek membuatnya TERPILIH. klinecharts membatalkan klik begitu ada
+    // gerak, jadi tanpa ini objek yang baru diseret tetap tak terpilih (handle hilang saat kursor
+    // pergi; Delete/Ctrl+C sesudahnya tak mengenainya). Dipasang di gerakan PERTAMA, bukan di
+    // onPressedMoveStart: mousedown tanpa gerak berakhir sebagai klik biasa (onClick memilih), dan
+    // memilih di mousedown akan merusak Ctrl/⌘+klik seleksi ganda (js/draw-multi-select.js).
+    // Anggota seleksi ganda yang diseret tak mengubah himpunan (semua anggota ikut bergeser).
+    if(!dragSelDone){ dragSelDone=true; try{ const d=e&&e.overlay;
+      if(d && d.id!==inProgressId && selectedId!==d.id && !(multiSel.size>=2 && multiSel.has(d.id))) selectPastedOverlay(d.id);
+    }catch(_){} }
     const o=e&&e.overlay; if(!o||!o.points||!subBar(o.name)) return false;
     const OX=0, OY=0;
     // Shift = kunci sudut, jangkar = ujung SEBERANG. Dihitung sebelum anchor supaya jalur
@@ -217,7 +230,7 @@ function delHooks(){ return {
     return true;                                        // lewati snap bawaan klinecharts
   },
   // scheduleSaveDraws() WAJIB ikut: tanpa itu hasil drag tak tersimpan & tak masuk history undo.
-  onPressedMoveEnd:(e)=>{ dragBase=null; cloneArmed=false; cloneDone=false; try{ msDragEnd(); }catch(_){}
+  onPressedMoveEnd:(e)=>{ dragBase=null; cloneArmed=false; cloneDone=false; dragSelDone=false; try{ msDragEnd(); }catch(_){}
     try{ if(magnetActive()&&e&&e.overlay) refineMagnetPoints(e.overlay.id); }catch(_){}
     try{scheduleSaveDraws();}catch(_){} return false; },
   onDrawStart:(e)=>{ pendingClicks=[]; return false; },   // buang sisa klik dari gambar yg batal
