@@ -16,20 +16,33 @@ function measureStats(p0, p1){
   const spec = INSTRUMENT[inst];
   const dPips = spec ? Math.abs(dPrice)/spec.pip : null;
   // bar dihitung di ruang INDEKS, jadi gap akhir pekan otomatis tak terhitung.
-  const bars = Math.round(Math.abs(fidxOf(p1)-fidxOf(p0)));
+  const f0=fidxOf(p0), f1=fidxOf(p1);
+  const bars = Math.round(Math.abs(f1-f0));
+  // tick = kenaikan harga terkecil yang tampil (presisi simbol) — TradingView menampilkan Δ dalam tick.
+  const dTicks = Math.round(dPrice/Math.pow(10, -priceDecimals()));
+  // volume = jumlah volume bar di rentang ukur (inklusif), seperti baris "Vol" TradingView.
+  let vol=null; try{ const a=revealed(currentTF), lo=Math.max(0,Math.round(Math.min(f0,f1))), hi=Math.min(a.length-1,Math.round(Math.max(f0,f1)));
+    if(isFinite(lo) && isFinite(hi) && hi>=lo){ vol=0; for(let k=lo;k<=hi;k++) vol+=(+a[k].volume||0); } }catch(_){}
   // durasi = rentang wall-clock NYATA, bukan bars × DUR (alasan sama dgn dateRange di
   // js/overlays-custom.js: bar MN panjangnya 28–31 hari, rata-rata tak pernah benar).
-  return {dPrice, dPct, dPips, bars, ms:Math.abs(t1-t0)};
+  return {dPrice, dPct, dPips, dTicks, bars, vol, ms:Math.abs(t1-t0)};
 }
-// [line1, line2] siap dirender. Teks Inggris (aturan CLAUDE.md).
+// Baris label ala TradingView (riset R2): "Δharga (Δ%) <tick>" · "<n> bars, <durasi>" · "Vol <volume>".
+// Baris Vol hanya bila data candle punya volume. Teks Inggris (aturan CLAUDE.md).
+function fmtVol(v){
+  const a=Math.abs(v), t=(x,s)=>(+x.toFixed(2))+s;
+  return a>=1e9 ? t(v/1e9,'B') : a>=1e6 ? t(v/1e6,'M') : a>=1e3 ? t(v/1e3,'K') : String(Math.round(v));
+}
 function fmtMeasure(st){
   if(!st) return null;
   const p=fmtFor(inst, st.dPrice);
   const priceTxt = st.dPrice>=0 ? '+'+p : p;                       // fmtFor sudah membawa '-'
   const pctTxt = (st.dPct>=0?'+':'')+st.dPct.toFixed(2)+'%';
-  const pipTxt = st.dPips!=null ? ' · '+st.dPips.toFixed(1)+' pips' : '';
+  const tickTxt = (st.dTicks>0?'+':'')+st.dTicks;
   const barTxt = st.bars===1 ? '1 bar' : st.bars+' bars';
-  return [priceTxt+' ('+pctTxt+')'+pipTxt, barTxt+' · '+fmtDur(st.ms)];
+  const out=[priceTxt+' ('+pctTxt+') '+tickTxt, barTxt+', '+fmtDur(st.ms)];
+  if(st.vol!=null) out.push('Vol '+fmtVol(st.vol));
+  return out;
 }
 
 // ---- state ephemeral: hanya SATU hasil ukur hidup pada satu waktu ----
@@ -63,21 +76,24 @@ klinecharts.registerOverlay({
     const xL=Math.min(a.x,b.x), xR=Math.max(a.x,b.x), yT=Math.min(a.y,b.y), yB=Math.max(a.y,b.y);
     const figs=[{type:'rect', attrs:{x:xL, y:yT, width:Math.max(1,xR-xL), height:Math.max(1,yB-yT)},
       styles:{style:'stroke_fill', color:col+alphaHex(12), borderColor:col, borderSize:1}}];
-    // panah vertikal di tengah kotak → arah gerak terbaca sebelum angkanya dibaca
-    const xc=(a.x+b.x)/2, dir=(b.y>=a.y)?1:-1, hs=6;
+    // panah vertikal & horizontal di tengah kotak (TradingView) → arah harga & waktu terbaca sekilas
+    const xc=(a.x+b.x)/2, yc=(a.y+b.y)/2, dir=(b.y>=a.y)?1:-1, hdir=(b.x>=a.x)?1:-1, hs=6;
     figs.push({type:'line', attrs:{coordinates:[{x:xc,y:a.y},{x:xc,y:b.y}]}, styles:{color:col,size:2}});
     figs.push({type:'line', attrs:{coordinates:[{x:xc-hs,y:b.y-dir*hs},{x:xc,y:b.y}]}, styles:{color:col,size:2}});
     figs.push({type:'line', attrs:{coordinates:[{x:xc+hs,y:b.y-dir*hs},{x:xc,y:b.y}]}, styles:{color:col,size:2}});
+    if(Math.abs(b.x-a.x)>2*hs){
+      figs.push({type:'line', attrs:{coordinates:[{x:a.x,y:yc},{x:b.x,y:yc}]}, styles:{color:col,size:2}});
+      figs.push({type:'line', attrs:{coordinates:[{x:b.x-hdir*hs,y:yc-hs},{x:b.x,y:yc}]}, styles:{color:col,size:2}});
+      figs.push({type:'line', attrs:{coordinates:[{x:b.x-hdir*hs,y:yc+hs},{x:b.x,y:yc}]}, styles:{color:col,size:2}});
+    }
     const lines=fmtMeasure(measureStats(overlay.points[0], overlay.points[1]));
     if(lines){
       // pill di sisi LUAR kotak (atas bila naik, bawah bila turun) → tak menutup candle yg diukur
-      const w=Math.max(lines[0].length, lines[1].length)*6.4+16, h=34;
+      const w=Math.max(...lines.map(l=>l.length))*6.4+16, h=8+13*lines.length;
       const py = up ? yT-h-6 : yB+6;
       figs.push({type:'rect', attrs:{x:xc-w/2, y:py, width:w, height:h}, styles:{style:'fill', color:col}});
-      figs.push({type:'text', attrs:{x:xc, y:py+11, text:lines[0], align:'center', baseline:'middle'},
-        styles:{color:'#fff', size:11}});
-      figs.push({type:'text', attrs:{x:xc, y:py+24, text:lines[1], align:'center', baseline:'middle'},
-        styles:{color:'#fff', size:11}});
+      lines.forEach((ln,k)=>figs.push({type:'text', attrs:{x:xc, y:py+11+13*k, text:ln, align:'center', baseline:'middle'},
+        styles:{color:'#fff', size:11}}));
     }
     return figs;
   }
