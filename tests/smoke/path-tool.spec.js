@@ -143,7 +143,7 @@ test.describe('Path (polyline)', () => {
     const modal = page.locator('.dmodal-scrim.show');
     await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', 'style');
     await expect(modal.locator('.dm-tab[data-tab="text"]')).toHaveCount(0);   // TV: Path tanpa tab Text
-    await expect(modal.locator('.dm-tab[data-tab="coords"]')).toHaveCount(1);
+    await expect(modal.locator('.dm-tab[data-tab="coords"]')).toHaveCount(0);   // TV: Path = Style + Visibility
     await expect(modal.locator('[data-pend="lineEnd"][data-pv="arrow"]')).toHaveClass(/\bon\b/);
     await modal.locator('[data-pend="lineEnd"][data-pv="normal"]').click();
     await modal.locator('[data-pend="lineStart"][data-pv="arrow"]').click();

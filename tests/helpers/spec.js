@@ -66,7 +66,7 @@ const TOOL_SPEC = [
   { name: 'arrowMarkDown', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Arrow Mark Down', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'aux', dblTab: 'text', settings: 'modal', coords: 'points', persist: true },
   { name: 'rect', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Rectangle', clicks: 2, pointsAfter: 8, anchor: 'center', text: 'modal+inline', fill: true, settings: 'modal', coords: 'box', persist: true, sc: 'R' },
   { name: 'circle', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Circle', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true, sc: 'O' },
-  { name: 'ellipse', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Ellipse', clicks: 3, pointsAfter: 4, clickAxes: ['xy', 'xy', 'none'], dragIdx: 1, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true },
+  { name: 'ellipse', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Ellipse', clicks: 3, pointsAfter: 4, clickAxes: ['xy', 'xy', 'none'], dragIdx: 1, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: null, persist: true },
 
   // ---- Positions ----
   { name: 'longPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Long Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },
@@ -80,7 +80,7 @@ const TOOL_SPEC = [
   { name: 'measure', group: 'measure', groupTitle: 'Measure', title: 'Measure', clicks: 2, pointsAfter: 2, anchor: 'center', text: null, settings: null, coords: null, persist: false, ephemeral: true, sc: 'M' },
 
   // ---- Text ----
-  { name: 'text', group: 'text', groupTitle: 'Annotation tools', title: 'Text', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'modal', autoEditor: true, settings: 'modal', coords: 'points', persist: true, sc: 'X' },
+  { name: 'text', group: 'text', groupTitle: 'Annotation tools', title: 'Text', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'modal', autoEditor: true, settings: 'modal', coords: null, persist: true, sc: 'X' },
   { name: 'callout', group: 'text', groupTitle: 'Annotation tools', title: 'Callout', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal+inline', fill: true, autoEditor: true, settings: 'modal', coords: 'points', persist: true },
   // simpleAnnotation ("Annotation") & simpleTag ("Tag") DITARIK dari rail 2026-07-27 (Temuan 3),
   // jadi keduanya keluar dari tabel ini — bukan karena testnya rewel, tapi karena tool-nya tak ada

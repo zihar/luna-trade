@@ -13,10 +13,12 @@
 // Bentuk baris per tool. Satu tabel, bukan rantai if — tool baru = satu entri di sini
 // (+ satu kolom `coords` di tests/helpers/spec.js).
 const COORD_SPEC={
-  trendline:'points', rayLine:'points', straightLine:'points', arrow:'points', path:'points',
-  circle:'points', ellipse:'points', fibonacciLine:'points', fibExtension:'points', dateRange:'points',
+  trendline:'points', rayLine:'points', straightLine:'points', arrow:'points',
+  circle:'points', fibonacciLine:'points', fibExtension:'points', dateRange:'points',
   parallelStraightLine:'points', priceChannelLine:'points',
-  text:'points', callout:'points', arrowMarkUp:'points', arrowMarkDown:'points',
+  callout:'points', arrowMarkUp:'points', arrowMarkDown:'points',
+  // ellipse, path, text sengaja TIDAK ada: dialog TradingView-nya tanpa tab Coordinates (riset 2026-11-27:
+  // Ellipse & Path; Text = Text/Visibility).
   horizontalStraightLine:'price', priceLine:'price',   // sumbu X tak bermakna
   verticalStraightLine:'bar',                          // sumbu Y tak bermakna
   horizontalRayLine:'hray',                            // satu harga + nomor bar (lama: dua)

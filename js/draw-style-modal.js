@@ -217,7 +217,8 @@ function openDrawModal(o, tab){
   const visPane=tfVisPaneHTML(o);   // tab Visibility (TV) — Visibility on intervals per objek
   const panel=drawModal.querySelector('.dmodal');
   panel.innerHTML=`<div class="dm-head">${OBJ_ICON[name]?`<span class="dm-ico">${OBJ_ICON[name]}</span>`:''}<span class="dm-title">${dmEsc(OBJ_TITLE[name]||name)}</span><button class="dm-x" title="Close" aria-label="Close">✕</button></div>`
-    +`<div class="dm-tabs">${hasStyle?`<button class="dm-tab" data-tab="style">Style</button>`:''}${hasText?`<button class="dm-tab" data-tab="text">Text</button>`:''}${hasCoords?`<button class="dm-tab" data-tab="${coordsTab}">${coordsLabel}</button>`:''}<button class="dm-tab" data-tab="vis">Visibility</button>${hasAlert?`<button class="dm-tab" data-tab="alert">Alert</button>`:''}</div>`
+    // Urutan tab = TradingView; Long/Short: Inputs · Style · Visibility.
+    +`<div class="dm-tabs">${isPos&&hasCoords?`<button class="dm-tab" data-tab="${coordsTab}">${coordsLabel}</button>`:''}${hasStyle?`<button class="dm-tab" data-tab="style">Style</button>`:''}${hasText?`<button class="dm-tab" data-tab="text">Text</button>`:''}${!isPos&&hasCoords?`<button class="dm-tab" data-tab="${coordsTab}">${coordsLabel}</button>`:''}<button class="dm-tab" data-tab="vis">Visibility</button>${hasAlert?`<button class="dm-tab" data-tab="alert">Alert</button>`:''}</div>`
     +`<div class="dm-body">${stylePane}${textPane}${coordsPane}${visPane}${alertPane}</div>`
     +`<div class="dm-foot"><button class="dm-tpl" title="Template">Template ▾</button><button class="dm-lock"></button><button class="dm-del">${TRASH_SVG}<span>Delete</span></button><button class="dm-close">Close</button></div>`;
   const mark=(sel,el)=>{ panel.querySelectorAll(sel).forEach(x=>x.classList.remove('on')); el.classList.add('on'); };
