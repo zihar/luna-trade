@@ -318,8 +318,8 @@ async function drawTool(page, name, opts = {}) {
 /**
  * Cari satu pixel di mana objek benar-benar bisa di-hover.
  *
- * Titik overlay tak selalu berada DI ATAS bentuk yang tergambar: titik `ellipse` adalah sudut
- * bounding box (kurvanya tak melewatinya), dan figure arrowMark digambar bergeser dari
+ * Titik overlay tak selalu berada DI ATAS bentuk yang tergambar: titik ke-3 `ellipse` (tinggi)
+ * & titik ellipse lama 2-titik (sudut kotak pembatas) tak dilewati kurvanya, dan figure arrowMark digambar bergeser dari
  * titiknya. Menghakimi "modal tak terbuka" dari klik di titik seperti itu akan salah menuduh.
  * Jadi kandidat diprobe satu per satu sampai hoverId = objek. Kalau TAK ADA yang mengenai,
  * itu temuan nyata: objeknya tak bisa dijangkau pengguna.

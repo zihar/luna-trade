@@ -53,7 +53,9 @@ function clickEntryAt(ev, k){
       // biasa menggeser jangkar s/d ½ bar, dan garis "vertikal" meleset beberapa piksel.
       const pc=pendingClicks[ai];
       const a=anchorPx(pc.mag||!isFinite(pc.fidx) ? pc : {dataIndex:pc.fidx, value:pc.value});
-      if(a){ const c=lockPx(a.x, a.y, px, py, nm); px=c.x; py=c.y; locked=true; } } }
+      const cv=(q)=>q&&(q.mag||!isFinite(q.fidx) ? q : {dataIndex:q.fidx, value:q.value});
+      const b=lockAnchor2(nm, i=>cv(pendingClicks[i]), k);
+      if(a){ const c=lockPx(a.x, a.y, px, py, nm, b); px=c.x; py=c.y; locked=true; } } }
   const xa=xAnchorFromPx(px), v=pxToValue(py);
   if(!xa||v==null) return null;
   // fidx = fractional dataIndex PRESISI di piksel klik (utk trendline; tsToPx meng-snap timestamp
@@ -120,6 +122,34 @@ window.addEventListener('mouseup', (ev)=>{
   const pc=clickEntryAt(ev, p.n); if(pc) pendingClicks[p.n]=pc;
 }, true);
 
+// Ellipse + Shift saat klik ke-2 (TradingView): sumbu sudah terkunci 45° (clickEntryAt) dan objek
+// LANGSUNG JADI sbg lingkaran — tanpa klik ke-3. Dijadwalkan sesudah handler mouseup klinecharts
+// (setTimeout 0) supaya titik klik ke-2 sudah tertanam; penyelesaiannya jalur yang sama dgn
+// finishInProgressPath (forceComplete → onDrawEnd → expandEllipse jadi 4 titik).
+window.addEventListener('mouseup', (ev)=>{
+  if(ev.button!==0 || !inProgressId || !shiftHeld) return;
+  const o=chart.getOverlayById(inProgressId);
+  if(!o || o.name!=='ellipse' || pendingClicks.length!==2) return;
+  const id=o.id; setTimeout(()=>ellipseShiftCircle(id), 0);
+}, true);
+function ellipseShiftCircle(id){
+  if(inProgressId!==id || pendingClicks.length!==2) return false;
+  const cv=(q)=>q&&(q.mag||!isFinite(q.fidx) ? {timestamp:q.timestamp, value:q.value} : {dataIndex:q.fidx, value:q.value});
+  const A=cv(pendingClicks[0]), B=cv(pendingClicks[1]), p=anchorPx(A), q=anchorPx(B);
+  if(!p || !q) return false;
+  const L=Math.hypot(q.x-p.x, q.y-p.y); if(L<1e-6) return false;
+  const c={x:(p.x+q.x)/2, y:(p.y+q.y)/2}, nx=-(q.y-p.y)/L, ny=(q.x-p.x)/L;
+  const R=ellipsePxAnchor({x:c.x+nx*L/2, y:c.y+ny*L/2}); if(!R) return false;
+  try{ const os=chart.getChartStore().getOverlayStore(), info=os.getProgressInstanceInfo(), inst=info&&info.instance;
+    if(!inst || inst.id!==id) return false;
+    inst.points=[A, B, R];
+    inst.forceComplete(); os.progressInstanceComplete();
+    if(typeof inst.onDrawEnd==='function') inst.onDrawEnd({overlay:inst, figureKey:'', figureIndex:-1});
+    try{ const n=chart.getOverlayById(id); if(n) chart.overrideOverlay({id, points:n.points}); }catch(_){}
+  }catch(_){ return false; }
+  return true;
+}
+
 // posisi kursor terakhir (client px) — untuk menempatkan popup setting objek.
 // Sengaja HANYA di-update oleh mousemove di #chart: seluruh pemakainya (popup setting/konfirmasi,
 // jaring pengaman anchor di onDrawEnd & posisi paper, hit-test badge alert, overPlaceholder)
@@ -145,7 +175,7 @@ function updateMagDot(ev){
   let locked=false;
   const ai0=(o0 && o0.points) ? lockAnchorIdx(o0.name, o0.points.length-1) : -1;
   if(ai0>=0){ const a=anchorPx(o0.points[ai0]);
-    if(a){ const c=lockPx(a.x, a.y, px, py, o0.name); px=c.x; py=c.y; locked=true; } }
+    if(a){ const c=lockPx(a.x, a.y, px, py, o0.name, lockAnchor2(o0.name, i=>o0.points[i], o0.points.length-1)); px=c.x; py=c.y; locked=true; } }
   const v=pxToValue(py); if(v==null){ hideMagDot(); return; }
   // Reticle WAJIB memakai anchor yg IDENTIK dgn titik yg akan di-commit, lalu dirender lewat
   // convertToPixel yg SAMA dgn mesin render → dijamin mendarat tepat di posisi titik sebenarnya.

@@ -144,7 +144,7 @@ test.describe('drag setelah objek jadi — titik', () => {
       const before = await toPixels(page, obj.points);
       await selectObject(page, obj, rect);
 
-      const from = before[cornerIndex(before)];
+      const from = before[spec.dragIdx != null ? spec.dragIdx : cornerIndex(before)];
       const sp = await barSpace(page);
       const center = snapsCenter(spec);
       const grid = center ? await barGrid(page) : null;

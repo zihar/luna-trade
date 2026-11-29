@@ -121,7 +121,7 @@ function delHooks(){ return {
     let ex=pp.x, ey=pp.y, locked=false;
     const ai=lockAnchorIdx(o.name, m);   // Path: tiap segmen terhadap titik sebelumnya
     if(ai>=0){ const a=anchorPx(o.points[ai]);
-      if(a){ const c=lockPx(a.x, a.y, pp.x, pp.y, o.name); ex=c.x; ey=c.y; locked=true; } }
+      if(a){ const c=lockPx(a.x, a.y, pp.x, pp.y, o.name, lockAnchor2(o.name, i=>o.points[i], m)); ex=c.x; ey=c.y; locked=true; } }
     const fa=barAnchorFromPx(ex); let v=pxToValue(ey);
     if(magnetActive() && !locked && v!=null){ const xa=xAnchorFromPx(ex);
       if(xa && xa.timestamp!=null){ const s=magnetSnap(tsOf(xa), v, ex, ey);
@@ -188,7 +188,11 @@ function delHooks(){ return {
     const key=e.figureKey||'';
     if(key.indexOf('overlay_figure_point_')===0){       // seret SATU ujung
       const i=e.figureIndex;
-      if(BOX_TOOLS[o.name]){
+      if(o.name==='ellipse' && pts.length===4){
+        // 4 handle di kurva (TV): geometri ellipse dijaga, bukan satu titik lepas (js/overlays-custom.js)
+        const np=ellipseDragPoints(o.points, i, ex, ey); if(!np) return true;
+        for(let k=0;k<4;k++) pts[k]=np[k];
+      } else if(BOX_TOOLS[o.name]){
         // rect/fib3 mendaftarkan performEventPressedMove (boxPressedMove) yg menulis ulang 8 titik
         // supaya kotaknya tetap kotak — dan `return true` di bawah melewati jalur klinecharts yg
         // biasanya memanggilnya. Jadi panggil sendiri, dengan performPoint PRESISI (dataIndex
@@ -230,7 +234,10 @@ function delHooks(){ return {
       for(let i=0;i<pts.length;i++){ const sp=dragBase.pts[i]; if(!sp) continue;
         const bi=(sp.dataIndex!=null)?sp.dataIndex:fidxOf(sp);
         // Math.round: objek lama (anchor pecahan, sebelum X=pusat candle) ikut ter-snap begitu digeser.
-        pts[i]={dataIndex: BRUSH_TOOLS[o.name] ? bi+dIdx : Math.round(bi+dIdx), value: (sp.value!=null?sp.value:v)+dV}; }   // goresan bebas tetap pecahan (js/draw-brush.js)
+        // goresan bebas (js/draw-brush.js) & ujung sumbu pendek ellipse (titik di kurva) tetap pecahan:
+        // dIdx sudah bar bulat, jadi titik yang di tengah candle tetap di tengah candle.
+        const frac=BRUSH_TOOLS[o.name] || (o.name==='ellipse' && i>=2);
+        pts[i]={dataIndex: frac ? bi+dIdx : Math.round(bi+dIdx), value: (sp.value!=null?sp.value:v)+dV}; }
     }
     try{ chart.overrideOverlay({id:o.id, points:pts}); }catch(_){}
     return true;                                        // lewati snap bawaan klinecharts
@@ -328,7 +335,7 @@ function delHooks(){ return {
       }
     } }catch(_){}
     pendingClicks=[];
-    try{expandPosition(o); expandBox(o); snapshotFibSettings(o); applyTextInput(o);}catch(_){}
+    try{expandPosition(o); expandBox(o); expandEllipse(o); snapshotFibSettings(o); applyTextInput(o);}catch(_){}
     if(magnetActive() && o) refineMagnetPoints(o.id);   // magnet: geser titik ke OHLC M5 presisi (async, on-demand)
     // measure (ephemeral): id-nya dipegang di sini, BUKAN saat di-arm — supaya Esc selama menggambar
     // tetap jatuh ke cancelInProgressDraw() seperti tool lain (lihat js/measure.js).

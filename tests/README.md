@@ -114,8 +114,8 @@ Enam jebakan yang sudah memakan waktu; 1–4 dan 6 sudah ditangani helper, janga
    plot hanya 1172px; 52px terakhir adalah sumbu. Klik di sana tak masuk ke chart dan akan
    terlihat seperti bug aplikasi. Pakai `plotWidth(page)`, bukan `rect.width`.
 
-3. **Titik overlay tak selalu di atas bentuk yang tergambar.** Titik `ellipse` adalah sudut
-   bounding box (kurvanya tak melewatinya) dan figure `arrowMark` digambar bergeser. Untuk
+3. **Titik overlay tak selalu di atas bentuk yang tergambar.** Titik ke-3 `ellipse` (tinggi) dan
+   kedua titik ellipse lama 2-titik (sudut kotak pembatas) tak dilewati kurvanya dan figure `arrowMark` digambar bergeser. Untuk
    hover/klik/double-click objek, pakai `hoverableSpot(page, obj, rect)` yang memprobe
    kandidat sampai `hoverId` cocok.
 
