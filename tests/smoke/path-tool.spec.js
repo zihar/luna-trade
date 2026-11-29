@@ -79,6 +79,11 @@ test.describe('Path (polyline)', () => {
     const o = await lastPath(page);
     expect(o, 'Esc dgn 3 titik = selesai').toBeTruthy();
     expect(o.points.length).toBe(3);
+    // TV: selesai via Esc → objek TIDAK terpilih (beda dgn klik kanan yang membiarkannya terpilih)
+    expect(await page.evaluate(() => {
+      const ci = chart.getChartStore().getOverlayStore().getClickInstanceInfo();
+      return { sel: selectedId, click: ci && ci.instance ? ci.instance.id : null };
+    })).toEqual({ sel: null, click: null });
     assertNoPageErrors(page);
   });
 
