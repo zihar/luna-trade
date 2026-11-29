@@ -16,7 +16,7 @@ test.describe('tab Text bersama', () => {
     // permintaan tab 'style' (klik-kanan → Settings) jatuh ke Text, karena Style tak ada lagi
     await page.evaluate((id) => openDrawModal(chart.getOverlayById(id), 'style'), obj.id);
     const modal = page.locator('.dmodal-scrim.show');
-    await expect(modal.locator('.dm-tab')).toHaveText(['Text', 'Coordinates']);
+    await expect(modal.locator('.dm-tab')).toHaveText(['Text', 'Coordinates', 'Visibility']);
     const pane = modal.locator('.dm-pane[data-pane="text"]');
     await expect(pane).toBeVisible();
 

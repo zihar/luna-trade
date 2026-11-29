@@ -94,7 +94,7 @@ test.describe('objek tanpa modal', () => {
       const { obj, rect } = await drawTool(page, spec.name);
       await dblclickObject(page, obj, rect);
       await expect(page.locator('.dmodal-scrim.show .dmodal')).toBeVisible();
-      await expect(page.locator('.dmodal .dm-tab')).toHaveText(['Style', 'Inputs']);
+      await expect(page.locator('.dmodal .dm-tab')).toHaveText(['Style', 'Inputs', 'Visibility']);
       await expect(page.locator('.objpop.show')).toHaveCount(0);
       assertNoPageErrors(page);
     });

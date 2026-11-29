@@ -15,27 +15,60 @@ let _otDrag=null;   // {kind:'obj', id} | {kind:'grp', gid} selama baris diseret
 function isDrawHidden(id){ return !!objHidden[id]; }
 function drawVisible(id){ return !drawsHidden && !objHidden[id] && tfVisible(id); }
 
-// Visibility on intervals (menu klik kanan, TradingView): objTfVis[id] = daftar TF tempat objek
-// tampak; absen = semua TF. Ikut payload (field `tfv`, js/draw-persist.js). Diterapkan ulang tiap
-// ganti TF (switchTF → applyDrawsVisibility). Pilihannya selalu MEMUAT TF aktif, jadi objek tak
-// pernah lenyap tepat saat dipilih — ia hilang begitu pengguna pindah ke TF di luar daftarnya.
+// Visibility on intervals (TradingView, riset R6): aturan per objek = RENTANG per satuan TF, persis tab
+// Visibility TV — {m:[dari,sampai]|null, h, d, w, mo}; null = baris mati; objek tanpa aturan = semua TF.
+// Baris TV yang tak berlaku di Luna (Ticks, Seconds, Ranges) tak ada. Ikut payload (field `tfv`,
+// js/draw-persist.js), undo, clone. Diterapkan ulang tiap ganti TF (switchTF → applyDrawsVisibility).
+// Submenu: 4 pilihan yang MENIMPA seluruh aturan (tidak kumulatif), dihitung dari TF aktif — jadi objek
+// tak pernah lenyap tepat saat dipilih. Dialog Settings: tab Visibility (js/draw-style-modal.js).
 let objTfVis={};
-function tfVisible(id, tf){ const v=objTfVis[id]; return !v || v.includes(tf||currentTF); }
+const TF_VIS_ROWS=[['m','Minutes',1,59],['h','Hours',1,24],['d','Days',1,366],['w','Weeks',1,52],['mo','Months',1,12]];
+function tfUnit(tf){
+  const m=/^M(\d+)$/.exec(tf); if(m) return ['m',+m[1]];
+  const h=/^H(\d+)$/.exec(tf); if(h) return ['h',+h[1]];
+  return tf==='D'?['d',1] : tf==='W'?['w',1] : tf==='MN'?['mo',1] : null;
+}
+function tfVisFull(){ const r={}; TF_VIS_ROWS.forEach(([k,,lo,hi])=>{ r[k]=[lo,hi]; }); return r; }
+function tfVisible(id, tf){
+  const v=objTfVis[id]; if(!v) return true;
+  const u=tfUnit(tf||currentTF); if(!u) return true;
+  const r=v[u[0]]; return !!r && r[0]<=u[1] && u[1]<=r[1];
+}
+// Bersihkan/validasi aturan dari payload atau tab; null = semua TF (tak perlu disimpan).
+function normTfVis(v){
+  if(!v || typeof v!=='object' || Array.isArray(v)) return null;
+  const out={}; let full=true;
+  TF_VIS_ROWS.forEach(([k,,lo,hi])=>{ const r=v[k];
+    if(Array.isArray(r) && r.length===2 && isFinite(r[0]) && isFinite(r[1])){
+      const a=Math.max(lo,Math.min(hi,Math.round(r[0]))), b=Math.max(lo,Math.min(hi,Math.round(r[1])));
+      out[k]=[Math.min(a,b), Math.max(a,b)]; if(out[k][0]!==lo || out[k][1]!==hi) full=false;
+    } else { out[k]=null; full=false; } });
+  return full ? null : out;
+}
 const TF_VIS_MODES=[
   ['above', 'Current interval and above'],
   ['below', 'Current interval and below'],
   ['only',  'Current interval only'],
   ['all',   'All intervals'],
 ];
-function setDrawTfVis(id, mode){
+function tfVisForMode(mode, tf){
+  const u=tfUnit(tf||currentTF); if(mode==='all' || !u) return null;
+  const ui=TF_VIS_ROWS.findIndex(r=>r[0]===u[0]), r={};
+  TF_VIS_ROWS.forEach(([k,,lo,hi],i)=>{
+    if(mode==='only') r[k] = i===ui ? [u[1],u[1]] : null;
+    else if(mode==='above') r[k] = i<ui ? null : i===ui ? [u[1],hi] : [lo,hi];
+    else r[k] = i>ui ? null : i===ui ? [lo,u[1]] : [lo,hi];   // below
+  });
+  return r;
+}
+function setDrawTfVisRanges(id, v){
   if(id==null || !drawIds.includes(id)) return;
-  const i=TF_LIST.indexOf(currentTF);
-  if(mode==='all' || i<0) delete objTfVis[id];
-  else objTfVis[id] = mode==='above' ? TF_LIST.slice(i) : mode==='below' ? TF_LIST.slice(0,i+1) : [currentTF];
+  const n=normTfVis(v); if(n) objTfVis[id]=n; else delete objTfVis[id];
   try{ chart.overrideOverlay({id, visible:drawVisible(id)}); }catch(_){}
   try{ scheduleSaveDraws(); }catch(_){}
   objTreeDirty();
 }
+function setDrawTfVis(id, mode){ setDrawTfVisRanges(id, tfVisForMode(mode)); }
 function setDrawHidden(id,on){
   if(id==null) return;
   if(on) objHidden[id]=true; else delete objHidden[id];

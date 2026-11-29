@@ -69,6 +69,17 @@
     min-width:24px;min-height:16px;resize:none;overflow:hidden;white-space:pre;
     text-shadow:0 1px 2px rgba(0,0,0,.45)}
   /* tab Alert pada modal objek — meminjam metrik .dm-* yang sudah ada, hanya baris & tombolnya */
+  /* tab Visibility (Visibility on intervals): checkbox · dari · slider dua ujung · sampai — ala TV */
+  .dm-pane[data-pane="vis"] .tv-row{ display:grid; grid-template-columns:96px 54px 1fr 54px; align-items:center; gap:8px; margin-bottom:10px; }
+  .dm-pane[data-pane="vis"] .tv-row.off .tv-from, .dm-pane[data-pane="vis"] .tv-row.off .tv-to,
+  .dm-pane[data-pane="vis"] .tv-row.off .tv-slider{ opacity:.4; pointer-events:none; }
+  .dm-pane[data-pane="vis"] .tv-lbl{ display:flex; align-items:center; gap:6px; font-size:12.5px; }
+  .dm-pane[data-pane="vis"] input[type=number]{ width:54px; padding:3px 4px; background:var(--btn); color:var(--txt); border:1px solid var(--border); border-radius:5px; }
+  .dm-pane[data-pane="vis"] .tv-slider{ position:relative; height:18px; }
+  .dm-pane[data-pane="vis"] .tv-slider input[type=range]{ position:absolute; inset:0; width:100%; margin:0; background:none; pointer-events:none; -webkit-appearance:none; appearance:none; }
+  .dm-pane[data-pane="vis"] .tv-slider::before{ content:''; position:absolute; left:0; right:0; top:8px; height:2px; border-radius:1px; background:var(--border); }
+  .dm-pane[data-pane="vis"] .tv-slider input[type=range]::-webkit-slider-thumb{ pointer-events:auto; -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:var(--accent,#4a71ff); border:none; cursor:pointer; }
+  .dm-pane[data-pane="vis"] .tv-slider input[type=range]::-moz-range-thumb{ pointer-events:auto; width:12px; height:12px; border-radius:50%; background:var(--accent,#4a71ff); border:none; cursor:pointer; }
   .dm-pane[data-pane="alert"] .da-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
   .dm-pane[data-pane="alert"] .da-has{ margin-bottom:10px; }
   .dm-pane[data-pane="alert"] button{ cursor:pointer; padding:5px 10px; border-radius:6px; font-size:12px;

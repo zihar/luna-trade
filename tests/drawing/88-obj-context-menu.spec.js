@@ -176,15 +176,16 @@ test('Visibility on intervals: objek hanya tampak di TF pilihannya; tersimpan & 
   await go(lower);  expect(await vis()).toBe(false);
   await go(tf0);
 
-  // tersimpan (payload `tfv`) & pulih dari payload; clone membawa aturannya
+  // tersimpan (payload `tfv` = rentang per satuan, spt tab Visibility TV) & pulih dari payload; clone membawa aturannya
   await page.waitForTimeout(500);
+  const want = await page.evaluate(() => tfVisForMode('above'));
   const ser = await page.evaluate(() => serializeDraws());
-  expect(ser[0].tfv).toEqual(tfs.slice(i));
+  expect(ser[0].tfv).toEqual(want);
   const nid = await page.evaluate((id) => cloneOverlay(id), obj.id);
-  expect(await page.evaluate((n) => objTfVis[n], nid)).toEqual(tfs.slice(i));
+  expect(await page.evaluate((n) => objTfVis[n], nid)).toEqual(want);
   await page.evaluate(() => { const a = serializeDraws(); applyDrawsSnapshot(a); });
   const restored = await page.evaluate(() => drawIds.map((d) => objTfVis[d]));
-  expect(restored).toEqual([tfs.slice(i), tfs.slice(i)]);
+  expect(restored).toEqual([want, want]);
   await go(lower);
   expect(await page.evaluate(() => drawIds.map((d) => chart.getOverlayById(d).visible))).toEqual([false, false]);
 
@@ -193,5 +194,41 @@ test('Visibility on intervals: objek hanya tampak di TF pilihannya; tersimpan & 
   await page.evaluate(() => drawIds.forEach((d) => setDrawTfVis(d, 'all')));
   await go(lower);
   expect(await page.evaluate(() => drawIds.map((d) => chart.getOverlayById(d).visible))).toEqual([true, true]);
+  assertNoPageErrors(page);
+});
+
+test('tab Visibility (Settings): baris per satuan TF; mematikan Hours menyembunyikan objek di H1; submenu menimpa aturan', async ({ page }) => {
+  await gotoApp(page);
+  const { obj } = await drawTool(page, 'trendline');
+  const tf0 = await page.evaluate(() => currentTF);
+  await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 0, 0, 'style'), obj.id);
+  const modal = page.locator('.dmodal-scrim.show');
+  await modal.locator('.dm-tab[data-tab="vis"]').click();
+  const pane = modal.locator('.dm-pane[data-pane="vis"]');
+  await expect(pane.locator('.tv-lbl')).toHaveText(['Minutes', 'Hours', 'Days', 'Weeks', 'Months']);
+  await expect(pane.locator('.tv-row[data-u="m"] .tv-from')).toHaveValue('1');
+  await expect(pane.locator('.tv-row[data-u="m"] .tv-to')).toHaveValue('59');
+
+  // Hours off → tak tampak di H1, tampak di M15
+  await pane.locator('.tv-row[data-u="h"] .tv-on').uncheck();
+  expect(await page.evaluate((id) => objTfVis[id].h, obj.id)).toBeNull();
+  // Minutes 10–30
+  await pane.locator('.tv-row[data-u="m"] .tv-from').fill('10');
+  await pane.locator('.tv-row[data-u="m"] .tv-from').press('Tab');
+  await pane.locator('.tv-row[data-u="m"] .tv-to').fill('30');
+  await pane.locator('.tv-row[data-u="m"] .tv-to').press('Tab');
+  expect(await page.evaluate((id) => objTfVis[id].m, obj.id)).toEqual([10, 30]);
+  await page.keyboard.press('Escape');
+  const vis = (tf) => page.evaluate(([id, t]) => tfVisible(id, t), [obj.id, tf]);
+  expect([await vis('M5'), await vis('M15'), await vis('M30'), await vis('H1'), await vis('D')]).toEqual([false, true, true, false, true]);
+
+  // submenu "Current interval only" menimpa seluruh aturan
+  await page.evaluate((id) => setDrawTfVis(id, 'only'), obj.id);
+  const only = await page.evaluate((id) => objTfVis[id], obj.id);
+  expect(Object.values(only).filter(Boolean).length).toBe(1);
+  expect(await vis(tf0)).toBe(true);
+  // semua baris penuh lagi → aturan hilang (= All intervals)
+  await page.evaluate((id) => setDrawTfVisRanges(id, tfVisFull()), obj.id);
+  expect(await page.evaluate((id) => objTfVis[id], obj.id)).toBeUndefined();
   assertNoPageErrors(page);
 });
