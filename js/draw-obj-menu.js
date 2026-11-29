@@ -2,7 +2,7 @@
 // Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
 // Dipanggil handler contextmenu #chart (js/context-menu.js) bila kursor di atas objek yang sudah jadi.
 // Item TV yang fiturnya BELUM ada di Luna sengaja tak ditampilkan (bukan item palsu/redup):
-// Template ›, dan untuk Long/Short "Create limit order…" & "Reverse",
+// Untuk Long/Short "Create limit order…" & "Reverse",
 // untuk Text "Anchor". Semua aksi di sini memakai jalur yang sudah ada (keyboard, Object Tree, modal),
 // jadi perilakunya identik — termasuk gerbang lock, simpan, undo, dan sync.
 
@@ -30,6 +30,7 @@ function objMenuItems(o){
     items.push({label:`${has?'Edit':'Add'} alert on ${drawToolTitle(name)}…`, fn:()=>openObjSettings(chart.getOverlayById(id)||o, 0, 0, 'alert')});
     items.push({sep:true});
   }
+  items.push(drawTplMenu(o));   // Template › (js/draw-templates.js)
   items.push({label:'Visual order', sub:[
     {label:'Bring to front', disabled:!zCanMove(id,'front'),    fn:()=>zMove(id,'front')},
     {label:'Send to back',   disabled:!zCanMove(id,'back'),     fn:()=>zMove(id,'back')},

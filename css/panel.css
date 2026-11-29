@@ -47,7 +47,7 @@
   .bp-journal{flex:1;min-width:300px}
   .bp-journal .journal-wrap{max-height:26vh}
   /* context menu klik-kanan di chart */
-  .ctxmenu{position:fixed;z-index:1000;background:var(--panel);border:1px solid var(--border);
+  .ctxmenu{position:fixed;z-index:1500;background:var(--panel);border:1px solid var(--border);
            border-radius:7px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);min-width:160px}
   .ctxitem{padding:7px 12px;border-radius:5px;cursor:pointer;font-size:13px;color:var(--txt);
            display:flex;align-items:center;gap:8px}
@@ -55,6 +55,13 @@
   .ctxkbd{margin-left:auto;padding-left:18px;color:var(--muted);font-size:11.5px}
   .ctxitem.disabled{color:var(--muted);opacity:.45;cursor:default;pointer-events:none}
   .ctxsep{height:1px;background:var(--border);margin:4px 6px}
+  /* item yang bisa dihapus (template): ikon tempat sampah di kanan, hanya saat hover — ala TV */
+  .ctxdel{margin-left:auto;padding-left:14px;display:none;color:var(--muted);pointer-events:auto}
+  .ctxdel svg{width:15px;height:15px;display:block}
+  .ctxdel:hover{color:var(--txt)}
+  .ctxitem.has-del:hover>.ctxdel{display:block}
+  .ctxitem.disabled.has-del{pointer-events:auto}                 /* labelnya tetap mati (handler), ikon hapusnya hidup */
+  .ctxitem.disabled.has-del:hover{background:transparent}
   /* submenu (mis. Visual order ›) — buka saat hover; .flip = buka ke kiri di tepi kanan layar */
   .ctxitem.has-sub{position:relative;cursor:default}
   .ctxarrow{margin-left:auto;padding-left:18px;color:var(--muted)}

@@ -1,6 +1,6 @@
 // T5 — Klik kanan objek gambar yang sudah jadi → menu konteks ala TradingView (js/draw-obj-menu.js).
 // Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
-// Item TV tanpa fitur pendukung di Luna (Template, Create limit order,
+// Item TV tanpa fitur pendukung di Luna (Create limit order,
 // Reverse, Anchor) sengaja TIDAK ada — test ini juga menjaga supaya item palsu tak muncul.
 
 const { test, expect } = require('@playwright/test');
@@ -24,8 +24,8 @@ test('trendline: menu berisi item ala TV dlm urutan TV, tanpa item palsu; objek 
   await gotoApp(page);
   const { obj, rect } = await drawTool(page, 'trendline');
   const labels = await rightClickObj(page, obj, rect);
-  expect(labels).toEqual(['Add alert on Trend Line…', 'Visual order', 'Visibility on intervals', 'Object tree', 'Clone', 'Copy', 'Lock', 'Hide', 'Remove', 'Settings…']);
-  for (const t of ['Template', 'Reverse', 'Create limit order', 'Anchor', 'Paste drawing', 'Reset chart view'])
+  expect(labels).toEqual(['Add alert on Trend Line…', 'Template', 'Visual order', 'Visibility on intervals', 'Object tree', 'Clone', 'Copy', 'Lock', 'Hide', 'Remove', 'Settings…']);
+  for (const t of ['Reverse', 'Create limit order', 'Anchor', 'Paste drawing', 'Reset chart view'])
     await expect(page.locator('.ctxmenu .ctxitem', { hasText: t }), `item "${t}" tak boleh ada`).toHaveCount(0);
   await expect(page.locator('.dmodal-scrim.show'), 'klik kanan tak lagi langsung membuka modal').toHaveCount(0);
   expect(await page.evaluate(() => selectedId)).toBe(obj.id);
@@ -36,7 +36,7 @@ test('Add alert hanya utk tool yang ada di daftar TV DAN didukung alert Luna', a
   await gotoApp(page);
   const { obj, rect } = await drawTool(page, 'circle');
   const labels = await rightClickObj(page, obj, rect);
-  expect(labels[0]).toBe('Visual order');
+  expect(labels[0]).toBe('Template');
   expect(labels.some((l) => /alert/i.test(l))).toBe(false);
   assertNoPageErrors(page);
 });

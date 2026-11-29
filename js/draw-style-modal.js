@@ -219,7 +219,7 @@ function openDrawModal(o, tab){
   panel.innerHTML=`<div class="dm-head">${OBJ_ICON[name]?`<span class="dm-ico">${OBJ_ICON[name]}</span>`:''}<span class="dm-title">${dmEsc(OBJ_TITLE[name]||name)}</span><button class="dm-x" title="Close" aria-label="Close">✕</button></div>`
     +`<div class="dm-tabs">${hasStyle?`<button class="dm-tab" data-tab="style">Style</button>`:''}${hasText?`<button class="dm-tab" data-tab="text">Text</button>`:''}${hasCoords?`<button class="dm-tab" data-tab="${coordsTab}">${coordsLabel}</button>`:''}<button class="dm-tab" data-tab="vis">Visibility</button>${hasAlert?`<button class="dm-tab" data-tab="alert">Alert</button>`:''}</div>`
     +`<div class="dm-body">${stylePane}${textPane}${coordsPane}${visPane}${alertPane}</div>`
-    +`<div class="dm-foot"><button class="dm-lock"></button><button class="dm-del">${TRASH_SVG}<span>Delete</span></button><button class="dm-close">Close</button></div>`;
+    +`<div class="dm-foot"><button class="dm-tpl" title="Template">Template ▾</button><button class="dm-lock"></button><button class="dm-del">${TRASH_SVG}<span>Delete</span></button><button class="dm-close">Close</button></div>`;
   const mark=(sel,el)=>{ panel.querySelectorAll(sel).forEach(x=>x.classList.remove('on')); el.classList.add('on'); };
   const dmSwitch=(t)=>{ panel.querySelectorAll('.dm-tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
     panel.querySelectorAll('.dm-pane').forEach(p=>{ p.hidden=(p.dataset.pane!==t); }); };
@@ -238,6 +238,11 @@ function openDrawModal(o, tab){
   const ta=panel.querySelector('.dm-ta');
   if(ta) ta.addEventListener('input',()=>setObjText(o, ta.value));   // live update di canvas (fib3: objStyle.textBody)
   if(isFib) wireFibPane(panel, o);
+  // Dropdown "Template" (TV: kiri bawah dialog Settings). Sesudah diterapkan, dialog digambar ulang di
+  // tab yang sama supaya kontrolnya menampilkan gaya baru.
+  panel.querySelector('.dm-tpl').onclick=(e)=>{ e.stopPropagation(); const r=e.currentTarget.getBoundingClientRect();
+    const tab=(panel.querySelector('.dm-tab.on')||{}).dataset||{}; const c=chart.getOverlayById(o.id)||o;
+    showCtx(r.left, r.bottom+4, drawTplItems(c, {plural:true, after:()=>{ const n=chart.getOverlayById(o.id); if(n) openObjSettings(n, 0, 0, tab.tab); }})); };
   panel.querySelector('.dm-del').onclick=()=>{ const id=o.id; dmTarget=null; closeDrawModal(); try{chart.removeOverlay(id);}catch(e){} };
   // Lock objek: terkunci = tak bisa digeser & tak bisa terhapus (js/draw-lock.js). Delete dimatikan
   // selama terkunci supaya "buka kunci" jadi langkah sadar, bukan klik yang sama dua kali.

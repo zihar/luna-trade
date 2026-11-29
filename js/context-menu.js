@@ -3,13 +3,14 @@ const ctxMenu=document.createElement('div');
 ctxMenu.className='ctxmenu'; ctxMenu.style.display='none';
 document.body.appendChild(ctxMenu);
 function hideCtx(){ ctxMenu.style.display='none'; }
-// Item: {label, fn, disabled?, kbd?} | {sep:true} | {label, sub:[item…]} (submenu ›, buka saat hover).
+// Item: {label, fn, disabled?, kbd?, del?} | {sep:true} | {label, sub:[item…]} (submenu ›, buka saat hover).
+// del = aksi hapus item (mis. template, js/draw-templates.js): ikon tempat sampah di kanan, tampak saat hover.
 // `label` & `kbd` = HTML tepercaya (teks statis / judul katalog tool), bukan input pengguna.
 function showCtx(x,y,items){
   const one=(it,ci)=> it.sep ? '<div class="ctxsep"></div>'
       : it.sub ? `<div class="ctxitem has-sub" data-ci="${ci}">${it.label}<span class="ctxarrow">›</span>`
                  +`<div class="ctxsub">${it.sub.map((s,j)=>one(s,ci+'.'+j)).join('')}</div></div>`
-      : `<div class="ctxitem${it.disabled?' disabled':''}" data-ci="${ci}">${it.label}${it.kbd?`<span class="ctxkbd">${it.kbd}</span>`:''}</div>`;
+      : `<div class="ctxitem${it.disabled?' disabled':''}${it.del?' has-del':''}" data-ci="${ci}">${it.label}${it.kbd?`<span class="ctxkbd">${it.kbd}</span>`:''}${it.del?`<span class="ctxdel" title="Delete" aria-label="Delete">${TRASH_SVG}</span>`:''}</div>`;
   ctxMenu.innerHTML=items.map((it,i)=>one(it,String(i))).join('');
   ctxMenu.style.display='block';
   const mw=ctxMenu.offsetWidth||190, mh=ctxMenu.offsetHeight||44;
@@ -19,12 +20,17 @@ function showCtx(x,y,items){
   // submenu membuka ke kiri bila ruang kanan tak cukup (lebar submenu ≈ lebar menu)
   ctxMenu.classList.toggle('flip', left+mw*2+6>window.innerWidth);
   const pick=(ci)=>ci.split('.').reduce((arr,k,d,a)=>d<a.length-1 ? arr[+k].sub : arr[+k], items);
-  ctxMenu.querySelectorAll('.ctxitem:not(.disabled)').forEach(el=>el.onclick=(e)=>{
+  // Item nonaktif yang punya ikon hapus tetap mendengar klik — khusus ikonnya (hapus template tetap
+  // boleh walau objeknya terkunci); klik di labelnya diabaikan di bawah.
+  ctxMenu.querySelectorAll('.ctxitem:not(.disabled), .ctxitem.disabled.has-del').forEach(el=>el.onclick=(e)=>{
     // Item induk submenu: jangan sampai klik-nya menutup menu lewat window click. Item submenu
     // juga berhenti di sini, supaya klik-nya tak menggelembung ke induknya (DOM-nya bersarang).
     if(el.classList.contains('has-sub') || el.dataset.ci.includes('.')) e.stopPropagation();
     if(el.classList.contains('has-sub')) return;
-    hideCtx(); pick(el.dataset.ci).fn();
+    const it=pick(el.dataset.ci);
+    if(it.del && e.target.closest && e.target.closest('.ctxdel')){ hideCtx(); it.del(); return; }
+    if(el.classList.contains('disabled')) return;
+    hideCtx(); it.fn();
   });
 }
 // menu hapus ala TradingView: hapus SEMUA drawing / SEMUA indikator / dua-duanya, dgn hitungan live.
