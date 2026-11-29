@@ -59,7 +59,7 @@ async function drawThree(page) {
 }
 
 /** Klik kanan area kosong. Kursor digerakkan bertahap dulu supaya hoverId lepas dari objek
- *  (klik kanan di atas objek membuka modal setelannya, bukan menu). Titik 0,6 lebar: panel
+ *  (klik kanan di atas objek membuka menu OBJEK, bukan menu chart). Titik 0,6 lebar: panel
  *  Object Tree yang terbuka menutupi sisi kanan #chart. */
 async function rightClickEmpty(page) {
   const rect = await chartRect(page);
