@@ -102,6 +102,13 @@ async function bodySpot(page, obj, rect, pts) {
   const xs = P.map((p) => p.x), ys = P.map((p) => p.y);
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   cands.push({ x: cx, y: cy }, { x: Math.min(...xs), y: cy }, { x: Math.max(...xs), y: cy }, { x: cx, y: Math.min(...ys) }, { x: cx, y: Math.max(...ys) });
+  // Bentuk yang hanya kena di TEPI (T12): titik keliling circle (pusat P0, tepi P1) diputar 90°/180°,
+  // dan sedikit di samping titik label callout (penunjuknya bukan area hit).
+  if (P.length >= 2) {
+    const vx = P[1].x - P[0].x, vy = P[1].y - P[0].y;
+    cands.push({ x: P[0].x - vy, y: P[0].y + vx }, { x: P[0].x + vy, y: P[0].y - vx }, { x: P[0].x - vx, y: P[0].y - vy });
+    for (const [dx, dy] of [[10, 6], [-10, 6], [10, -6], [-10, -6]]) cands.push({ x: P[1].x + dx, y: P[1].y + dy });
+  }
   for (const d of [120, -120, 200, -200]) {
     cands.push({ x: P[0].x + d, y: P[0].y });
     cands.push({ x: P[0].x, y: P[0].y + d });

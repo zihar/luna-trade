@@ -230,10 +230,14 @@ test.describe('teks inline', () => {
     expect(obj.extendData || '').toBe('');
 
     // Placeholder digambar di canvas (bukan DOM) → yang bisa diuji: klik di tengah kotak
-    // saat kosong membuka editor inline (ADDTEXT_CLICK, index.html pra-Fase-2:5548).
+    // saat kosong membuka editor inline (ADDTEXT_CLICK). Isi rect bukan area hit (T12, ala TV),
+    // jadi kotak dipilih dulu lewat tepinya; label "+ Add text" lalu tampil & bisa diklik.
     const px = await toPixels(page, obj.points);
     const cx = (px[0].x + px[4].x) / 2;
     const cy = (px[0].y + px[4].y) / 2;
+    await page.mouse.click(rect.x + cx, rect.y + Math.min(px[0].y, px[4].y));
+    await expect.poll(() => page.evaluate(() => selectedId)).toBe(obj.id);
+    await page.waitForTimeout(450);   // > jeda dblclick → klik berikut bukan double-click
     await page.mouse.move(rect.x + cx, rect.y + cy, { steps: 8 });
     await page.mouse.down();
     await page.mouse.up();
@@ -279,7 +283,8 @@ test.describe('teks inline', () => {
       await page.locator('textarea.text-editor').count(),
       'editor inline tak boleh terbuka di kotak kecil',
     ).toBe(0);
-    expect(await page.evaluate(() => selectedId), 'klik harus jatuh sebagai "pilih objek"').toBe(obj.id);
+    // Isi rect bukan area hit (T12, ala TV): klik di tengah tembus ke chart, tak memilih objek.
+    expect(await page.evaluate(() => selectedId), 'klik di isi kotak tak boleh memilih objek').not.toBe(obj.id);
 
     // Jalan menambah teks untuk kotak kecil: double-click → modal, tab awal Text.
     await dblclickObject(page, obj, rect);

@@ -55,7 +55,9 @@ test.describe('rect "+ Add text" — gerbang visual (diff screenshot)', () => {
     const clip = { x: rect.x + box.x + MARGIN, y: rect.y + box.y + MARGIN, width: box.w - MARGIN * 2, height: box.h - MARGIN * 2 };
     const baseline = await page.screenshot({ clip });
 
-    const cx = rect.x + box.x + box.w / 2, cy = rect.y + box.y + box.h / 2;
+    // Hover lewat TEPI ATAS: isi rect bukan area hit (T12, ala TV) — label tetap menyala selama
+    // objek ter-hover/terpilih, dan crop di atas sengaja tak mencakup tepi.
+    const cx = rect.x + box.x + box.w / 2, cy = rect.y + box.y;
     await page.mouse.move(cx, cy, { steps: 8 });
     state = await page.evaluate(() => [hoverId, selectedId]);
     expect(state[0], 'hover harus benar-benar kena objeknya').toBe(obj.id);
@@ -102,7 +104,9 @@ test.describe('rect "+ Add text" — gerbang visual (diff screenshot)', () => {
     };
     const baseline = await page.screenshot({ clip });
 
-    const cx = rect.x + box.x + box.w / 2, cy = rect.y + box.y + box.h / 2;
+    // Hover lewat TEPI ATAS: isi rect bukan area hit (T12, ala TV) — label tetap menyala selama
+    // objek ter-hover/terpilih, dan crop di atas sengaja tak mencakup tepi.
+    const cx = rect.x + box.x + box.w / 2, cy = rect.y + box.y;
     await page.mouse.move(cx, cy, { steps: 8 });
     state = await page.evaluate(() => [hoverId, selectedId]);
     expect(state[0], 'hover harus benar-benar kena objeknya').toBe(obj.id);

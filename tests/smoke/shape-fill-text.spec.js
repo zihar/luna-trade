@@ -51,16 +51,20 @@ test.describe('fill & teks bentuk', () => {
       const o = chart.getOverlayById(i), C = klinecharts.getOverlayClass(o.name);
       const L = [{ x: 0, y: 100 }, { x: 400, y: 50 }, { x: 0, y: 200 }];
       return new C({}).createPointFigures({ overlay: o, coordinates: L, bounding: { width: 800, height: 400 } })
-        .filter((f) => f.type === 'polygon').map((f) => f.attrs.coordinates.length);
+        .filter((f) => f.type === 'polygon').map((f) => [f.attrs.coordinates.length, f.styles.color]);
     }, id);
-    expect(await polys(obj.id), 'default alpha 0 → tak ada polygon').toEqual([]);
+    // Poligon isi SELALU ada sejak T12 (isi channel = area hit, ala TV); pada alpha 0 ia transparan.
+    expect(await polys(obj.id), 'default alpha 0 → poligon transparan (tampilan lama)').toEqual([[4, 'rgba(0,0,0,0)']]);
     await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 10, 10, 'style'), obj.id);
     const pane = page.locator('.dmodal-scrim.show .dm-pane[data-pane="style"]');
     await expect(pane.locator('[data-falpha]')).toHaveValue('0');
     await pane.locator('[data-fcol="#54c88c"]').click();
     await expect(pane.locator('[data-falpha]')).toHaveValue('20');
     expect(await page.evaluate((id) => Object.assign({}, objStyle[id]), obj.id)).toMatchObject({ fillColor: '#54c88c', fillAlpha: 20 });
-    expect(await polys(obj.id), 'isi = satu polygon 4 titik').toEqual([4]);
+    const filled = await polys(obj.id);
+    expect(filled.length, 'isi = satu polygon').toBe(1);
+    expect(filled[0][0], 'polygon 4 titik').toBe(4);
+    expect(filled[0][1], 'isi berwarna').not.toBe('rgba(0,0,0,0)');
     assertNoPageErrors(page);
   });
 
