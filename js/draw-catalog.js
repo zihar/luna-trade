@@ -34,6 +34,8 @@ const DRAW_GROUPS=[
   ]},
   // TV menaruh Arrows sebelum Shapes; tombol grup tetap default Rectangle (`def`) — tool tersering.
   {key:'shapes', title:'Geometric shapes', def:'rect', tools:[
+    {name:'brush', sec:'Brushes', title:'Brush', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c2-1 3-5 6-5s2 4 5 3 3-6 5-8"/></svg>'},
+    {name:'highlighter', sec:'Brushes', title:'Highlighter', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M14 4l6 6-8 8H6v-6z"/><path d="M4 21h8" stroke-width="2.4" stroke-linecap="round"/></svg>'},
     {name:'arrow', sec:'Arrows', sc:'A', title:'Arrow', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="20" x2="20" y2="4"/><path d="M20 4v6M20 4h-6"/></svg>'},
     {name:'arrowMarkUp', sec:'Arrows', title:'Arrow Mark Up', svg:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l6 8h-4v10h-4V11H6z"/></svg>'},
     {name:'arrowMarkDown', sec:'Arrows', title:'Arrow Mark Down', svg:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21l6-8h-4V3h-4v10H6z"/></svg>'},

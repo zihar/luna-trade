@@ -121,6 +121,8 @@ const SENTINEL = {
 
   // Measure tool (ruler) — modul domain baru, bukan hasil pemecahan index.html.
   'measure.js': 'measureStats',
+  // Brush & Highlighter — modul domain baru.
+  'draw-brush.js': 'armBrush',
   // Lock objek gambar — modul domain baru.
   'draw-lock.js': 'setDrawLock',
 

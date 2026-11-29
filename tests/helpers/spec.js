@@ -97,10 +97,15 @@ const RETIRED_TOOLS = [
 ];
 
 // Tool di rail yang SENGAJA di luar TOOL_SPEC: jumlah kliknya tak tetap (selesai lewat double-click
-// / Esc), sedangkan seluruh tes generik (parity, landing, drag, modal) mengandaikan N klik lalu objek
+// / Esc, atau goresan drag), sedangkan seluruh tes generik (parity, landing, drag, modal) mengandaikan N klik lalu objek
 // selesai sendiri. Masing-masing punya spec sendiri. `after` = judul tool sebelumnya di flyout grupnya.
 const VARIADIC_TOOLS = [
   { name: 'path', group: 'shapes', title: 'Path', after: 'Rectangle', spec: 'tests/smoke/path-tool.spec.js' },
+  // Brush/Highlighter: bukan soal jumlah klik, tapi dua asumsi suite generik yang SENGAJA dilanggar
+  // (perilaku TV): tak ada overlay in-progress saat armed (armTool menunggu inProgressId), dan tool
+  // TETAP armed setelah objek jadi. `after: null` = paling depan (seksi Brushes di flyout TV).
+  { name: 'brush', group: 'shapes', title: 'Brush', after: null, spec: 'tests/smoke/brush-tool.spec.js' },
+  { name: 'highlighter', group: 'shapes', title: 'Highlighter', after: 'Brush', spec: 'tests/smoke/brush-tool.spec.js' },
 ];
 
 // Mode cursor (bukan overlay — mengubah crosshair global, index.html pra-Fase-2:3509).
