@@ -17,7 +17,7 @@ const { chartRect, toPixels } = require('../helpers/chart');
 const { armTool, clickAt, overlays, drawTool, CLICK_GAP_MS } = require('../helpers/draw');
 
 const HLINE_TOOLS = ['horizontalStraightLine', 'horizontalRayLine', 'priceLine'];
-const SLOPED_TOOLS = ['trendline', 'rayLine', 'straightLine'];
+const SLOPED_TOOLS = ['trendline', 'rayLine', 'straightLine', 'arrow'];
 const ZONE_TOOLS = ['rect', 'parallelStraightLine', 'priceChannelLine'];
 
 async function drawRect(page, rect) {

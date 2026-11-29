@@ -14,7 +14,8 @@
 // Zona (rect, parallelStraightLine, priceChannelLine) menyusul di spec ketiga
 // (2026-08-10-alert-zona-design.md): ia menumpang basis waktu yang sama, dan yang ditambahkannya
 // cuma batas KEDUA (pOff) serta kondisi transisi keadaan (enter/exit).
-const SLOPED_LINE=new Set(['trendline','rayLine','straightLine']);
+// arrow = garis miring 2 titik (pangkal → ujung), geometri sama dgn trendline; TV menawarkan alert-nya.
+const SLOPED_LINE=new Set(['trendline','rayLine','straightLine','arrow']);
 const ALERTABLE_LINE=new Set(['horizontalStraightLine','horizontalRayLine','priceLine',...SLOPED_LINE]);
 
 // Zona = pita antara DUA batas. Ketiganya dinormalkan ke bentuk yang sama sebelum dikirim — garis
