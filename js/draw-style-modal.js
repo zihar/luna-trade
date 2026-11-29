@@ -36,7 +36,7 @@ function openObjSettings(o, cx, cy, tab){
 }
 const POS_OBJS=new Set(['longPosition','shortPosition']);
 // bentuk tertutup ber-fill (shapeFill, js/overlays-custom.js): bagian Background di tab Style
-const FILL_OBJS=new Set(['rect','circle','ellipse','callout','parallelStraightLine','priceChannelLine']);
+const FILL_OBJS=new Set(['rect','circle','ellipse','callout','parallelStraightLine','priceChannelLine','dateRange']);
 // Path (ala TV): pilihan ujung garis "Line start" / "Line end" = Normal | Arrow (dstyle lineStart/lineEnd)
 const PATH_END_OBJS=new Set(['path']);
 function pathEndsHTML(st){

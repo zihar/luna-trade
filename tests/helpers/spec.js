@@ -71,7 +71,7 @@ const TOOL_SPEC = [
   // ---- Positions ----
   { name: 'longPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Long Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },
   { name: 'shortPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Short Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },
-  { name: 'dateRange', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Date Range', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'points', persist: true },
+  { name: 'dateRange', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Date Range', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', fill: true, dblTab: 'text', settings: 'modal', coords: 'points', persist: true },
 
   // ---- Measure ----
   // Ephemeral: tak tersimpan (persist:false), tak punya panel setting (tak ada di DRAW_DEFAULT),

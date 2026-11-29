@@ -624,7 +624,7 @@ klinecharts.registerOverlay({
   }
 });
 
-// custom overlay: Date Range — 2 klik, kotak vertikal + label jumlah bar & durasi (ala TV)
+// custom overlay: Date Range — 2 klik, kotak berarsir + panah horizontal + label bar & durasi (ala TV)
 // Satuan Inggris (teks UI wajib Inggris — CLAUDE.md). Dipakai label dateRange & pill measure.
 function fmtDur(ms){
   const m=Math.round(ms/6e4);
@@ -641,6 +641,8 @@ function barsBetween(t0,t1){
   const bs=(t)=>{let a=0,b=arr.length;while(a<b){const m=(a+b)>>1; if(arr[m].timestamp<t) a=m+1; else b=m;} return a;};
   return Math.abs(bs(Math.max(t0,t1))-bs(Math.min(t0,t1)));
 }
+// label Date Range (TV: "12 bars, 3h"); teks Inggris, jamak benar
+function dateRangeLabel(bars, ms){ return (bars===1?'1 bar':bars+' bars')+', '+fmtDur(ms); }
 klinecharts.registerOverlay({
   name:'dateRange', totalStep:3, needDefaultPointFigure:true,
   // tanggal di sumbu X kita render sendiri (createXAxisFigures) dgn pill seragam ala hover crosshair,
@@ -655,28 +657,32 @@ klinecharts.registerOverlay({
     if(coordinates.length<2) return [];
     const C=subBarCoords(overlay,coordinates);
     const a=C[0], b=C[1];
-    // garis utama + panah di ujung b
-    const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L;
-    const s=10, c=Math.cos(.42), sn=Math.sin(.42);
-    const w1x=b.x-s*(ux*c-uy*sn), w1y=b.y-s*(ux*sn+uy*c);
-    const w2x=b.x-s*(ux*c+uy*sn), w2y=b.y-s*(-ux*sn+uy*c);
-    const st=dstyle(overlay);
+    // Ala TradingView: kotak berarsir selebar rentang waktu (tinggi = selisih harga kedua titik),
+    // garis tepi vertikal di kedua ujung, panah HORIZONTAL di tengah kotak menunjuk ke titik ke-2,
+    // dan label "N bars, durasi" di bawah kotak. Interior kotak ikut area hit (TV: interior Date
+    // Range bisa diklik), karena figure rect di-hit-test sebagai luasan.
+    const st=dstyle(overlay), rl=lsLine(st);
+    const xL=Math.min(a.x,b.x), xR=Math.max(a.x,b.x), yT=Math.min(a.y,b.y), yB=Math.max(a.y,b.y);
+    const ym=(yT+yB)/2, dir=b.x>=a.x?1:-1, w=xR-xL;
+    const ln=(p,q,extra)=>({type:'line',attrs:{coordinates:[p,q]},styles:Object.assign({color:st.color,size:st.size},extra||{})});
     const figs=[
-      {type:'line',attrs:{coordinates:[a,b]},styles:Object.assign({color:st.color,size:st.size},lsLine(st))},
-      {type:'line',attrs:{coordinates:[b,{x:w1x,y:w1y}]},styles:{color:st.color,size:st.size}},
-      {type:'line',attrs:{coordinates:[b,{x:w2x,y:w2y}]},styles:{color:st.color,size:st.size}},
+      {type:'rect',attrs:{x:xL,y:yT,width:w,height:yB-yT},styles:{style:'fill',color:shapeFill(st)}},
+      ln({x:xL,y:yT},{x:xL,y:yB},lsLine(st)),
+      ln({x:xR,y:yT},{x:xR,y:yB},lsLine(st)),
+      ln({x:a.x,y:ym},{x:b.x,y:ym},rl),
     ];
+    // kepala panah hanya bila rentang cukup lebar (kalau tidak, kepala menutupi garis tepi)
+    if(w>=8){ const s=Math.min(8,w/2); figs.push(ln({x:b.x,y:ym},{x:b.x-dir*s,y:ym-s*0.6}), ln({x:b.x,y:ym},{x:b.x-dir*s,y:ym+s*0.6})); }
     const t0=tsOf(overlay.points[0]), t1=tsOf(overlay.points[1]);
     if(t0!=null&&t1!=null){
-      const bars=barsBetween(t0,t1);
       // Durasi = rentang NYATA antar kedua titik, bukan bars × DUR: untuk MN yang panjang barnya
       // 28–31 hari, mengalikan rata-rata 30,44 hari memberi angka yang tak pernah benar.
-      const label=bars+' bar · '+fmtDur(Math.abs(t1-t0));
-      const cx=(a.x+b.x)/2, cy=Math.max(a.y,b.y)+16, w=label.length*6.4+14;
-      figs.push({type:'rect',attrs:{x:cx-w/2,y:cy-9,width:w,height:18},styles:{style:'fill',color:'#4a71ff'}});
-      figs.push({type:'text',attrs:{x:cx,y:cy,text:label,align:'center',baseline:'middle'},styles:{color:'#fff',size:11}});
+      const label=dateRangeLabel(barsBetween(t0,t1), Math.abs(t1-t0));
+      const cx=(xL+xR)/2, cy=yB+16, lw=label.length*6.4+14;
+      figs.push({type:'rect',attrs:{x:cx-lw/2,y:cy-9,width:lw,height:18},styles:{style:'fill',color:st.color||'#4a71ff',borderRadius:3}});
+      figs.push({type:'text',attrs:{x:cx,y:cy,text:label,align:'center',baseline:'middle'},styles:{color:'#fff',size:11,backgroundColor:'transparent'}});
     }
-    figs.push(...lineTextFigs(overlay,[a,b]));   // teks pengguna (tab Text); pill bar·durasi tetap di bawah
+    figs.push(...lineTextFigs(overlay,[{x:xL,y:yT},{x:xR,y:yT}]));   // teks pengguna (tab Text) menempel tepi atas kotak; pill bar·durasi di bawah
     return figs;
   }
 });
