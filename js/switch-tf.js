@@ -67,5 +67,6 @@ async function switchTF(tf){
   if(loadTok!=null) chartLoad.hide(loadTok);     // candle TF baru sudah tergambar → baru tutup overlay
   reanchorFuturePoints(futSnap);                 // petakan ulang ke dataIndex TF baru
   drawIds.forEach(id=>{ try{ parkOutOfRangeTs(id); }catch(_){} });   // titik timestamp di luar 5000 bar TF ini
+  try{ applyDrawsVisibility(); objTreeDirty(); }catch(_){}           // Visibility on intervals (js/draw-object-tree.js)
 }
 

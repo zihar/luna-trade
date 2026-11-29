@@ -191,7 +191,7 @@ function openDrawModal(o, tab){
   const hasStyle=(name!=='text');
   const coordsPane=isPos?posInputsPaneHTML(o):coordsPaneHTML(o), hasCoords=!!coordsPane;   // js/draw-coords.js (posisi: tab Inputs)
   const coordsTab=isPos?'levels':'coords', coordsLabel=isPos?'Inputs':'Coordinates';
-  const active=(tab==='text'&&hasText)?'text':((tab==='coords'||tab==='levels')&&hasCoords)?coordsTab:(tab==='alert'&&hasAlert)?'alert':hasStyle?'style':'text';
+  const active=(tab==='text'&&hasText)?'text':((tab==='coords'||tab==='levels')&&hasCoords)?coordsTab:(tab==='alert'&&hasAlert)?'alert':tab==='vis'?'vis':hasStyle?'style':'text';
   const cols=PALETTE.map(c=>`<button class="sw ${st.color===c?'on':''}" data-col="${c}" style="background:${c}"></button>`).join('');
   const ws=[1,2,3,4].map(w=>`<button class="pp-chip ${(+st.size)===w?'on':''}" data-w="${w}">${w}px</button>`).join('');
   const ss=[['solid','Solid'],['dashed','Dash'],['dotted','Dot']].map(p=>`<button class="pp-chip ${st.style===p[0]?'on':''}" data-st="${p[0]}">${p[1]}</button>`).join('');
@@ -214,16 +214,18 @@ function openDrawModal(o, tab){
       +`</div>`;
   }
   const alertPane=hasAlert?alertPaneHTML(o):'';
+  const visPane=tfVisPaneHTML(o);   // tab Visibility (TV) — Visibility on intervals per objek
   const panel=drawModal.querySelector('.dmodal');
   panel.innerHTML=`<div class="dm-head">${OBJ_ICON[name]?`<span class="dm-ico">${OBJ_ICON[name]}</span>`:''}<span class="dm-title">${dmEsc(OBJ_TITLE[name]||name)}</span><button class="dm-x" title="Close" aria-label="Close">✕</button></div>`
-    +`<div class="dm-tabs">${hasStyle?`<button class="dm-tab" data-tab="style">Style</button>`:''}${hasText?`<button class="dm-tab" data-tab="text">Text</button>`:''}${hasCoords?`<button class="dm-tab" data-tab="${coordsTab}">${coordsLabel}</button>`:''}${hasAlert?`<button class="dm-tab" data-tab="alert">Alert</button>`:''}</div>`
-    +`<div class="dm-body">${stylePane}${textPane}${coordsPane}${alertPane}</div>`
+    +`<div class="dm-tabs">${hasStyle?`<button class="dm-tab" data-tab="style">Style</button>`:''}${hasText?`<button class="dm-tab" data-tab="text">Text</button>`:''}${hasCoords?`<button class="dm-tab" data-tab="${coordsTab}">${coordsLabel}</button>`:''}<button class="dm-tab" data-tab="vis">Visibility</button>${hasAlert?`<button class="dm-tab" data-tab="alert">Alert</button>`:''}</div>`
+    +`<div class="dm-body">${stylePane}${textPane}${coordsPane}${visPane}${alertPane}</div>`
     +`<div class="dm-foot"><button class="dm-lock"></button><button class="dm-del">${TRASH_SVG}<span>Delete</span></button><button class="dm-close">Close</button></div>`;
   const mark=(sel,el)=>{ panel.querySelectorAll(sel).forEach(x=>x.classList.remove('on')); el.classList.add('on'); };
   const dmSwitch=(t)=>{ panel.querySelectorAll('.dm-tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
     panel.querySelectorAll('.dm-pane').forEach(p=>{ p.hidden=(p.dataset.pane!==t); }); };
   panel.querySelectorAll('.dm-tab').forEach(b=>b.onclick=()=>dmSwitch(b.dataset.tab));
   if(hasAlert) wireAlertPane(panel, o);
+  wireTfVisPane(panel, o);
   if(isPos) wirePosPanes(panel, o); else if(hasCoords) wireCoordsPane(panel, o);
   panel.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{ setObjStyle(o.id,{color:b.dataset.col}); mark('[data-col]',b); });
   panel.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{ setObjStyle(o.id,{size:+b.dataset.w}); mark('[data-w]',b); });
@@ -352,3 +354,34 @@ function wireFibPane(panel, o){
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeDrawModal(); chartSet.classList.remove('show'); } });
 
+
+// ===================== tab Visibility (Visibility on intervals, TradingView riset R6) =====================
+// Satu baris per satuan TF Luna: checkbox · "dari" · slider dua ujung · "sampai". Baris TV Ticks/Seconds/
+// Ranges tak ada (Luna tak punya TF itu). Tiap perubahan menulis aturan UTUH (setDrawTfVisRanges).
+function tfVisPaneHTML(o){
+  const v=objTfVis[o.id]||tfVisFull();
+  const rows=TF_VIS_ROWS.map(([k,label,lo,hi])=>{ const r=v[k], on=!!r, a=on?r[0]:lo, b=on?r[1]:hi;
+    return `<div class="tv-row${on?'':' off'}" data-u="${k}" data-lo="${lo}" data-hi="${hi}">`
+      +`<label class="tv-lbl"><input type="checkbox" class="tv-on"${on?' checked':''}> ${label}</label>`
+      +`<input type="number" class="tv-from" min="${lo}" max="${hi}" value="${a}" aria-label="${label} from">`
+      +`<div class="tv-slider"><input type="range" class="tv-a" min="${lo}" max="${hi}" value="${a}" aria-label="${label} from"><input type="range" class="tv-b" min="${lo}" max="${hi}" value="${b}" aria-label="${label} to"></div>`
+      +`<input type="number" class="tv-to" min="${lo}" max="${hi}" value="${b}" aria-label="${label} to"></div>`; }).join('');
+  return `<div class="dm-pane" data-pane="vis">${rows}</div>`;
+}
+function wireTfVisPane(panel, o){
+  const pane=panel.querySelector('.dm-pane[data-pane="vis"]'); if(!pane) return;
+  const write=()=>{ const v={};
+    pane.querySelectorAll('.tv-row').forEach(row=>{ const k=row.dataset.u;
+      v[k]=row.querySelector('.tv-on').checked ? [+row.querySelector('.tv-from').value, +row.querySelector('.tv-to').value] : null; });
+    setDrawTfVisRanges(o.id, v); };
+  pane.querySelectorAll('.tv-row').forEach(row=>{
+    const lo=+row.dataset.lo, hi=+row.dataset.hi, on=row.querySelector('.tv-on');
+    const f=row.querySelector('.tv-from'), t=row.querySelector('.tv-to'), a=row.querySelector('.tv-a'), b=row.querySelector('.tv-b');
+    const clamp=(x)=>Math.max(lo,Math.min(hi,Math.round(+x||lo)));
+    const set=(x,y)=>{ x=clamp(x); y=clamp(y); if(x>y){ const z=x; x=y; y=z; } f.value=a.value=x; t.value=b.value=y; };
+    on.onchange=()=>{ row.classList.toggle('off',!on.checked); write(); };
+    f.onchange=()=>{ set(f.value, t.value); write(); }; t.onchange=()=>{ set(f.value, t.value); write(); };
+    a.oninput=()=>{ if(+a.value>+b.value) a.value=b.value; f.value=a.value; }; a.onchange=write;
+    b.oninput=()=>{ if(+b.value<+a.value) b.value=a.value; t.value=b.value; }; b.onchange=write;
+  });
+}

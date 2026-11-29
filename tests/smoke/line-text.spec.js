@@ -63,7 +63,7 @@ test.describe('teks pada garis', () => {
     const { obj } = await drawTool(page, 'horizontalStraightLine');
     await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 10, 10, 'style'), obj.id);
     const modal = page.locator('.dmodal-scrim.show');
-    await expect(modal.locator('.dm-tab')).toHaveText(['Style', 'Text', 'Coordinates', 'Alert']);
+    await expect(modal.locator('.dm-tab')).toHaveText(['Style', 'Text', 'Coordinates', 'Visibility', 'Alert']);
     await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', 'style');
     await modal.locator('.dm-tab[data-tab="text"]').click();
     const pane = modal.locator('.dm-pane[data-pane="text"]');

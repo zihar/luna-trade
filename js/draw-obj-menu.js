@@ -2,7 +2,7 @@
 // Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
 // Dipanggil handler contextmenu #chart (js/context-menu.js) bila kursor di atas objek yang sudah jadi.
 // Item TV yang fiturnya BELUM ada di Luna sengaja tak ditampilkan (bukan item palsu/redup):
-// Template ›, Visibility on intervals ›, dan untuk Long/Short "Create limit order…" & "Reverse",
+// Template ›, dan untuk Long/Short "Create limit order…" & "Reverse",
 // untuk Text "Anchor". Semua aksi di sini memakai jalur yang sudah ada (keyboard, Object Tree, modal),
 // jadi perilakunya identik — termasuk gerbang lock, simpan, undo, dan sync.
 
@@ -36,6 +36,8 @@ function objMenuItems(o){
     {label:'Bring forward',  disabled:!zCanMove(id,'forward'),  fn:()=>zMove(id,'forward')},
     {label:'Send backward',  disabled:!zCanMove(id,'backward'), fn:()=>zMove(id,'backward')},
   ]});
+  // TV: submenu tanpa tanda centang — tiap pilihan menimpa seluruh aturan TF objek.
+  items.push({label:'Visibility on intervals', sub:TF_VIS_MODES.map(([m,l])=>({label:l, fn:()=>setDrawTfVis(id,m)}))});
   items.push({label:'Object tree', fn:()=>objMenuShowInTree(id)});
   items.push({sep:true});
   items.push({label:'Clone', kbd:`${mod}${IS_MAC?' ':''}Drag`, fn:()=>objMenuClone(id)});
