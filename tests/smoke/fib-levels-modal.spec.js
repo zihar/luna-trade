@@ -27,27 +27,27 @@ test('Fib: level per objek — snapshot, Add/hapus/Reset, checkbox, nilai ber-ko
   expect(a && b, 'dua Fib harus terbentuk').toBeTruthy();
   const lv = (id) => page.evaluate((i) => objStyle[i] && objStyle[i].fibLevels, id);
   expect(await lv(a.id), 'snapshot default saat dibuat').toEqual(await page.evaluate(() => fibLevels));
-  expect([...(await texts(page, a.id))].sort()).toEqual(['0.00%', '100.00%', '50.00%']);
+  expect([...(await texts(page, a.id))].sort()).toEqual(['0.00%', '100.00%', '50.00%', '61.80%', '78.60%']);
 
   const pane = await openStyle(page, a.id);
   await expect(page.locator('.fib-modal')).toHaveCount(0);
   const rows = pane.locator('.fp-row');
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(5);
   await pane.locator('#fpAdd').click();
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(6);
   const val = rows.last().locator('.fp-val');
   await val.fill('0,382');
   await val.press('Enter');
-  expect((await lv(a.id))[3].value).toBe(0.382);
+  expect((await lv(a.id))[5].value).toBe(0.382);
   expect(await texts(page, a.id)).toContain('38.20%');
   // checkbox mati = level tersimpan tapi tak digambar
   await rows.nth(1).locator('.fp-on').uncheck();
   expect((await lv(a.id))[1].on).toBe(false);
   expect(await texts(page, a.id)).not.toContain('50.00%');
   await rows.last().locator('.fp-x').click();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(5);
   // Fib B punya snapshot sendiri → tak berubah
-  expect((await lv(b.id)).length).toBe(3);
+  expect((await lv(b.id)).length).toBe(5);
   expect(await texts(page, b.id)).toContain('50.00%');
   // default global ikut setelan terakhir (Fib berikutnya mewarisi)
   expect((await page.evaluate(() => fibLevels))[1].on).toBe(false);
@@ -71,6 +71,17 @@ test('Fib lama tanpa snapshot mengikuti default global', async ({ page }) => {
     fibLevels = [{ value: 0.618, color: '#089981', on: true }];
   }, obj.id);
   expect(await texts(page, obj.id)).toEqual(['61.80%']);
+});
+
+// T14: default baru ala TV (0/0.5/0.618/0.786/1) hanya utk Fib BARU — Fib lama tanpa snapshot yang
+// dibuat saat default masih [0,0.5,1] tak boleh berubah tampilan selama pengguna tak menyetel default.
+test('Fib baru: default TV 5 level; Fib lama tanpa snapshot tetap 0/50/100', async ({ page }) => {
+  await gotoApp(page);
+  const { obj } = await drawTool(page, 'fib3');
+  expect(await page.evaluate((i) => objStyle[i].fibLevels.map((l) => l.value), obj.id)).toEqual([0, 0.5, 0.618, 0.786, 1]);
+  await page.evaluate((id) => { delete objStyle[id].fibLevels; }, obj.id);
+  expect([...(await texts(page, obj.id))].sort()).toEqual(['0.00%', '100.00%', '50.00%']);
+  assertNoPageErrors(page);
 });
 
 test('Fib: opsi Style — extend, reverse, label (prices/values/posisi), one color, background, trend line', async ({ page }) => {
@@ -115,12 +126,12 @@ test('Fib: opsi Style — extend, reverse, label (prices/values/posisi), one col
   // Background: rect antar level
   expect((await figs(page, id)).filter((f) => f.type === 'rect')).toHaveLength(0);
   await pane.locator('[data-fbg]').click();
-  expect((await figs(page, id)).filter((f) => f.type === 'rect').length).toBe(2);
+  expect((await figs(page, id)).filter((f) => f.type === 'rect').length).toBe(4);
 
   // Trend line: satu garis diagonal tambahan
   await pane.locator('[data-ftrend]').click();
   const diag = (await figs(page, id)).filter((f) => f.type === 'line' && f.c[0].y !== f.c[1].y);
   expect(diag).toHaveLength(1);
-  expect(lines0.length).toBe(3);
+  expect(lines0.length).toBe(5);
   assertNoPageErrors(page);
 });

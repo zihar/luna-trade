@@ -28,6 +28,16 @@ test('posCalc: qty dari risk 1% akun 10000', async ({ page }) => {
   assertNoPageErrors(page);
 });
 
+// T14: default R:R posisi baru 1:1 ala TradingView (dulu 1:3)
+for (const name of ['longPosition', 'shortPosition']) {
+  test(`${name} baru: R:R default 1:1`, async ({ page }) => {
+    const obj = await place(page, name);
+    const r = await page.evaluate((id) => posCalc(chart.getOverlayById(id)), obj.id);
+    expect(r.rr).toBeCloseTo(1, 6);
+    assertNoPageErrors(page);
+  });
+}
+
 test('setPosSettings menolak account/risk ≤0 & NaN, qtyPrec di luar 0–8', async ({ page }) => {
   const obj = await place(page);
   const r = await page.evaluate((id) => { const o = chart.getOverlayById(id);
