@@ -37,7 +37,7 @@ function serializeDraws(){
     // hidden:1 = disembunyikan per objek dari Object Tree (js/draw-object-tree.js); absen = tampak.
     // grp/gname = keanggotaan grup (js/draw-groups.js); absen = tak bergrup.
     // oname = nama pilihan pengguna (js/draw-object-tree.js); absen = nama otomatis.
-    out.push({ name:o.name, points:pts, lock:o.lock?1:0, did:didOf(id), ...(sb?{xm:1}:{}), ...(objHidden[id]?{hidden:1}:{}), ...(objName[id]?{oname:objName[id]}:{}), ...grpSerialize(id),
+    out.push({ name:o.name, points:pts, lock:o.lock?1:0, did:didOf(id), ...(sb?{xm:1}:{}), ...(objHidden[id]?{hidden:1}:{}), ...(objName[id]?{oname:objName[id]}:{}), ...(objTfVis[id]?{tfv:objTfVis[id].slice()}:{}), ...grpSerialize(id),
       extendData:(o.extendData!==undefined?o.extendData:null), style:objStyle[id]||null });
   }catch(e){} });
   return out;
@@ -82,7 +82,8 @@ function buildDrawsFromArray(arr){
     });
     const base={name:d.name, points:pts};
     if(d.lock) base.lock=true;      // kunci dipulihkan bersama objeknya (js/draw-lock.js)
-    if(d.hidden || drawsHidden) base.visible=false;   // sembunyi per objek (js/draw-object-tree.js) / Hide all
+    const tfv=Array.isArray(d.tfv) ? d.tfv.filter(t=>TF_LIST.includes(t)) : null;   // Visibility on intervals
+    if(d.hidden || drawsHidden || (tfv && tfv.length && !tfv.includes(currentTF))) base.visible=false;   // sembunyi per objek (js/draw-object-tree.js) / Hide all
     if(d.extendData!=null) base.extendData=d.extendData;
     if(BUILTIN_LINE[d.name]) base.styles=klineLineStyles(Object.assign({},DRAW_DEFAULT[d.name],d.style||{}));
     const id=chart.createOverlay(Object.assign(base,delHooks()));
@@ -93,6 +94,7 @@ function buildDrawsFromArray(arr){
       // dan ia ikut tersimpan pada penyimpanan berikutnya.
       objDid[id]= (typeof d.did==='string' && d.did) ? d.did : newDid();
       if(d.hidden) objHidden[id]=true;
+      if(tfv && tfv.length) objTfVis[id]=tfv;
       if(typeof d.oname==='string' && d.oname) objName[id]=d.oname.slice(0,60);   // nama pilihan (js/draw-object-tree.js)
       grpRestore(id,d);   // grp/gname → keanggotaan grup (js/draw-groups.js)
       try{ parkOutOfRangeTs(id); }catch(_){}   // ts:1 di luar bar yang dimuat → jangan menyusut ke tepi (js/util.js)

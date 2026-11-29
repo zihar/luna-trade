@@ -1,6 +1,6 @@
 // T5 — Klik kanan objek gambar yang sudah jadi → menu konteks ala TradingView (js/draw-obj-menu.js).
 // Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
-// Item TV tanpa fitur pendukung di Luna (Template, Visibility on intervals, Create limit order,
+// Item TV tanpa fitur pendukung di Luna (Template, Create limit order,
 // Reverse, Anchor) sengaja TIDAK ada — test ini juga menjaga supaya item palsu tak muncul.
 
 const { test, expect } = require('@playwright/test');
@@ -24,8 +24,8 @@ test('trendline: menu berisi item ala TV dlm urutan TV, tanpa item palsu; objek 
   await gotoApp(page);
   const { obj, rect } = await drawTool(page, 'trendline');
   const labels = await rightClickObj(page, obj, rect);
-  expect(labels).toEqual(['Add alert on Trend Line…', 'Visual order', 'Object tree', 'Clone', 'Copy', 'Lock', 'Hide', 'Remove', 'Settings…']);
-  for (const t of ['Template', 'Visibility on intervals', 'Reverse', 'Create limit order', 'Anchor', 'Paste drawing', 'Reset chart view'])
+  expect(labels).toEqual(['Add alert on Trend Line…', 'Visual order', 'Visibility on intervals', 'Object tree', 'Clone', 'Copy', 'Lock', 'Hide', 'Remove', 'Settings…']);
+  for (const t of ['Template', 'Reverse', 'Create limit order', 'Anchor', 'Paste drawing', 'Reset chart view'])
     await expect(page.locator('.ctxmenu .ctxitem', { hasText: t }), `item "${t}" tak boleh ada`).toHaveCount(0);
   await expect(page.locator('.dmodal-scrim.show'), 'klik kanan tak lagi langsung membuka modal').toHaveCount(0);
   expect(await page.evaluate(() => selectedId)).toBe(obj.id);
@@ -141,5 +141,55 @@ test('Object tree membuka panel dgn baris objek terpilih', async ({ page }) => {
   await item(page, 'Object tree').click();
   await expect(page.locator('#objTreePane')).toHaveClass(/open/);
   await expect(page.locator(`#objTreeList .ot-row.sel[data-id="${obj.id}"]`)).toHaveCount(1);
+  assertNoPageErrors(page);
+});
+
+test('Visibility on intervals: objek hanya tampak di TF pilihannya; tersimpan & ikut clone', async ({ page }) => {
+  await gotoApp(page);
+  const tf0 = await page.evaluate(() => currentTF);
+  const { obj, rect } = await drawTool(page, 'trendline');
+  const vis = () => page.evaluate((id) => chart.getOverlayById(id).visible, obj.id);
+  const go = (tf) => page.evaluate((t) => switchTF(t), tf);
+  const tfs = await page.evaluate(() => TF_LIST);
+  const i = tfs.indexOf(tf0), lower = tfs[i - 1], higher = tfs[i + 1];
+
+  await rightClickObj(page, obj, rect);
+  await item(page, 'Visibility on intervals').hover();
+  await expect(page.locator('.ctxsub .ctxitem', { hasText: 'All intervals' })).toContainText('✓');
+  await page.locator('.ctxsub .ctxitem', { hasText: 'Current interval only' }).click();
+  expect(await vis()).toBe(true);
+  expect(await page.evaluate(() => selectedId)).toBe(obj.id);
+
+  await go(higher);
+  expect(await vis(), `tak tampak di ${higher}`).toBe(false);
+  expect(await page.evaluate(() => selectedId), 'objek tak tampak tak boleh tetap terpilih').toBeNull();
+  await go(lower);
+  expect(await vis(), `tak tampak di ${lower}`).toBe(false);
+  await go(tf0);
+  expect(await vis()).toBe(true);
+
+  // "and above": tampak di TF lebih tinggi, tidak di yang lebih rendah
+  await page.evaluate((id) => setDrawTfVis(id, 'above'), obj.id);
+  await go(higher); expect(await vis()).toBe(true);
+  await go(lower);  expect(await vis()).toBe(false);
+  await go(tf0);
+
+  // tersimpan (payload `tfv`) & pulih dari payload; clone membawa aturannya
+  await page.waitForTimeout(500);
+  const ser = await page.evaluate(() => serializeDraws());
+  expect(ser[0].tfv).toEqual(tfs.slice(i));
+  const nid = await page.evaluate((id) => cloneOverlay(id), obj.id);
+  expect(await page.evaluate((n) => objTfVis[n], nid)).toEqual(tfs.slice(i));
+  await page.evaluate(() => { const a = serializeDraws(); applyDrawsSnapshot(a); });
+  const restored = await page.evaluate(() => drawIds.map((d) => objTfVis[d]));
+  expect(restored).toEqual([tfs.slice(i), tfs.slice(i)]);
+  await go(lower);
+  expect(await page.evaluate(() => drawIds.map((d) => chart.getOverlayById(d).visible))).toEqual([false, false]);
+
+  // All intervals → kembali tampak di mana pun
+  await go(tf0);
+  await page.evaluate(() => drawIds.forEach((d) => setDrawTfVis(d, 'all')));
+  await go(lower);
+  expect(await page.evaluate(() => drawIds.map((d) => chart.getOverlayById(d).visible))).toEqual([true, true]);
   assertNoPageErrors(page);
 });

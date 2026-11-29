@@ -28,7 +28,8 @@ function descOf(id){
   // salinan tampak berubah warna sendiri (bahkan sesudah reload, karena objStyle[nid] tetap benar
   // tapi styles overlay-nya sudah ikut objek sumber).
   return {name:o.name, styles:o.styles?JSON.parse(JSON.stringify(o.styles)):null, extendData:o.extendData,
-          objStyle:objStyle[id]?Object.assign({},objStyle[id]):null, points:o.points};
+          objStyle:objStyle[id]?Object.assign({},objStyle[id]):null, points:o.points,
+          tfv:objTfVis[id]?objTfVis[id].slice():null};
 }
 
 // Buat overlay baru dari deskripsi, dengan titik `pts` (wajib — pemanggil yang menentukan posisi).
@@ -44,6 +45,7 @@ function createFromDesc(desc, pts){
   if(!nid) return null;
   drawIds.push(nid);
   objDid[nid]=newDid();   // salinan adalah objek LAIN: did baru, jadi alert asalnya tak ikut
+  if(desc.tfv) objTfVis[nid]=desc.tfv.slice();   // Visibility on intervals ikut tersalin
   // Jalur FULL-POINT ke-4 (bareng onDrawEnd, restore js/draw-persist.js, instant-drop di
   // js/draw-tools.js) — tanpa ini, garis built-in (rayLine/priceChannelLine/fibonacciLine/…) hasil
   // clone/paste menampilkan tag tanggal default sumbu-X klinecharts yang tak dipakai objek lain.

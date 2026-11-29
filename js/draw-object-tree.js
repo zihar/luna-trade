@@ -13,7 +13,39 @@
 let objHidden={};
 let _otDrag=null;   // {kind:'obj', id} | {kind:'grp', gid} selama baris diseret (js/draw-zorder.js)
 function isDrawHidden(id){ return !!objHidden[id]; }
-function drawVisible(id){ return !drawsHidden && !objHidden[id]; }
+function drawVisible(id){ return !drawsHidden && !objHidden[id] && tfVisible(id); }
+
+// Visibility on intervals (menu klik kanan, TradingView): objTfVis[id] = daftar TF tempat objek
+// tampak; absen = semua TF. Ikut payload (field `tfv`, js/draw-persist.js). Diterapkan ulang tiap
+// ganti TF (switchTF → applyDrawsVisibility). Pilihannya selalu MEMUAT TF aktif, jadi objek tak
+// pernah lenyap tepat saat dipilih — ia hilang begitu pengguna pindah ke TF di luar daftarnya.
+let objTfVis={};
+function tfVisible(id, tf){ const v=objTfVis[id]; return !v || v.includes(tf||currentTF); }
+const TF_VIS_MODES=[
+  ['above', 'Current interval and above'],
+  ['below', 'Current interval and below'],
+  ['only',  'Current interval only'],
+  ['all',   'All intervals'],
+];
+function setDrawTfVis(id, mode){
+  if(id==null || !drawIds.includes(id)) return;
+  const i=TF_LIST.indexOf(currentTF);
+  if(mode==='all' || i<0) delete objTfVis[id];
+  else objTfVis[id] = mode==='above' ? TF_LIST.slice(i) : mode==='below' ? TF_LIST.slice(0,i+1) : [currentTF];
+  try{ chart.overrideOverlay({id, visible:drawVisible(id)}); }catch(_){}
+  try{ scheduleSaveDraws(); }catch(_){}
+  objTreeDirty();
+}
+// Mode yang cocok dgn daftar objek DILIHAT DARI TF aktif (utk tanda ✓ di submenu), atau null.
+function drawTfVisMode(id){
+  const v=objTfVis[id]; if(!v) return 'all';
+  const i=TF_LIST.indexOf(currentTF), eq=(a)=>a.length===v.length && a.every((t,k)=>t===v[k]);
+  if(i<0) return null;
+  if(eq([currentTF])) return 'only';
+  if(eq(TF_LIST.slice(i))) return 'above';
+  if(eq(TF_LIST.slice(0,i+1))) return 'below';
+  return null;
+}
 function setDrawHidden(id,on){
   if(id==null) return;
   if(on) objHidden[id]=true; else delete objHidden[id];
