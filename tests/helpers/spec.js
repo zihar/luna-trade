@@ -47,7 +47,7 @@ const TOOL_SPEC = [
   { name: 'horizontalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'price', persist: true, sc: 'H' },
   // Horizontal Ray: klik ke-2 hanya menentukan arah/panjang di sumbu X — Y-nya WAJIB diabaikan,
   // kalau tidak garisnya tak lagi horizontal. Jadi landing Y klik ke-2 memang tak dinilai.
-  { name: 'horizontalRayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Ray', clicks: 2, pointsAfter: 2, anchor: 'center', clickAxes: ['xy', 'x'], text: 'line', dblTab: 'text', settings: 'modal', coords: 'hray', persist: true, builtin: true },
+  { name: 'horizontalRayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Ray', clicks: 1, pointsAfter: 2, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'hray', persist: true, builtin: true },
   { name: 'verticalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Vertical Line', clicks: 1, pointsAfter: 1, anchor: 'bar', anchorWhy: 'penanda waktu = waktu candle yang diklik (index.html pra-Fase-2:590)', text: 'line', dblTab: 'text', settings: 'modal', coords: 'bar', persist: true, sc: 'V' },
   { name: 'priceLine', group: 'trend', groupTitle: 'Trend tools', title: 'Price Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'price', persist: true, sc: 'P', builtin: true },
 
