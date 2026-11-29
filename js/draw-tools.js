@@ -232,6 +232,8 @@ function delHooks(){ return {
       if(!sx || sv==null) return false;
       const dIdx=xa.dataIndex-sx.dataIndex, dV=v-sv;
       for(let i=0;i<pts.length;i++){ const sp=dragBase.pts[i]; if(!sp) continue;
+        // Callout (TV): badannya = kotak label → seret hanya memindah LABEL (titik #1); ujung penunjuk diam.
+        if(o.name==='callout' && i===0){ pts[i]=Object.assign({}, sp); continue; }
         const bi=(sp.dataIndex!=null)?sp.dataIndex:fidxOf(sp);
         // Math.round: objek lama (anchor pecahan, sebelum X=pusat candle) ikut ter-snap begitu digeser.
         // goresan bebas (js/draw-brush.js) & ujung sumbu pendek ellipse (titik di kurva) tetap pecahan:
