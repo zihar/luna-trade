@@ -66,7 +66,7 @@ const TOOL_SPEC = [
   { name: 'arrowMarkDown', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Arrow Mark Down', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'aux', dblTab: 'text', settings: 'modal', coords: 'points', persist: true },
   { name: 'rect', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Rectangle', clicks: 2, pointsAfter: 8, anchor: 'center', text: 'modal+inline', fill: true, settings: 'modal', coords: 'box', persist: true, sc: 'R' },
   { name: 'circle', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Circle', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true, sc: 'O' },
-  { name: 'ellipse', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Ellipse', clicks: 3, pointsAfter: 4, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true },
+  { name: 'ellipse', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Ellipse', clicks: 3, pointsAfter: 4, clickAxes: ['xy', 'xy', 'none'], dragIdx: 1, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true },
 
   // ---- Positions ----
   { name: 'longPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Long Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },
@@ -129,6 +129,10 @@ function tolX(spec, barSpacePx) {
 const snapsCenter = (spec) => spec.anchor === 'center';
 
 /** Sumbu klik ke-i yang bermakna: 'xy' (default), 'x', atau 'y'. */
+// clickAxes[i] = sumbu klik ke-i yang dinilai: 'xy' (default) | 'x' | 'none'. 'none' = titik klik itu
+// hanya menentukan besaran turunan, tak mendarat di titik klik — mis. klik ke-3 Ellipse (TradingView)
+// diproyeksikan ke garis tegak lurus sumbu; ketepatannya dinilai di tests/drawing/93-ellipse-3click.
+// dragIdx = indeks handle yang dipakai uji "titik yang diseret mendarat di kursor" (default: sudut).
 function axisOf(spec, i) {
   return (spec.clickAxes && spec.clickAxes[i]) || 'xy';
 }

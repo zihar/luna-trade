@@ -80,7 +80,10 @@ function expandEllipse(o){
 // kursor diproyeksikan ke garis tegak lurus; geser sejajar sumbu diabaikan). Balikan 4 titik / null.
 function ellipseDragPoints(pts, i, ex, ey){
   const px=pts.map(anchorPx); if(px.some(c=>!c)) return null;
-  const cur={x:ex, y:ey};
+  // Ujung sumbu (P0/P1) = titik klik → X di tengah candle, sama dgn saat menggambar & tool lain.
+  // Ujung sumbu pendek (P2/P3) turunan → posisi pecahan (tepat di kurva).
+  const snapX=(i===0||i===1) ? snapPxToBar(ex) : ex, cur={x:snapX, y:ey};
+  const barA=(c)=>{ const fa=barAnchorFromPx(c.x), v=pxToValue(c.y); return (fa && v!=null) ? {dataIndex:fa.dataIndex, value:v} : null; };
   let p=px[0], q=px[1], r=px[2];
   if(i===0||i===1){
     const L0=Math.hypot(q.x-p.x, q.y-p.y); if(L0<1e-6) return null;
@@ -95,7 +98,7 @@ function ellipseDragPoints(pts, i, ex, ey){
   } else return null;
   const m=ellipseMinorPx(p, q, r); if(!m) return null;
   // titik yang diseret tetap di bawah kursor: P3 diseret → ia sisi "r"
-  const a0=(i===0)?ellipsePxAnchor(p):pts[0], a1=(i===1)?ellipsePxAnchor(q):pts[1];
+  const a0=(i===0)?barA(p):pts[0], a1=(i===1)?barA(q):pts[1];
   const s2=ellipsePxAnchor(i===3?m[1]:m[0]), s3=ellipsePxAnchor(i===3?m[0]:m[1]);
   if(!a0||!a1||!s2||!s3) return null;
   return [a0, a1, s2, s3];

@@ -234,7 +234,10 @@ function delHooks(){ return {
       for(let i=0;i<pts.length;i++){ const sp=dragBase.pts[i]; if(!sp) continue;
         const bi=(sp.dataIndex!=null)?sp.dataIndex:fidxOf(sp);
         // Math.round: objek lama (anchor pecahan, sebelum X=pusat candle) ikut ter-snap begitu digeser.
-        pts[i]={dataIndex: BRUSH_TOOLS[o.name] ? bi+dIdx : Math.round(bi+dIdx), value: (sp.value!=null?sp.value:v)+dV}; }   // goresan bebas tetap pecahan (js/draw-brush.js)
+        // goresan bebas (js/draw-brush.js) & ujung sumbu pendek ellipse (titik di kurva) tetap pecahan:
+        // dIdx sudah bar bulat, jadi titik yang di tengah candle tetap di tengah candle.
+        const frac=BRUSH_TOOLS[o.name] || (o.name==='ellipse' && i>=2);
+        pts[i]={dataIndex: frac ? bi+dIdx : Math.round(bi+dIdx), value: (sp.value!=null?sp.value:v)+dV}; }
     }
     try{ chart.overrideOverlay({id:o.id, points:pts}); }catch(_){}
     return true;                                        // lewati snap bawaan klinecharts

@@ -31,8 +31,8 @@ const gallery = require('../helpers/gallery');
 function maxAssessed(deltas, spec) {
   return deltas.reduce(
     (m, d) => ({
-      dx: Math.max(m.dx, Math.abs(d.dx)),
-      dy: axisOf(spec, d.i) === 'x' ? m.dy : Math.max(m.dy, Math.abs(d.dy)),
+      dx: axisOf(spec, d.i) === 'none' ? m.dx : Math.max(m.dx, Math.abs(d.dx)),
+      dy: axisOf(spec, d.i) !== 'xy' ? m.dy : Math.max(m.dy, Math.abs(d.dy)),
     }),
     { dx: 0, dy: 0 }
   );
@@ -46,7 +46,7 @@ function maxAssessed(deltas, spec) {
  * merah padahal ketiga testnya lolos — galeri melaporkan "3 gagal" di suite yang 100% hijau.
  */
 function withinTol(deltas, spec, tx) {
-  return deltas.every((d) => Math.abs(d.dx) <= tx && (axisOf(spec, d.i) === 'x' || Math.abs(d.dy) <= TOL_Y_PX));
+  return deltas.every((d) => axisOf(spec, d.i) === 'none' || (Math.abs(d.dx) <= tx && (axisOf(spec, d.i) === 'x' || Math.abs(d.dy) <= TOL_Y_PX)));
 }
 
 async function runAndRecord(page, spec, mode, notes) {
@@ -92,6 +92,7 @@ async function runAndRecord(page, spec, mode, notes) {
 /** Assertion Δ yang seragam, menghormati sumbu klik yang bermakna. */
 function expectDeltas(deltas, spec, tx, label) {
   for (const d of deltas) {
+    if (axisOf(spec, d.i) === 'none') continue;
     expect(Math.abs(d.dx), `${label} X titik #${d.i} (${spec.name})`).toBeLessThanOrEqual(tx);
     if (axisOf(spec, d.i) !== 'x') {
       expect(Math.abs(d.dy), `${label} Y titik #${d.i} (${spec.name})`).toBeLessThanOrEqual(TOL_Y_PX);
