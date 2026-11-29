@@ -55,6 +55,13 @@
   .ctxkbd{margin-left:auto;padding-left:18px;color:var(--muted);font-size:11.5px}
   .ctxitem.disabled{color:var(--muted);opacity:.45;cursor:default;pointer-events:none}
   .ctxsep{height:1px;background:var(--border);margin:4px 6px}
+  /* submenu (mis. Visual order ›) — buka saat hover; .flip = buka ke kiri di tepi kanan layar */
+  .ctxitem.has-sub{position:relative;cursor:default}
+  .ctxarrow{margin-left:auto;padding-left:18px;color:var(--muted)}
+  .ctxsub{display:none;position:absolute;left:100%;top:-5px;background:var(--panel);border:1px solid var(--border);
+          border-radius:7px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);min-width:160px}
+  .ctxmenu.flip .ctxsub{left:auto;right:100%}
+  .ctxitem.has-sub:hover>.ctxsub{display:block}
   /* editor teks inline di chart (WYSIWYG: tanpa kotak/border — hanya teks + caret, natural;
      font/ukuran/warna/align di-set inline oleh openOverlayTextEditor agar = teks canvas) */
   .text-editor,.text-editor:focus,.text-editor:focus-visible{position:fixed;z-index:1100;background:transparent;color:var(--txt);

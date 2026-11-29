@@ -195,7 +195,9 @@ test.describe('batal menggambar', () => {
     assertNoPageErrors(page);
   });
 
-  test('klik kanan pada objek yang SUDAH jadi tetap membuka config', async ({ page }) => {
+  // Sejak T5 (menu konteks objek ala TV): klik kanan objek jadi = MENU, bukan langsung modal.
+  // Modal setelan dibuka lewat item "Settings…". Kasus menu lengkap: 88-obj-context-menu.spec.js.
+  test('klik kanan pada objek yang SUDAH jadi membuka menu objek; Settings… membuka config', async ({ page }) => {
     await gotoApp(page);
     const { obj, rect } = await drawTool(page, 'trendline');
     const px = await hoverableSpot(page, obj, rect);
@@ -204,6 +206,9 @@ test.describe('batal menggambar', () => {
 
     await page.mouse.click(rect.x + px.x, rect.y + px.y, { button: 'right' });
 
+    await expect(page.locator('.ctxmenu .ctxitem', { hasText: 'Settings…' }), 'menu objek harus terbuka').toBeVisible();
+    await expect(page.locator('.dmodal-scrim.show'), 'modal belum boleh terbuka').toHaveCount(0);
+    await page.locator('.ctxmenu .ctxitem', { hasText: 'Settings…' }).click();
     await expect(page.locator('.dmodal-scrim.show'), 'modal Style harus terbuka').toHaveCount(1);
     expect(await overlays(page), 'objek tak boleh terhapus').toHaveLength(1);
     assertNoPageErrors(page);

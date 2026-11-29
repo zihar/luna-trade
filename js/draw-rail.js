@@ -232,5 +232,5 @@ syncLockAllBtn();
 // kotak yang lebih kecil dari itu dibiarkan bersih — labelnya mati BERSAMA hit-area-nya, tak
 // pernah salah satu saja (lihat docs/superpowers/specs/2026-07-27-rect-addtext-small-box-design.md).
 // Klik pada area placeholder → editor teks INLINE (openOverlayTextEditor), BUKAN modal (lihat
-// onClick overlay). Modal Style/Text hanya via double-click / klik-kanan (onDoubleClick / contextmenu).
+// onClick overlay). Modal Style/Text hanya via double-click / menu klik-kanan "Settings…" (js/draw-obj-menu.js).
 

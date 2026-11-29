@@ -151,6 +151,8 @@ const SENTINEL = {
   'draw-alert.js': 'ALERTABLE_LINE',
   'indicators.js': 'IND_DEFS',
   'context-menu.js': 'ctxMenu',
+  // Menu konteks objek gambar (klik kanan objek jadi, ala TV) — modul domain baru.
+  'draw-obj-menu.js': 'OBJ_MENU_ALERT',
   'chart-type.js': {
     probe: "$('#ctBtn').title.includes(':')",
     why: 'IIFE tanpa deklarasi top-level. Efek yang hanya bisa datang darinya: title tombol jadi "Chart type: <label>", sementara markup (index.html:121) cuma "Chart type" tanpa titik dua.',

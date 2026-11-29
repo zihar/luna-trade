@@ -95,6 +95,40 @@ function otMove(drag, slot){
   return true;
 }
 
+// ---- Visual order dari menu klik-kanan objek (js/draw-obj-menu.js) — ala TV ----
+// Bring to front / Send to back / Bring forward / Send backward memindahkan objek di antara
+// SAUDARA SELEVELNYA saja: objek lepas bertukar tempat dgn objek lepas lain / folder grup (sbg satu
+// blok), anggota grup hanya bergerak di dalam grupnya. Keanggotaan grup tak pernah berubah, dan
+// tree tetap menggambar urutan yang sama dgn chart. Subtree satu level selalu bersambung di
+// otVisualOrder karena grpWalk mengumpulkan isi grup jadi satu blok.
+// Balikan {apply} bila perpindahan bermakna, null bila no-op (sudah paling depan/belakang).
+function zPlan(id, how){
+  const tree=otTreeIds(), vis=otVisualOrder(tree);   // indeks 0 = paling DEPAN
+  if(!vis.includes(id)) return null;
+  const par=grpOf(id);
+  const scope=vis.filter(x=>par ? grpHas(par,x) : true);
+  const start=vis.indexOf(scope[0]);
+  // kunci unit: anak langsung `par` di jalur grup x (folder), atau objeknya sendiri
+  const key=(x)=>{ const p=grpPath(x), k=par ? p.indexOf(par)+1 : 0; return k<p.length ? 'g:'+p[k] : x; };
+  const units=[], by=new Map();
+  scope.forEach(x=>{ const k=key(x); if(!by.has(k)){ by.set(k,[]); units.push(k); } by.get(k).push(x); });
+  const i=units.indexOf(id); if(i<0) return null;
+  const j=Math.max(0, Math.min(units.length-1,
+    how==='front'?0 : how==='back'?units.length-1 : how==='forward'?i-1 : i+1));
+  if(j===i) return null;
+  return {apply(){
+    units.splice(i,1); units.splice(j,0,id);
+    const nv=vis.slice(0,start).concat(units.flatMap(k=>by.get(k)), vis.slice(start+scope.length));
+    const others=drawIds.filter(x=>!tree.includes(x));   // measure / objek yang masih digambar: tetap di depan
+    drawIds=nv.slice().reverse().concat(others);
+    zApply();
+    try{ track('draw_reorder',{via:'menu', how}); }catch(_){}
+    grpChanged();   // simpan (ikut undo/reload/sync) + segarkan tree
+  }};
+}
+function zCanMove(id, how){ return !!zPlan(id, how); }
+function zMove(id, how){ const p=zPlan(id, how); if(!p) return false; p.apply(); return true; }
+
 function otClearDropMarks(list){
   list.querySelectorAll('.drop-before,.drop-after,.drop-into').forEach(x=>x.classList.remove('drop-before','drop-after','drop-into'));
 }
