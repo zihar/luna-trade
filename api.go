@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // cfg, conn & hub = state server. Di-set di main.go saat startup.
@@ -44,6 +45,9 @@ func registerAPI(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/drawings", requireUser(handleDrawingsGet))
 	mux.HandleFunc("POST /api/drawings", requireUser(handleDrawingsSave))
 	mux.HandleFunc("GET /api/drawings/summary", requireUser(handleDrawingsSummary))
+	mux.HandleFunc("GET /api/drawing-templates", requireUser(handleDrawingTemplatesList))
+	mux.HandleFunc("POST /api/drawing-templates", requireUser(handleDrawingTemplateSave))
+	mux.HandleFunc("POST /api/drawing-templates/delete", requireUser(handleDrawingTemplateDelete))
 }
 
 // handleTrack mencatat satu event pemakaian fitur (analytics DIY, lihat store.LogEvent).
@@ -512,4 +516,87 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func writeErr(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+// GET /api/drawing-templates → {templates:[{tool,name,style}]} — template gaya objek gambar milik user.
+func handleDrawingTemplatesList(w http.ResponseWriter, r *http.Request) {
+	uid, _ := userIDFromCtx(r)
+	list, err := store.ListDrawingTemplates(uid)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"templates": list})
+}
+
+// templateKey memvalidasi pasangan tool+name dari body (nama dipangkas spasi tepi).
+func templateKey(tool, name string) (string, string, string) {
+	name = strings.TrimSpace(name)
+	if tool == "" || len(tool) > maxTemplateToolBytes {
+		return "", "", "invalid tool"
+	}
+	if name == "" || utf8.RuneCountInString(name) > maxTemplateNameRunes {
+		return "", "", "Template name must be 1–40 characters."
+	}
+	return tool, name, ""
+}
+
+// POST /api/drawing-templates {tool, name, style} → 200 {ok:true}; nama sama = timpa.
+func handleDrawingTemplateSave(w http.ResponseWriter, r *http.Request) {
+	uid, _ := userIDFromCtx(r)
+	var req struct {
+		Tool  string          `json:"tool"`
+		Name  string          `json:"name"`
+		Style json.RawMessage `json:"style"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxTemplateStyleBytes+1024)).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad json")
+		return
+	}
+	tool, name, bad := templateKey(req.Tool, req.Name)
+	if bad != "" {
+		writeErr(w, http.StatusBadRequest, bad)
+		return
+	}
+	if len(req.Style) == 0 || req.Style[0] != '{' {
+		writeErr(w, http.StatusBadRequest, "style must be an object")
+		return
+	}
+	if len(req.Style) > maxTemplateStyleBytes {
+		writeErr(w, http.StatusRequestEntityTooLarge, "template too large")
+		return
+	}
+	err := store.SaveDrawingTemplate(uid, tool, name, string(req.Style), time.Now().UnixMilli())
+	if errors.Is(err, errTooManyTemplates) {
+		writeErr(w, http.StatusConflict, "You've reached the template limit — delete one first.")
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// POST /api/drawing-templates/delete {tool, name} → 200 {ok:true}.
+func handleDrawingTemplateDelete(w http.ResponseWriter, r *http.Request) {
+	uid, _ := userIDFromCtx(r)
+	var req struct {
+		Tool string `json:"tool"`
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "bad json")
+		return
+	}
+	tool, name, bad := templateKey(req.Tool, req.Name)
+	if bad != "" {
+		writeErr(w, http.StatusBadRequest, bad)
+		return
+	}
+	if err := store.DeleteDrawingTemplate(uid, tool, name); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

@@ -8,6 +8,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -60,6 +61,9 @@ func (s *Store) migrate() error {
 		return err
 	}
 	if _, err := s.db.Exec(alertsSchema); err != nil {
+		return err
+	}
+	if _, err := s.db.Exec(drawingTemplatesSchema); err != nil {
 		return err
 	}
 	if _, err := s.db.Exec(drawingsSchema); err != nil {
@@ -1078,4 +1082,80 @@ ON CONFLICT(user_id,instrument) DO UPDATE SET
 		return 0, false, err
 	}
 	return cur, n > 0, nil
+}
+
+// ===================== template gaya objek gambar (menu klik kanan › Template) =====================
+// Satu baris = satu template bernama milik user untuk SATU jenis tool (TradingView: template per tool,
+// disimpan di akun). `style` = JSON opaque dari FE (gaya + teks objek); server hanya menjaga ukuran.
+const drawingTemplatesSchema = `
+CREATE TABLE IF NOT EXISTS drawing_templates(
+  user_id    INTEGER NOT NULL,
+  tool       TEXT    NOT NULL,
+  name       TEXT    NOT NULL,
+  style      TEXT    NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(user_id, tool, name)
+);`
+
+const (
+	maxTemplateStyleBytes = 16 * 1024 // gaya + teks satu objek; level Fib terbanyak pun jauh di bawah ini
+	maxTemplatesPerUser   = 200
+	maxTemplateNameRunes  = 40
+	maxTemplateToolBytes  = 40
+)
+
+// DrawingTemplate = satu template; Style adalah JSON mentah (tak di-encode ulang).
+type DrawingTemplate struct {
+	Tool  string          `json:"tool"`
+	Name  string          `json:"name"`
+	Style json.RawMessage `json:"style"`
+}
+
+// ListDrawingTemplates: semua template user, urut tool lalu nama. Selalu slice non-nil.
+func (s *Store) ListDrawingTemplates(userID int64) ([]DrawingTemplate, error) {
+	rows, err := s.db.Query(`SELECT tool, name, style FROM drawing_templates WHERE user_id=? ORDER BY tool, name`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DrawingTemplate{}
+	for rows.Next() {
+		var t DrawingTemplate
+		var st string
+		if err := rows.Scan(&t.Tool, &t.Name, &st); err != nil {
+			return nil, err
+		}
+		t.Style = json.RawMessage(st)
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+var errTooManyTemplates = errors.New("too many templates")
+
+// SaveDrawingTemplate menyimpan/menimpa template (nama sama di tool yang sama = timpa, spt TV).
+// Template BARU ditolak bila user sudah punya maxTemplatesPerUser.
+func (s *Store) SaveDrawingTemplate(userID int64, tool, name, style string, now int64) error {
+	var exists, n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM drawing_templates WHERE user_id=? AND tool=? AND name=?`, userID, tool, name).Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM drawing_templates WHERE user_id=?`, userID).Scan(&n); err != nil {
+			return err
+		}
+		if n >= maxTemplatesPerUser {
+			return errTooManyTemplates
+		}
+	}
+	_, err := s.db.Exec(`INSERT INTO drawing_templates(user_id,tool,name,style,updated_at) VALUES(?,?,?,?,?)
+ON CONFLICT(user_id,tool,name) DO UPDATE SET style=excluded.style, updated_at=excluded.updated_at`,
+		userID, tool, name, style, now)
+	return err
+}
+
+// DeleteDrawingTemplate menghapus satu template; menghapus yang tak ada bukan galat.
+func (s *Store) DeleteDrawingTemplate(userID int64, tool, name string) error {
+	_, err := s.db.Exec(`DELETE FROM drawing_templates WHERE user_id=? AND tool=? AND name=?`, userID, tool, name)
+	return err
 }

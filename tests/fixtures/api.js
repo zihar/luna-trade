@@ -37,6 +37,7 @@ function newState() {
     tracked: [], // event analytics yang dikirim FE (POST /api/track)
     nextId: 1,
     drawings: {},   // instrument → {payload, version}; bertahan lewat page.reload() krn dipegang closure route
+    templates: [],  // [{tool, name, style}] — cermin tabel drawing_templates (api.go); bertahan lewat reload
   };
 }
 
@@ -255,6 +256,20 @@ async function installStubs(page) {
         return json(route, { version: row.version + 1 });
       }
 
+      // Template gaya objek (js/draw-templates.js) — cermin handleDrawingTemplate* di api.go.
+      case '/api/drawing-templates': {
+        if (method === 'GET') return json(route, { templates: state.templates.slice()
+          .sort((a, b) => (a.tool + '\u0000' + a.name).localeCompare(b.tool + '\u0000' + b.name)) });
+        const name = String(body.name || '').trim();
+        if (!body.tool || !name || name.length > 40) return json(route, { error: 'Template name must be 1–40 characters.' }, 400);
+        state.templates = state.templates.filter((t) => !(t.tool === body.tool && t.name === name));
+        state.templates.push({ tool: body.tool, name, style: body.style });
+        return json(route, { ok: true });
+      }
+      case '/api/drawing-templates/delete':
+        state.templates = state.templates.filter((t) => !(t.tool === body.tool && t.name === String(body.name || '').trim()));
+        return json(route, { ok: true });
+
       case '/api/track':
         state.tracked.push(body);
         return json(route, { ok: true });
@@ -282,6 +297,7 @@ async function installStubs(page) {
   await page.exposeFunction('__setMalformedDrawings', (on) => { state.malformedDrawings = !!on; });
   await page.exposeFunction('__setTooBigDrawings', (on) => { state.tooBigDrawings = !!on; });
   await page.exposeFunction('__drawingsPayload', (instrument) => (state.drawings[instrument] || { payload: [] }).payload);
+  await page.exposeFunction('__templates', () => state.templates);
   await page.exposeFunction('__alertCount', () => state.alerts.length);
   await page.exposeFunction('__alertRow', (i) => state.alerts[i] || null);
 
