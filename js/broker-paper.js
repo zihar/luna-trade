@@ -163,6 +163,28 @@ function submitOrder(dir){
   }
   if(ordType()==='pending') placePending(dir); else broker.market(dir);
 }
+// "Create limit order…" (menu klik kanan Long/Short, TradingView): ISI panel order dgn arah, entry
+// pending, SL & TP dari level posisi — TIDAK mengirim apa pun; pengguna meninjau lalu menekan tombol
+// eksekusi sendiri. SL/TP dikonversi ke pip (bentuk kanonik panel) dgn presisi cukup supaya
+// placePending menghitung ulang level yang sama. Hanya bermakna saat pending didukung (Bar Replay):
+// akun live market-only (submitOrder), jadi pemanggil menyembunyikan itemnya di sana.
+function prefillPendingOrder(dir, entry, sl, tp){
+  if(spActive() || !isFinite(entry)) return false;
+  const pip=+$('#pipSize').value||instSpec().pip, pips=(v)=>+(Math.abs(v-entry)/pip).toFixed(2);
+  const op=$('#orderpanel'); if(op && op.style.display==='none') toggleOrder();
+  orderDir=dir;
+  document.querySelectorAll('#dirSeg button').forEach(x=>x.classList.toggle('on',x.dataset.d===dir));
+  document.querySelectorAll('#ordType button').forEach(x=>x.classList.toggle('on',x.dataset.t==='pending'));
+  $('#pendEntryFld').style.display='';
+  $('#pendEntry').value=(+entry).toFixed(priceDecimals());
+  const hasSL=isFinite(sl) && sl!==entry, hasTP=isFinite(tp) && tp!==entry;
+  if(hasSL) $('#slPips').value=pips(sl);
+  if(hasTP) $('#tpPips').value=pips(tp);
+  $('#slOn').checked=hasSL; $('#tpOn').checked=hasTP;
+  renderOrderPanel(); try{ drawDraftLines(); }catch(e){}
+  toast((dir==='long'?'Buy':'Sell')+' pending order ready — review it in the order panel.','info');
+  return true;
+}
 // tab Sell | Buy → pilih arah
 document.querySelectorAll('#dirSeg button').forEach(b=>b.onclick=()=>{
   orderDir=b.dataset.d;

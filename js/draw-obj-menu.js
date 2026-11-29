@@ -2,7 +2,8 @@
 // Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
 // Dipanggil handler contextmenu #chart (js/context-menu.js) bila kursor di atas objek yang sudah jadi.
 // Item TV yang fiturnya BELUM ada di Luna sengaja tak ditampilkan (bukan item palsu/redup):
-// Untuk Long/Short "Create limit order…" (Reverse ada), untuk Text "Anchor". Semua aksi di sini memakai jalur yang sudah ada (keyboard, Object Tree, modal),
+// Untuk Text "Anchor". Long/Short "Create limit order…" hanya saat pending order didukung (Bar Replay;
+// akun live market-only — keputusan produk). Semua aksi di sini memakai jalur yang sudah ada (keyboard, Object Tree, modal),
 // jadi perilakunya identik — termasuk gerbang lock, simpan, undo, dan sync.
 
 // "Add alert on …" hanya untuk tool yang di TV punya item itu DAN di Luna punya alert objek
@@ -39,6 +40,11 @@ function objMenuItems(o){
   // TV: submenu tanpa tanda centang — tiap pilihan menimpa seluruh aturan TF objek.
   items.push({label:'Visibility on intervals', sub:TF_VIS_MODES.map(([m,l])=>({label:l, fn:()=>setDrawTfVis(id,m)}))});
   items.push({label:'Object tree', fn:()=>objMenuShowInTree(id)});
+  // Long/Short: "Create limit order…" di grupnya sendiri setelah Object tree (urutan menu TradingView)
+  if((name==='longPosition' || name==='shortPosition') && !spActive()){
+    items.push({sep:true});
+    items.push({label:'Create limit order…', fn:()=>{ const L=posLevels(o); if(L) prefillPendingOrder(name==='longPosition'?'long':'short', L.entry, L.sl, L.tp); }});
+  }
   items.push({sep:true});
   items.push({label:'Clone', kbd:`${mod}${IS_MAC?' ':''}Drag`, fn:()=>objMenuClone(id)});
   items.push({label:'Copy',  kbd:`${mod}C`, fn:()=>{ objMenuSelect(id); copyOverlay(); }});
