@@ -43,19 +43,62 @@ klinecharts.registerOverlay({
   }
 });
 // ===================== custom overlay: ellipse (3 klik ala TradingView) =====================
-// P0–P1 = ujung sumbu (boleh miring), P2 = tinggi: setengah sumbu lain = jarak TEGAK LURUS P2 ke
-// garis P0–P1 (di ruang piksel, seperti Shift-lock). Selama menggambar dgn 2 titik, yang tampak
-// hanya garis sumbu. Ellipse TERSIMPAN LAMA (2 titik = sudut kotak pembatas) sengaja tak dimigrasi:
-// 2 titik di luar sesi menggambar tetap dirender sbg kotak pembatas spt dulu.
-function ellipseFigs(overlay, cx, cy, a, b, ang){
-  const st=dstyle(overlay), rl=lsLine(st), ca=Math.cos(ang), sa=Math.sin(ang);
-  const pts=[]; const N=64; for(let i=0;i<=N;i++){ const t=i/N*2*Math.PI, u=a*Math.cos(t), v=b*Math.sin(t);
-    pts.push({x:cx+u*ca-v*sa, y:cy+u*sa+v*ca}); }
-  const ex=Math.sqrt((a*ca)**2+(b*sa)**2), ey=Math.sqrt((a*sa)**2+(b*ca)**2);   // kotak pembatas
+// Klik 1–2 = ujung sumbu (boleh miring), klik 3 = tinggi (jarak TEGAK LURUS ke sumbu). Selama 2 titik
+// hanya garis sumbu yang tampak. Setelah jadi (expandEllipse, onDrawEnd) objek punya 4 TITIK = 4 handle
+// DI KURVA, persis TV: P0 & P1 ujung sumbu, P2 & P3 ujung sumbu yang lain (P2 di sisi klik ke-3).
+// Render 4 titik memakai DIAMETER SEKAWAN (c + u·cos t + v·sin t, u=P1−c, v=P2−c): bentuk itu tetap
+// ellipse yang melewati keempat handle walau skala sumbu harga/waktu berubah (zoom = transformasi afin).
+// Ellipse TERSIMPAN LAMA (2 titik = sudut kotak pembatas) tak dimigrasi: tetap kotak pembatas.
+function ellipseFigs(overlay, c, u, v){
+  const st=dstyle(overlay), rl=lsLine(st);
+  const pts=[]; const N=64; for(let i=0;i<=N;i++){ const t=i/N*2*Math.PI, k=Math.cos(t), m=Math.sin(t);
+    pts.push({x:c.x+u.x*k+v.x*m, y:c.y+u.y*k+v.y*m}); }
+  const ex=Math.hypot(u.x,v.x), ey=Math.hypot(u.y,v.y);   // kotak pembatas
   return [{type:'polygon', ignoreEvent:true, attrs:{coordinates:pts},
     styles:{style:'stroke_fill', color:shapeFill(st), borderColor:st.color, borderSize:st.size, borderStyle:rl.style, borderDashedValue:rl.dashedValue||[2,2]}},
     edgeHitFig(pts),
-    ...boxTextFigs(overlay,{x:cx-ex,y:cy-ey,w:2*ex,h:2*ey})];
+    ...boxTextFigs(overlay,{x:c.x-ex,y:c.y-ey,w:2*ex,h:2*ey})];
+}
+// Ujung sumbu kedua (piksel) dari sumbu p→q dan titik tinggi r: [di sisi r, seberangnya].
+function ellipseMinorPx(p, q, r){
+  const L=Math.hypot(q.x-p.x, q.y-p.y); if(L<1e-6) return null;
+  const c={x:(p.x+q.x)/2, y:(p.y+q.y)/2}, nx=-(q.y-p.y)/L, ny=(q.x-p.x)/L;
+  const d=(r.x-c.x)*nx+(r.y-c.y)*ny;
+  return [{x:c.x+nx*d, y:c.y+ny*d}, {x:c.x-nx*d, y:c.y-ny*d}];
+}
+function ellipsePxAnchor(c){ const fa=fracAnchorFromPx(c.x), v=pxToValue(c.y); return (fa && v!=null) ? {dataIndex:fa.dataIndex, value:v} : null; }
+// 3 titik (hasil klik) → 4 titik di kurva. Dipanggil di onDrawEnd.
+function expandEllipse(o){
+  if(!o || o.name!=='ellipse' || !o.points || o.points.length!==3) return;
+  const px=o.points.map(anchorPx); if(px.some(c=>!c)) return;
+  const m=ellipseMinorPx(px[0], px[1], px[2]); if(!m) return;
+  const a2=ellipsePxAnchor(m[0]), a3=ellipsePxAnchor(m[1]); if(!a2||!a3) return;
+  try{ chart.overrideOverlay({id:o.id, points:[o.points[0], o.points[1], a2, a3]}); }catch(_){}
+}
+// Seret handle ellipse 4 titik (TV): P0/P1 = ujung itu bebas, ujung lain diam, sumbu boleh berputar,
+// panjang sumbu tegak lurus dipertahankan. P2/P3 = hanya panjang sumbu tegak lurus, simetris (posisi
+// kursor diproyeksikan ke garis tegak lurus; geser sejajar sumbu diabaikan). Balikan 4 titik / null.
+function ellipseDragPoints(pts, i, ex, ey){
+  const px=pts.map(anchorPx); if(px.some(c=>!c)) return null;
+  const cur={x:ex, y:ey};
+  let p=px[0], q=px[1], r=px[2];
+  if(i===0||i===1){
+    const L0=Math.hypot(q.x-p.x, q.y-p.y); if(L0<1e-6) return null;
+    const c0={x:(p.x+q.x)/2, y:(p.y+q.y)/2}, n0x=-(q.y-p.y)/L0, n0y=(q.x-p.x)/L0;
+    const d=(r.x-c0.x)*n0x+(r.y-c0.y)*n0y;                     // panjang sumbu tegak lurus (bertanda)
+    if(i===0) p=cur; else q=cur;
+    const L=Math.hypot(q.x-p.x, q.y-p.y); if(L<1e-6) return null;
+    const c={x:(p.x+q.x)/2, y:(p.y+q.y)/2}, nx=-(q.y-p.y)/L, ny=(q.x-p.x)/L;
+    r={x:c.x+nx*d, y:c.y+ny*d};
+  } else if(i===2||i===3){
+    r=cur;
+  } else return null;
+  const m=ellipseMinorPx(p, q, r); if(!m) return null;
+  // titik yang diseret tetap di bawah kursor: P3 diseret → ia sisi "r"
+  const a0=(i===0)?ellipsePxAnchor(p):pts[0], a1=(i===1)?ellipsePxAnchor(q):pts[1];
+  const s2=ellipsePxAnchor(i===3?m[1]:m[0]), s3=ellipsePxAnchor(i===3?m[0]:m[1]);
+  if(!a0||!a1||!s2||!s3) return null;
+  return [a0, a1, s2, s3];
 }
 klinecharts.registerOverlay({
   name:'ellipse', totalStep:4, needDefaultPointFigure:true,
@@ -68,12 +111,11 @@ klinecharts.registerOverlay({
     }
     if(C.length===2){                                           // muatan lama: kotak pembatas 2 sudut
       const xs=C.map(c=>c.x), ys=C.map(c=>c.y);
-      return ellipseFigs(overlay, (xs[0]+xs[1])/2, (ys[0]+ys[1])/2, Math.abs(xs[1]-xs[0])/2, Math.abs(ys[1]-ys[0])/2, 0);
+      return ellipseFigs(overlay, {x:(xs[0]+xs[1])/2, y:(ys[0]+ys[1])/2}, {x:Math.abs(xs[1]-xs[0])/2, y:0}, {x:0, y:Math.abs(ys[1]-ys[0])/2});
     }
-    const p=C[0], q=C[1], r=C[2], L=Math.hypot(q.x-p.x, q.y-p.y);
-    if(L<1e-6) return [];
-    const b=Math.abs((q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x))/L;
-    return ellipseFigs(overlay, (p.x+q.x)/2, (p.y+q.y)/2, L/2, b, Math.atan2(q.y-p.y, q.x-p.x));
+    const p=C[0], q=C[1], c={x:(p.x+q.x)/2, y:(p.y+q.y)/2}, u={x:q.x-c.x, y:q.y-c.y};
+    const r = C.length>=4 ? C[2] : (ellipseMinorPx(p, q, C[2])||[c])[0];   // 3 titik (klik ke-3 berjalan) → proyeksi tegak lurus
+    return ellipseFigs(overlay, c, u, {x:r.x-c.x, y:r.y-c.y});
   }
 });
 // ===================== custom overlay: arrow (pangkal → ujung, dgn kepala) =====================

@@ -224,7 +224,7 @@ test.describe('Shift: kunci sudut 45°', () => {
     await page.keyboard.up('Shift');
     await page.waitForFunction(() => inProgressId == null, null, { timeout: 5000 });
     const px = await toPixels(page, (await overlays(page))[0].points);
-    expect(px.length).toBe(3);
+    expect(px.length, '4 handle di kurva (TV)').toBe(4);
     const L = Math.hypot(px[1].x - px[0].x, px[1].y - px[0].y);
     const h = Math.abs((px[1].x - px[0].x) * (px[2].y - px[0].y) - (px[1].y - px[0].y) * (px[2].x - px[0].x)) / L;
     expect(Math.abs(h - L / 2), `tinggi ${h} ≠ setengah sumbu ${L / 2}`).toBeLessThanOrEqual(3);

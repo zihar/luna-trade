@@ -121,7 +121,7 @@ function delHooks(){ return {
     let ex=pp.x, ey=pp.y, locked=false;
     const ai=lockAnchorIdx(o.name, m);   // Path: tiap segmen terhadap titik sebelumnya
     if(ai>=0){ const a=anchorPx(o.points[ai]);
-      if(a){ const c=lockPx(a.x, a.y, pp.x, pp.y, o.name, lockAnchor2(o.name, i=>o.points[i])); ex=c.x; ey=c.y; locked=true; } }
+      if(a){ const c=lockPx(a.x, a.y, pp.x, pp.y, o.name, lockAnchor2(o.name, i=>o.points[i], m)); ex=c.x; ey=c.y; locked=true; } }
     const fa=barAnchorFromPx(ex); let v=pxToValue(ey);
     if(magnetActive() && !locked && v!=null){ const xa=xAnchorFromPx(ex);
       if(xa && xa.timestamp!=null){ const s=magnetSnap(tsOf(xa), v, ex, ey);
@@ -181,14 +181,18 @@ function delHooks(){ return {
     const dai=fk.indexOf('overlay_figure_point_')===0 ? dragLockAnchorIdx(o.name, e.figureIndex, o.points.length) : -1;
     if(dai>=0){
       const a=anchorPx(o.points[dai]);
-      if(a){ const c=lockPx(a.x, a.y, ex, ey, o.name, lockAnchor2(o.name, i=>o.points[i])); ex=c.x; ey=c.y; locked=true; } }
+      if(a){ const c=lockPx(a.x, a.y, ex, ey, o.name); ex=c.x; ey=c.y; locked=true; } }
     const xa=barAnchorFromPx(ex), v=pxToValue(ey);
     if(!xa || v==null) return false;
     const pts=o.points.map(p=>Object.assign({},p));
     const key=e.figureKey||'';
     if(key.indexOf('overlay_figure_point_')===0){       // seret SATU ujung
       const i=e.figureIndex;
-      if(BOX_TOOLS[o.name]){
+      if(o.name==='ellipse' && pts.length===4){
+        // 4 handle di kurva (TV): geometri ellipse dijaga, bukan satu titik lepas (js/overlays-custom.js)
+        const np=ellipseDragPoints(o.points, i, ex, ey); if(!np) return true;
+        for(let k=0;k<4;k++) pts[k]=np[k];
+      } else if(BOX_TOOLS[o.name]){
         // rect/fib3 mendaftarkan performEventPressedMove (boxPressedMove) yg menulis ulang 8 titik
         // supaya kotaknya tetap kotak — dan `return true` di bawah melewati jalur klinecharts yg
         // biasanya memanggilnya. Jadi panggil sendiri, dengan performPoint PRESISI (dataIndex
@@ -328,7 +332,7 @@ function delHooks(){ return {
       }
     } }catch(_){}
     pendingClicks=[];
-    try{expandPosition(o); expandBox(o); snapshotFibSettings(o); applyTextInput(o);}catch(_){}
+    try{expandPosition(o); expandBox(o); expandEllipse(o); snapshotFibSettings(o); applyTextInput(o);}catch(_){}
     if(magnetActive() && o) refineMagnetPoints(o.id);   // magnet: geser titik ke OHLC M5 presisi (async, on-demand)
     // measure (ephemeral): id-nya dipegang di sini, BUKAN saat di-arm — supaya Esc selama menggambar
     // tetap jatuh ke cancelInProgressDraw() seperti tool lain (lihat js/measure.js).

@@ -11,8 +11,9 @@
 const ANGLE_LOCK={trendline:1, rayLine:1, straightLine:1, arrow:1, parallelStraightLine:1, priceChannelLine:1, path:1, circle:1};
 // Rectangle: Shift = rasio 1:1 di ruang piksel → bujur sangkar. Perilaku TradingView.
 const SQUARE_LOCK={rect:1};
-// Ellipse 3 titik (P0–P1 sumbu, P2 tinggi): Shift pada P2 → tinggi = setengah sumbu → lingkaran (TV).
-// Jangkarnya DUA titik (P0 & P1), jadi pemanggil lockPx menyertakan piksel P1 sebagai argumen `b`.
+// Ellipse (P0–P1 sumbu, P2 tinggi), TV: Shift saat klik ke-2 → sudut sumbu terkunci 45° DAN objek langsung
+// jadi lingkaran (js/draw-pointer.js ellipseShiftCircle). Shift saat klik ke-3 → tinggi = setengah sumbu.
+// Klik ke-3 berjangkar DUA titik (P0 & P1): pemanggil lockPx menyertakan piksel P1 sbg argumen `b`.
 const ELLIPSE_LOCK={ellipse:1};
 
 // Jangkar penguncian = indeks titik yang jadi pangkal sinar 45°, atau -1 (tak dikunci).
@@ -20,14 +21,14 @@ const ELLIPSE_LOCK={ellipse:1};
 // Tool lain: hanya titik ke-2 terhadap titik ke-1 (titik #3 channel cuma jarak paralel).
 function lockAnchorIdx(name, m){        // m = indeks titik yang sedang digambar
   if(squareLockOn(name)) return m===1 ? 0 : -1;
-  if(ellipseLockOn(name)) return m===2 ? 0 : -1;
+  if(ellipseLockOn(name)) return (m===1||m===2) ? 0 : -1;
   if(!angleLockOn(name) || m<1) return -1;
   return name==='path' ? m-1 : (m===1 ? 0 : -1);
 }
 function dragLockAnchorIdx(name, i, n){ // i = indeks ujung yang diseret, n = jumlah titik
-  // Rect sudah 8 titik (boxPressedMove) → handle-nya tak dikunci. Ellipse: hanya handle tinggi (P2).
-  if(squareLockOn(name)) return -1;
-  if(ellipseLockOn(name)) return (n===3 && i===2) ? 0 : -1;
+  // Rect sudah 8 titik (boxPressedMove) → handle-nya tak dikunci. Ellipse 4 titik: Shift saat menyeret
+  // handle belum terverifikasi di TV → tak dikunci.
+  if(squareLockOn(name) || ellipseLockOn(name)) return -1;
   if(!angleLockOn(name) || n<2 || i==null || i<0) return -1;
   if(name==='path') return i>0 ? i-1 : 1;
   return i<2 ? (i===0?1:0) : -1;
@@ -48,8 +49,9 @@ addEventListener('mousedown',(e)=>{ shiftHeld=e.shiftKey; },{capture:true});
 function angleLockOn(name){ return shiftHeld && !!ANGLE_LOCK[name]; }
 function squareLockOn(name){ return shiftHeld && !!SQUARE_LOCK[name]; }
 function ellipseLockOn(name){ return shiftHeld && !!ELLIPSE_LOCK[name]; }
-// Jangkar KEDUA penguncian (piksel) — hanya Ellipse (P1). pt(i) = titik ke-i dlm bentuk anchorPx.
-function lockAnchor2(name, pt){ return ELLIPSE_LOCK[name] ? anchorPx(pt(1)) : null; }
+// Jangkar KEDUA penguncian (piksel) — hanya Ellipse saat klik ke-3 (m===2): P1. pt(i) = titik ke-i
+// dlm bentuk anchorPx. Klik ke-2 Ellipse = kunci sudut biasa (tanpa jangkar kedua).
+function lockAnchor2(name, pt, m){ return (ELLIPSE_LOCK[name] && m===2) ? anchorPx(pt(1)) : null; }
 
 // Titik overlay → pixel container-relative (ruang yang sama dgn e.x/e.y klinecharts &
 // fracAnchorFromPx). null bila titiknya tak punya anchor yang bisa dikonversi.
@@ -83,8 +85,7 @@ function constrainPx(ax, ay, x, y){
 // setengah sumbu, di sisi kursor → lingkaran. Tanpa snap bar: tinggi Ellipse = jarak tegak lurus
 // P2 ke sumbu, jadi snap X pada sumbu miring justru mengubah tinggi itu.
 function lockPx(ax, ay, x, y, name, b){
-  if(ELLIPSE_LOCK[name]){
-    if(!b) return {x, y};
+  if(ELLIPSE_LOCK[name] && b){
     const cx=(ax+b.x)/2, cy=(ay+b.y)/2, L=Math.hypot(b.x-ax, b.y-ay);
     if(L<1e-6) return {x, y};
     const nx=-(b.y-ay)/L, ny=(b.x-ax)/L, side=((x-cx)*nx+(y-cy)*ny)<0?-1:1;
