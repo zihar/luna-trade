@@ -37,7 +37,7 @@ function serializeDraws(){
     // hidden:1 = disembunyikan per objek dari Object Tree (js/draw-object-tree.js); absen = tampak.
     // grp/gname = keanggotaan grup (js/draw-groups.js); absen = tak bergrup.
     // oname = nama pilihan pengguna (js/draw-object-tree.js); absen = nama otomatis.
-    out.push({ name:o.name, points:pts, lock:o.lock?1:0, did:didOf(id), ...(sb?{xm:1}:{}), ...(objHidden[id]?{hidden:1}:{}), ...(objName[id]?{oname:objName[id]}:{}), ...(objTfVis[id]?{tfv:JSON.parse(JSON.stringify(objTfVis[id]))}:{}), ...grpSerialize(id),
+    out.push({ name:o.name, points:pts, lock:o.lock?1:0, did:didOf(id), ...(sb?{xm:1}:{}), ...(objHidden[id]?{hidden:1}:{}), ...(objName[id]?{oname:objName[id]}:{}), ...(objTfVis[id]?{tfv:JSON.parse(JSON.stringify(objTfVis[id]))}:{}), ...(objAnchor[id]?{anc:{x:objAnchor[id].x, y:objAnchor[id].y}}:{}), ...grpSerialize(id),
       extendData:(o.extendData!==undefined?o.extendData:null), style:objStyle[id]||null });
   }catch(e){} });
   return out;
@@ -95,6 +95,7 @@ function buildDrawsFromArray(arr){
       objDid[id]= (typeof d.did==='string' && d.did) ? d.did : newDid();
       if(d.hidden) objHidden[id]=true;
       if(tfv){ objTfVis[id]=tfv; try{ chart.overrideOverlay({id, visible:drawVisible(id)}); }catch(_){} }
+      if(d.anc && isFinite(d.anc.x) && isFinite(d.anc.y) && ANCHOR_TOOLS[d.name]){ objAnchor[id]={x:+d.anc.x, y:+d.anc.y}; anchorSyncAll(); }
       if(typeof d.oname==='string' && d.oname) objName[id]=d.oname.slice(0,60);   // nama pilihan (js/draw-object-tree.js)
       grpRestore(id,d);   // grp/gname → keanggotaan grup (js/draw-groups.js)
       try{ parkOutOfRangeTs(id); }catch(_){}   // ts:1 di luar bar yang dimuat → jangan menyusut ke tepi (js/util.js)

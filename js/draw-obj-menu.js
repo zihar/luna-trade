@@ -2,8 +2,8 @@
 // Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
 // Dipanggil handler contextmenu #chart (js/context-menu.js) bila kursor di atas objek yang sudah jadi.
 // Item TV yang fiturnya BELUM ada di Luna sengaja tak ditampilkan (bukan item palsu/redup):
-// Untuk Text "Anchor". Long/Short "Create limit order…" hanya saat pending order didukung (Bar Replay;
-// akun live market-only — keputusan produk). Semua aksi di sini memakai jalur yang sudah ada (keyboard, Object Tree, modal),
+// Untuk Long/Short "Create limit order…" hanya saat pending order didukung (Bar Replay; akun live
+// market-only — keputusan produk); Text "Anchor" ada (js/draw-anchor.js). Semua aksi di sini memakai jalur yang sudah ada (keyboard, Object Tree, modal),
 // jadi perilakunya identik — termasuk gerbang lock, simpan, undo, dan sync.
 
 // "Add alert on …" hanya untuk tool yang di TV punya item itu DAN di Luna punya alert objek
@@ -52,6 +52,11 @@ function objMenuItems(o){
   if(name==='longPosition' || name==='shortPosition'){
     items.push({sep:true});
     items.push({label:'Reverse', disabled:locked, fn:()=>reversePosition(id)});
+  }
+  // Text: "Anchor" di grupnya sendiri (TV), tanda centang saat aktif — js/draw-anchor.js
+  if(ANCHOR_TOOLS[name]){
+    items.push({sep:true});
+    items.push({label:(isAnchored(id)?'✓ ':'')+'Anchor', disabled:locked, fn:()=>setAnchored(id, !isAnchored(id))});
   }
   items.push({sep:true});
   items.push({label:locked?'Unlock':'Lock', fn:()=>toggleDrawLock(id)});
