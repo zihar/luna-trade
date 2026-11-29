@@ -49,6 +49,7 @@ const SENTINEL = {
   'draw-groups.js': 'grpCreate',
   'draw-zorder.js': 'zApply',
   'draw-marquee.js': 'mqHits',
+  'draw-hover-cursor.js': 'hoverCursorFor',
   'boot.js': 'bootApp',
   'auth-menu.js': 'setAvatar',
   'analytics.js': 'openAnalyticsDashboard',
