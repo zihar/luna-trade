@@ -31,16 +31,6 @@ function cancelInProgressDraw(){
 // klinecharts (forceComplete → progressInstanceComplete → onDrawEnd), jadi efek-samping onDrawEnd
 // (refine, simpan, rearm) tak perlu digandakan. Balikan true = sudah diselesaikan (Esc tak membatalkan).
 // Path dgn < 2 titik yang sudah diklik tak bisa jadi garis → false, pemanggil membatalkannya.
-// Horizontal Ray 1 klik (TradingView): titik ke-2 ditaruh 10 bar di KANAN titik pertama dgn harga
-// sama. Ia hanya menentukan arah sinar (kanan); model 2 titik dipertahankan supaya alert, tab
-// Coordinates & gambar tersimpan lama (2 titik, bisa mengarah kiri) tetap bekerja.
-function expandHRay(o){
-  if(!o || o.name!=='horizontalRayLine' || !o.points || o.points.length!==1) return;
-  const p0=o.points[0]; if(!p0 || p0.value==null) return;
-  const li=revealed(currentTF).length-1; let f=fidxOf(p0); if(!isFinite(f)) f=li;
-  const R=(f+10>li || p0.timestamp==null) ? {dataIndex:Math.round(f)+10} : {timestamp:stepBarTs(currentTF, tsOf(p0), 10)};
-  try{ chart.overrideOverlay({id:o.id, points:[Object.assign({}, p0), Object.assign({value:p0.value}, R)]}); }catch(_){}
-}
 function finishInProgressPath(){
   if(!inProgressId) return false;
   const o=chart.getOverlayById(inProgressId);
@@ -338,7 +328,7 @@ function delHooks(){ return {
       }
     } }catch(_){}
     pendingClicks=[];
-    try{expandPosition(o); expandBox(o); expandHRay(o); snapshotFibSettings(o); applyTextInput(o);}catch(_){}
+    try{expandPosition(o); expandBox(o); snapshotFibSettings(o); applyTextInput(o);}catch(_){}
     if(magnetActive() && o) refineMagnetPoints(o.id);   // magnet: geser titik ke OHLC M5 presisi (async, on-demand)
     // measure (ephemeral): id-nya dipegang di sini, BUKAN saat di-arm — supaya Esc selama menggambar
     // tetap jatuh ke cancelInProgressDraw() seperti tool lain (lihat js/measure.js).

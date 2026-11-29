@@ -29,7 +29,7 @@ function expectedFields(spec) {
   switch (spec.coords) {
     case 'price': return ['p0'];
     case 'bar': return ['b0'];
-    case 'hray': return ['p0', 'b0', 'b1'];
+    case 'hray': return spec.pointsAfter > 1 ? ['p0', 'b0', 'b1'] : ['p0', 'b0'];
     case 'box': return ['p0', 'b0', 'p1', 'b1'];
     case 'points': {
       const out = [];

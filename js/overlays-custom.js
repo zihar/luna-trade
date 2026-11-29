@@ -227,9 +227,9 @@ klinecharts.registerOverlay({
   ['totalStep','needDefaultPointFigure','needDefaultXAxisFigure','needDefaultYAxisFigure',
    'createXAxisFigures','createYAxisFigures','performEventPressedMove','performEventMoveForDrawing']
     .forEach(k=>{ if(base[k]!=null) tpl[k]=base[k]; });
-  // Horizontal Ray = 1 klik, selalu ke KANAN (TradingView). totalStep 2 → selesai di klik pertama;
-  // expandHRay (js/draw-tools.js) lalu menambah titik ke-2 di kanan supaya model data 2 titik (alert,
-  // tab Coordinates, gambar tersimpan) tetap sama. Selama 1 titik, arah dipaksa ke kanan.
+  // Horizontal Ray = 1 klik, SATU jangkar, selalu ke KANAN (TradingView). totalStep 2 → selesai di
+  // klik pertama. Gambar tersimpan lama (2 titik, bisa mengarah kiri) tetap dirender oleh bawaan
+  // dgn titik ke-2 sebagai penentu arah — sengaja tak dimigrasi.
   if(name==='horizontalRayLine') tpl.totalStep=2;
   tpl.createPointFigures=(args)=>{
     if(name==='horizontalRayLine' && args.coordinates && args.coordinates.length===1){
