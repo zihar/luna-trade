@@ -1,5 +1,9 @@
 // ===================== drawing tools (ikon, ala TV) =====================
 let selectedId=null, hoverId=null, hoverName=null, inProgressId=null, addTextTimer=null;
+// seleksi SEBELUM mousedown diproses klinecharts (capture phase) → onClick bisa membedakan
+// "klik yang memilih" dari "klik kedua pada objek yang sudah terpilih" (Text: buka editor inline).
+let selDownId=null;
+try{ $('#chart').addEventListener('mousedown',()=>{ selDownId=selectedId; },true); }catch(_){}
 // State gestur clone (Ctrl/⌘ + seret badan). Hidup berdampingan dgn dragBase karena ia bagian
 // dari daur hidup drag yang sama, dan direset bersamanya di onPressedMoveEnd.
 let cloneArmed=false, cloneDone=false;
@@ -314,7 +318,7 @@ function delHooks(){ return {
     try{syncLockAllBtn();}catch(_){}   // objek baru (tak terkunci) → tombol Lock all tak lagi "semua"
     rearmDraw(); return false; },
   onClick:(e)=>{ if(eraserOn){ if(!blockedByLock(e.overlay.id)) try{chart.removeOverlay(e.overlay.id);}catch(_){} return false; }
-    const o=e.overlay; selectedId=o&&o.id;
+    const o=e.overlay, wasSel=!!o && selDownId===o.id; selectedId=o&&o.id;
     try{ msOnClick(o&&o.id); }catch(_){}
     // Ctrl/⌘+klik = menambah ke seleksi ganda, bukan mengisi teks.
     if(msModClick()) return false;
@@ -323,6 +327,12 @@ function delHooks(){ return {
     if(o && ADDTEXT_CLICK.has(o.name) && !(o.extendData&&String(o.extendData).trim()) && overPlaceholder(o)){
       clearTimeout(addTextTimer);
       addTextTimer=setTimeout(()=>{ const c=chart.getOverlayById(o.id); if(c && !(c.extendData&&String(c.extendData).trim())) openOverlayTextEditor(c,false); }, 220);
+    }
+    // TV: klik KEDUA pada Text yang sudah terpilih → edit inline (klik pertama hanya memilih).
+    // Timer sama dgn di atas: double-click (modal) membatalkannya.
+    else if(o && o.name==='text' && wasSel && !o.lock){
+      clearTimeout(addTextTimer);
+      addTextTimer=setTimeout(()=>{ const c=chart.getOverlayById(o.id); if(c && selectedId===c.id) openOverlayTextEditor(c,true); }, 220);
     }
     return false; },
   // return true → cegah hapus default klinecharts; popup setting tetap via handler contextmenu DOM.

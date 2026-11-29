@@ -200,6 +200,30 @@ test.describe('teks inline', () => {
     assertNoPageErrors(page);
   });
 
+  // T15 (TradingView): klik pertama pada Text hanya MEMILIH; klik kedua (objek sudah terpilih) → edit inline.
+  test('text: klik kedua pada Text yang terpilih membuka editor inline', async ({ page }) => {
+    await gotoApp(page);
+    const { obj, rect } = await drawTool(page, 'text', { text: 'klik dua' });
+    await page.keyboard.press('Escape');                       // lepas pilihan
+    const spot = await hoverableSpot(page, obj, rect);
+    expect(spot, 'Text harus bisa di-hover').toBeTruthy();
+    const ta = page.locator('textarea.text-editor');
+
+    await page.mouse.click(rect.x + spot.x, rect.y + spot.y);   // klik 1: memilih saja
+    await expect.poll(() => page.evaluate(() => selectedId)).toBe(obj.id);
+    await page.waitForTimeout(600);                            // > jeda dblclick & timer 220ms
+    await expect(ta, 'klik pertama tak boleh membuka editor').toHaveCount(0);
+
+    await page.mouse.click(rect.x + spot.x, rect.y + spot.y);   // klik 2: sudah terpilih → edit
+    await expect(ta).toBeVisible({ timeout: 3000 });
+    await expect(ta).toHaveValue('klik dua');
+    await ta.fill('diedit');
+    await ta.press('Escape');
+    expect((await overlays(page))[0].extendData).toBe('diedit');
+    await expect(page.locator('.dmodal-scrim.show'), 'bukan modal').toHaveCount(0);
+    assertNoPageErrors(page);
+  });
+
   test('rect kosong: hover menawarkan "+ Add text", klik membuka editor inline', async ({ page }) => {
     await gotoApp(page);
     const { obj, rect } = await drawTool(page, 'rect');
