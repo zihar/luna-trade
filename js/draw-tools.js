@@ -208,6 +208,11 @@ function delHooks(){ return {
         if(magnetActive() && !locked){ const ax=xAnchorFromPx(ex);
           if(ax && ax.timestamp!=null){ const s=magnetSnap(ax.timestamp, v, ex, ey); if(s) snapped={timestamp:s.timestamp, value:s.value}; } }
         pts[i]= snapped || {dataIndex:xa.dataIndex, value:v};
+        // Horizontal Ray: harga jangkar WAJIB ikut kursor (TV: drag jangkar mengubah waktu DAN
+        // harga). Overlay bawaan klinecharts menyeragamkan value semua titik ke titik TERAKHIR saat
+        // overrideOverlay → kalau hanya titik yg diseret yg diubah, harganya terpental balik ke
+        // level lama (terkunci). Samakan semua titik ke value baru supaya garis tetap horizontal.
+        if(o.name==='horizontalRayLine') for(let k=0;k<pts.length;k++) if(pts[k]) pts[k].value=pts[i].value;
       }
     } else {                                            // seret BADAN objek → translasi semua titik
       if(!dragBase) return false;
