@@ -87,7 +87,7 @@ function rearmDraw(){
   if(!keepDrawOn || !lastDrawTool) return;
   const t=lastDrawTool;
   if(t.name==='measure') return;   // ephemeral: objeknya dibuang mousedown berikutnya (js/measure.js)
-  setTimeout(()=>{ if(keepDrawOn && !inProgressId) createDraw(t.name, t.btn); }, 0);
+  setTimeout(()=>{ if(keepDrawOn && !inProgressId) createDraw(t.name, t.btn, null, false, true); }, 0);
 }
 function delHooks(){ return {
   // Preview PRESISI untuk SEMUA tool sub-bar. klinecharts men-snap titik in-progress ke pusat
@@ -383,8 +383,15 @@ function instantDropPoint(name){
   // sebelumnya.
   return anchorFromPx(name, px, v);
 }
-function createDraw(name,btn,extra,instant){
+// rearm=true → dipanggil rearmDraw (keep drawing), bukan pengguna meng-arm tool: seleksi objek yang
+// baru selesai dibiarkan.
+function createDraw(name,btn,extra,instant,rearm){
   track('draw',{tool:name});
+  // TV: meng-arm tool gambar baru MENGOSONGKAN seleksi lama (terverifikasi 2026-11-27). Tanpa ini
+  // handle objek lama tetap tampil & Delete/Ctrl+C selama menggambar masih mengenai objek itu.
+  // deselectOverlay() membersihkan state seleksi klinecharts juga (bukan cuma selectedId);
+  // msClear() membuang seleksi ganda (js/draw-multi-select.js).
+  if(!rearm){ try{ if(selectedId!=null) deselectOverlay(); msClear(); }catch(_){} }
   lastDrawTool={name,btn};             // siapa yang di-rearm bila keep drawing nyala
   // Buang gambar in-progress yang telantar sebelum memulai yang baru. Sebelum keep-drawing ini
   // jarang terjadi (arm tool A lalu B tanpa menggambar); dengan keep-drawing "tool selalu armed"
