@@ -19,7 +19,7 @@ const COORD_SPEC={
   text:'points', callout:'points', arrowMarkUp:'points', arrowMarkDown:'points',
   horizontalStraightLine:'price', priceLine:'price',   // sumbu X tak bermakna
   verticalStraightLine:'bar',                          // sumbu Y tak bermakna
-  horizontalRayLine:'hray',                            // satu harga (dua titik) + dua nomor bar
+  horizontalRayLine:'hray',                            // satu harga + nomor bar (lama: dua)
   rect:'box', fib3:'box',                              // 2 sudut, turunan dari 8 titik (writeBox)
 };
 // longPosition/shortPosition sengaja TIDAK di sini: tab-nya sendiri ("Levels": TP & SL saja,
@@ -50,10 +50,14 @@ function coordRows(o){
   const bar=(cf,label,p)=>({cf, kind:'bar', text:coordBarText(p!=null?fidxOf(p):null), aria:label});
   if(shape==='price') return [{label:'Price', fields:[price('p0','Price',pts[0].value)]}];
   if(shape==='bar')   return [{label:'Bar',   fields:[bar('b0','Bar',pts[0])]}];
+  // H-Ray baru = 1 jangkar (Price + Bar); H-Ray lama 2 titik masih punya Bar 2 (penentu arah)
+  if(shape==='hray'&&pts.length<2) return [
+    {label:'Price',  fields:[price('p0','Price',pts[0].value)]},
+    {label:'Bar',    fields:[bar('b0','Bar',pts[0])]}];
   if(shape==='hray')  return [
     {label:'Price',  fields:[price('p0','Price',pts[0].value)]},
     {label:'Bar 1',  fields:[bar('b0','Bar 1',pts[0])]},
-    {label:'Bar 2',  fields:[bar('b1','Bar 2',pts[1]||pts[0])]}];
+    {label:'Bar 2',  fields:[bar('b1','Bar 2',pts[1])]}];
   if(shape==='box'&&pts.length>=8) return [
     // urutan 8 titik = writeBox(): 0 kiri-atas, 2 kanan-atas, 6 kiri-bawah
     {label:'Price 1', fields:[price('p0','Price 1',pts[0].value), bar('b0','Bar 1',pts[0])]},

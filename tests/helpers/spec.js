@@ -45,9 +45,9 @@ const TOOL_SPEC = [
   { name: 'rayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Ray', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'points', persist: true, sc: 'Y', builtin: true },
   { name: 'straightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Extended Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'points', persist: true, sc: 'E', builtin: true },
   { name: 'horizontalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'price', persist: true, sc: 'H' },
-  // Horizontal Ray: klik ke-2 hanya menentukan arah/panjang di sumbu X — Y-nya WAJIB diabaikan,
-  // kalau tidak garisnya tak lagi horizontal. Jadi landing Y klik ke-2 memang tak dinilai.
-  { name: 'horizontalRayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Ray', clicks: 2, pointsAfter: 2, anchor: 'center', clickAxes: ['xy', 'x'], text: 'line', dblTab: 'text', settings: 'modal', coords: 'hray', persist: true, builtin: true },
+  // Horizontal Ray: 1 klik = 1 jangkar, sinar selalu ke kanan (TradingView). Muatan lama 2 titik
+  // (klik ke-2 = penentu arah, Y diabaikan) tetap dirender — lihat tests/drawing/92-hray-one-click.
+  { name: 'horizontalRayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Ray', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'hray', persist: true, builtin: true },
   { name: 'verticalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Vertical Line', clicks: 1, pointsAfter: 1, anchor: 'bar', anchorWhy: 'penanda waktu = waktu candle yang diklik (index.html pra-Fase-2:590)', text: 'line', dblTab: 'text', settings: 'modal', coords: 'bar', persist: true, sc: 'V' },
   { name: 'priceLine', group: 'trend', groupTitle: 'Trend tools', title: 'Price Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', dblTab: 'text', settings: 'modal', coords: 'price', persist: true, sc: 'P', builtin: true },
 

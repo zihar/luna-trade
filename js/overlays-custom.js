@@ -227,10 +227,20 @@ klinecharts.registerOverlay({
   ['totalStep','needDefaultPointFigure','needDefaultXAxisFigure','needDefaultYAxisFigure',
    'createXAxisFigures','createYAxisFigures','performEventPressedMove','performEventMoveForDrawing']
     .forEach(k=>{ if(base[k]!=null) tpl[k]=base[k]; });
+  // Horizontal Ray = 1 klik, SATU jangkar, selalu ke KANAN (TradingView). totalStep 2 → selesai di
+  // klik pertama. Gambar tersimpan lama (2 titik, bisa mengarah kiri) tetap dirender oleh bawaan
+  // dgn titik ke-2 sebagai penentu arah — sengaja tak dimigrasi.
+  if(name==='horizontalRayLine') tpl.totalStep=2;
   tpl.createPointFigures=(args)=>{
+    if(name==='horizontalRayLine' && args.coordinates && args.coordinates.length===1){
+      const c=args.coordinates[0]; args=Object.assign({}, args, {coordinates:[c, {x:c.x+1, y:c.y}]});
+    }
     const figs=base.createPointFigures(args)||[], ln=figs.find(f=>f&&f.type==='line');
     return ln ? figs.concat(lineTextFigs(args.overlay, ln.attrs&&ln.attrs.coordinates)) : figs;
   };
+  if(name==='horizontalRayLine' && tpl.performEventPressedMove){   // bawaan menyentuh points[1] tanpa cek
+    const pm=tpl.performEventPressedMove; tpl.performEventPressedMove=(a)=>{ if(a&&a.points&&a.points.length>=2) pm(a); };
+  }
   klinecharts.registerOverlay(tpl);
 });
 
