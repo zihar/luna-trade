@@ -1,0 +1,73 @@
+// ===================== Menu konteks objek gambar (klik kanan objek jadi) — ala TradingView =====================
+// Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
+// Dipanggil handler contextmenu #chart (js/context-menu.js) bila kursor di atas objek yang sudah jadi.
+// Item TV yang fiturnya BELUM ada di Luna sengaja tak ditampilkan (bukan item palsu/redup):
+// Template ›, Visibility on intervals ›, dan untuk Long/Short "Create limit order…" & "Reverse",
+// untuk Text "Anchor". Semua aksi di sini memakai jalur yang sudah ada (keyboard, Object Tree, modal),
+// jadi perilakunya identik — termasuk gerbang lock, simpan, undo, dan sync.
+
+// "Add alert on …" hanya untuk tool yang di TV punya item itu DAN di Luna punya alert objek
+// (ALERTABLE, js/draw-alert.js). Irisan, bukan gabungan: Fib/Fib Ext/Vertical/Arrow/Long-Short ada
+// di daftar TV tapi Luna belum mendukung alert-nya; Price Line & Price Channel didukung Luna tapi TV
+// tak menawarkan item ini di menunya (alert-nya tetap ada di tab Alert modal Settings).
+const OBJ_MENU_ALERT=new Set(['trendline','rayLine','straightLine','horizontalStraightLine',
+  'horizontalRayLine','rect','parallelStraightLine']);
+
+// Objek yang diklik kanan jadi terpilih (TV sama) — kecuali ia sudah bagian seleksi ganda, supaya
+// Copy tetap menyalin seluruh set. Jalur seleksi = selectPastedOverlay (js/draw-copy-paste.js) yang
+// melepas onClick sementara (tak memicu eraser/editor teks inline).
+function objMenuSelect(id){
+  if(multiSel.size>=2 && multiSel.has(id)){ selectedId=id; return; }
+  selectPastedOverlay(id);
+  try{ msSelectOnly(id); }catch(_){}
+}
+
+function objMenuItems(o){
+  const id=o.id, name=o.name, locked=isLocked(id), items=[];
+  const mod=IS_MAC?'⌘':'Ctrl+';
+  if(OBJ_MENU_ALERT.has(name) && ALERTABLE.has(name)){
+    const has=!!alertForDid(objDid[id]);
+    items.push({label:`${has?'Edit':'Add'} alert on ${drawToolTitle(name)}…`, fn:()=>openObjSettings(chart.getOverlayById(id)||o, 0, 0, 'alert')});
+    items.push({sep:true});
+  }
+  items.push({label:'Visual order', sub:[
+    {label:'Bring to front', disabled:!zCanMove(id,'front'),    fn:()=>zMove(id,'front')},
+    {label:'Send to back',   disabled:!zCanMove(id,'back'),     fn:()=>zMove(id,'back')},
+    {label:'Bring forward',  disabled:!zCanMove(id,'forward'),  fn:()=>zMove(id,'forward')},
+    {label:'Send backward',  disabled:!zCanMove(id,'backward'), fn:()=>zMove(id,'backward')},
+  ]});
+  items.push({label:'Object tree', fn:()=>objMenuShowInTree(id)});
+  items.push({sep:true});
+  items.push({label:'Clone', kbd:`${mod}${IS_MAC?' ':''}Drag`, fn:()=>objMenuClone(id)});
+  items.push({label:'Copy',  kbd:`${mod}C`, fn:()=>{ objMenuSelect(id); copyOverlay(); }});
+  items.push({sep:true});
+  items.push({label:locked?'Unlock':'Lock', fn:()=>toggleDrawLock(id)});
+  items.push({label:'Hide', fn:()=>setDrawHidden(id,true)});
+  // Hapus lewat gerbang yang sama dgn tombol Delete (js/keyboard.js): objek terkunci → toast.
+  items.push({label:'Remove', kbd:IS_MAC?'⌫':'Del', fn:()=>{ if(blockedByLock(id)) return; try{ chart.removeOverlay(id); }catch(_){} }});
+  items.push({sep:true});
+  items.push({label:'Settings…', fn:()=>{ const c=chart.getOverlayById(id); if(c) openObjSettings(c, 0, 0, 'style'); }});
+  return items;
+}
+
+function openObjMenu(o, x, y){
+  objMenuSelect(o.id);
+  showCtx(x, y, objMenuItems(o));
+}
+
+// Clone dari menu (TV): salinan persis di tempat yang sama, salinan yang terpilih. Grup asal tak
+// diikuti — sama dgn clone Ctrl/⌘+seret satu objek (grpAdopt butuh ≥2 anggota).
+function objMenuClone(id){
+  const nid=cloneOverlay(id); if(!nid) return;
+  zApply();
+  scheduleSaveDraws();
+  selectPastedOverlay(nid);
+  try{ msSelectOnly(nid); }catch(_){}
+}
+
+// Object tree: buka panel, pilih objeknya, gulir barisnya ke pandangan.
+function objMenuShowInTree(id){
+  objMenuSelect(id);
+  setObjTreePane(true);
+  try{ const row=$('#objTreeList').querySelector(`.ot-row[data-id="${CSS.escape(String(id))}"]`); if(row) row.scrollIntoView({block:'nearest'}); }catch(_){}
+}

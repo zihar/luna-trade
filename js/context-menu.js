@@ -3,14 +3,29 @@ const ctxMenu=document.createElement('div');
 ctxMenu.className='ctxmenu'; ctxMenu.style.display='none';
 document.body.appendChild(ctxMenu);
 function hideCtx(){ ctxMenu.style.display='none'; }
+// Item: {label, fn, disabled?, kbd?} | {sep:true} | {label, sub:[item…]} (submenu ›, buka saat hover).
+// `label` & `kbd` = HTML tepercaya (teks statis / judul katalog tool), bukan input pengguna.
 function showCtx(x,y,items){
-  ctxMenu.innerHTML=items.map((it,i)=> it.sep ? '<div class="ctxsep"></div>'
-      : `<div class="ctxitem${it.disabled?' disabled':''}" data-ci="${i}">${it.label}</div>`).join('');
+  const one=(it,ci)=> it.sep ? '<div class="ctxsep"></div>'
+      : it.sub ? `<div class="ctxitem has-sub" data-ci="${ci}">${it.label}<span class="ctxarrow">›</span>`
+                 +`<div class="ctxsub">${it.sub.map((s,j)=>one(s,ci+'.'+j)).join('')}</div></div>`
+      : `<div class="ctxitem${it.disabled?' disabled':''}" data-ci="${ci}">${it.label}${it.kbd?`<span class="ctxkbd">${it.kbd}</span>`:''}</div>`;
+  ctxMenu.innerHTML=items.map((it,i)=>one(it,String(i))).join('');
   ctxMenu.style.display='block';
   const mw=ctxMenu.offsetWidth||190, mh=ctxMenu.offsetHeight||44;
-  ctxMenu.style.left=Math.min(x,window.innerWidth-mw-6)+'px';
+  const left=Math.min(x,window.innerWidth-mw-6);
+  ctxMenu.style.left=left+'px';
   ctxMenu.style.top =Math.min(y,window.innerHeight-mh-6)+'px';
-  ctxMenu.querySelectorAll('.ctxitem:not(.disabled)').forEach(el=>el.onclick=()=>{ hideCtx(); items[+el.dataset.ci].fn(); });
+  // submenu membuka ke kiri bila ruang kanan tak cukup (lebar submenu ≈ lebar menu)
+  ctxMenu.classList.toggle('flip', left+mw*2+6>window.innerWidth);
+  const pick=(ci)=>ci.split('.').reduce((arr,k,d,a)=>d<a.length-1 ? arr[+k].sub : arr[+k], items);
+  ctxMenu.querySelectorAll('.ctxitem:not(.disabled)').forEach(el=>el.onclick=(e)=>{
+    // Item induk submenu: jangan sampai klik-nya menutup menu lewat window click. Item submenu
+    // juga berhenti di sini, supaya klik-nya tak menggelembung ke induknya (DOM-nya bersarang).
+    if(el.classList.contains('has-sub') || el.dataset.ci.includes('.')) e.stopPropagation();
+    if(el.classList.contains('has-sub')) return;
+    hideCtx(); pick(el.dataset.ci).fn();
+  });
 }
 // menu hapus ala TradingView: hapus SEMUA drawing / SEMUA indikator / dua-duanya, dgn hitungan live.
 function removeMenuItems(){
@@ -39,7 +54,9 @@ $('#chart').addEventListener('contextmenu',e=>{
   // sering menunjuk objek in-progress itu sendiri, dan itu akan membuka modal Style-nya.
   // Path dgn ≥2 titik = SELESAI (spt TV, sama dgn Esc); selain itu = BATAL.
   if(finishInProgressPath() || cancelInProgressDraw()){ hideCtx(); return; }
-  if(hoverId){ const o=chart.getOverlayById(hoverId); if(o&&DRAW_DEFAULT[o.name]!==undefined){ hideCtx(); openObjSettings(o, e.clientX, e.clientY, 'style'); return; } }
+  // Klik kanan objek jadi → menu konteks objek ala TV (js/draw-obj-menu.js); modal setelan kini
+  // lewat item "Settings…" atau double-click.
+  if(hoverId){ const o=chart.getOverlayById(hoverId); if(o&&DRAW_DEFAULT[o.name]!==undefined){ openObjMenu(o, e.clientX, e.clientY); return; } }
   const rect=$('#chart').getBoundingClientRect();
   const yIn=e.clientY-rect.top;
   const price=pxToValue(yIn);
@@ -62,7 +79,7 @@ $('#chart').addEventListener('contextmenu',e=>{
     // reflow yang tak perlu untuk sesuatu yang sudah ada di closure.
     pasteOverlayAt(e.clientX-rect.left, e.clientY-rect.top);
   }});
-  // Grup objek (js/draw-groups.js). Klik kanan BADAN objek membuka modal setelannya (di atas),
+  // Grup objek (js/draw-groups.js). Klik kanan BADAN objek membuka menu objek (js/draw-obj-menu.js),
   // jadi Group/Ungroup hadir di menu area kosong + tombol di header Object Tree.
   { const n=[...multiSel].filter(id=>drawIds.includes(id)).length, gs=grpSelectedGroups();
     const kbd=(u)=>`<span class="ctxkbd">${grpKeyLabel(u)}</span>`;
