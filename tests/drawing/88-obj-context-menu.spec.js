@@ -1,7 +1,8 @@
 // T5 — Klik kanan objek gambar yang sudah jadi → menu konteks ala TradingView (js/draw-obj-menu.js).
 // Urutan TV: [Add alert on …] · Visual order › · Object tree · Clone · Copy · Lock · Hide · Remove · Settings….
 // Item TV tanpa fitur pendukung di Luna (Create limit order,
-// Reverse, Anchor) sengaja TIDAK ada — test ini juga menjaga supaya item palsu tak muncul.
+// Anchor) sengaja TIDAK ada — test ini juga menjaga supaya item palsu tak muncul.
+// Long/Short: "Reverse" (Long ⇄ Short, level tetap di harganya, peran TP/SL bertukar).
 
 const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
@@ -230,5 +231,60 @@ test('tab Visibility (Settings): baris per satuan TF; mematikan Hours menyembuny
   // semua baris penuh lagi → aturan hilang (= All intervals)
   await page.evaluate((id) => setDrawTfVisRanges(id, tfVisFull()), obj.id);
   expect(await page.evaluate((id) => objTfVis[id], obj.id)).toBeUndefined();
+  assertNoPageErrors(page);
+});
+
+test('Long/Short: Reverse membalik arah, level tetap di harganya, satu langkah undo', async ({ page }) => {
+  await gotoApp(page);
+  const { obj, rect } = await drawTool(page, 'longPosition');
+  const before = (await overlays(page))[0];
+  const lv = (o) => ({ entry: o.points[0].value, tp: o.points[1].value, sl: o.points[2].value });
+  const b = lv(before);
+  expect(b.tp).toBeGreaterThan(b.entry);
+  const did = await page.evaluate((id) => objDid[id], obj.id);
+
+  const labels = await rightClickObj(page, obj, rect);
+  const ri = labels.indexOf('Reverse');
+  expect(labels.slice(ri - 2, ri + 2), 'urutan TV: Clone · Copy | Reverse | Lock').toEqual(['Clone', 'Copy', 'Reverse', 'Lock']);
+  await item(page, 'Reverse').click();
+
+  const objs = await overlays(page);
+  expect(objs).toHaveLength(1);
+  const r = objs[0];
+  expect(r.name).toBe('shortPosition');
+  const a = lv(r);
+  expect(a.entry).toBeCloseTo(b.entry, 9);
+  expect(a.tp, 'target Short = level stop Long').toBeCloseTo(b.sl, 9);
+  expect(a.sl, 'stop Short = level target Long').toBeCloseTo(b.tp, 9);
+  expect(r.points[3].value).toBeCloseTo(b.sl, 9);
+  expect(r.points[4].value).toBeCloseTo(b.tp, 9);
+  expect(await page.evaluate((id) => objDid[id], r.id), 'identitas objek (did) tetap').toBe(did);
+  expect(await page.evaluate(() => selectedId)).toBe(r.id);
+
+  // Bertahan reload-dari-penyimpanan & bisa di-undo dlm satu langkah
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => serializeDraws()[0].name)).toBe('shortPosition');
+  await page.evaluate(() => undoDraw());
+  const u = (await overlays(page))[0];
+  expect(u.name).toBe('longPosition');
+  expect(lv(u).tp).toBeCloseTo(b.tp, 9);
+
+  // Short → Long juga
+  await page.evaluate(() => redoDraw());
+  const s2 = (await overlays(page))[0];
+  await page.evaluate((id) => reversePosition(id), s2.id);
+  expect((await overlays(page))[0].name).toBe('longPosition');
+  assertNoPageErrors(page);
+});
+
+test('Reverse tak ada utk tool selain Long/Short; objek terkunci → Reverse nonaktif', async ({ page }) => {
+  await gotoApp(page);
+  const { obj, rect } = await drawTool(page, 'shortPosition');
+  await page.evaluate((id) => toggleDrawLock(id), obj.id);
+  await rightClickObj(page, obj, rect);
+  await expect(item(page, 'Reverse')).toHaveClass(/disabled/);
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate((id) => reversePosition(id), obj.id)).toBeNull();
+  expect((await overlays(page))[0].name).toBe('shortPosition');
   assertNoPageErrors(page);
 });

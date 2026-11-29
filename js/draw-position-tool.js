@@ -111,5 +111,26 @@ function applyPosLevel(o, which, v){
   return true;
 }
 
+// Reverse (menu klik kanan, TradingView): Long ⇄ Short. Kedua level TETAP di harganya, perannya yang
+// bertukar — zona stop Long (di bawah entry) jadi zona target Short, dst. Nama overlay tak bisa
+// diganti di klinecharts, jadi objek dibangun ulang lewat jalur snapshot yang sama dgn undo
+// (applyDrawsSnapshot): did, kunci, grup, nama, gaya, & urutan-z ikut utuh, dan perubahannya
+// tercatat sbg satu langkah undo + tersinkron ke server. Balikan: id overlay baru / null.
+function reversePosition(id){
+  const o=chart.getOverlayById(id);
+  if(!o || (o.name!=='longPosition' && o.name!=='shortPosition') || !o.points || o.points.length<6) return null;
+  if(blockedByLock(id)) return null;
+  const did=didOf(id), arr=serializeDraws(), d=arr.find(x=>x.did===did); if(!d) return null;
+  d.name = o.name==='longPosition' ? 'shortPosition' : 'longPosition';
+  const P=d.points, sw=(i,j)=>{ const v=P[i].value; P[i]=Object.assign({},P[i],{value:P[j].value}); P[j]=Object.assign({},P[j],{value:v}); };
+  sw(1,2); sw(3,4);                                   // 1,3 = TP · 2,4 = SL (expandPosition)
+  applyDrawsSnapshot(arr);
+  try{ recordDrawHistory(JSON.stringify(serializeDraws())); }catch(_){}
+  try{ objTreeDirty(); }catch(_){}
+  const nid=drawIds.find(x=>objDid[x]===did)||null;
+  if(nid){ try{ selectPastedOverlay(nid); msSelectOnly(nid); }catch(_){} }
+  return nid;
+}
+
 // Drawing tools dikelompokkan ke kategori ala TradingView. Tiap kategori 1 ikon di rail;
 // klik → flyout ke kanan berisi tool-nya. Grup `cursor:true` mengubah mode kursor (bukan overlay).
