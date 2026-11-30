@@ -165,3 +165,31 @@ test('ellipse tersimpan lama 2 titik tetap kotak pembatas', async ({ page }) => 
   expect(await hoverableSpot(page, o, rect), 'ellipse lama harus bisa di-hover').not.toBeNull();
   assertNoPageErrors(page);
 });
+
+test('ellipse: seret P1 + Shift → sumbu terkunci 45° & jadi lingkaran; P2 + Shift tak berefek (TV R1)', async ({ page }) => {
+  await gotoApp(page);
+  const rect = await chartRect(page);
+  const o = await draw3(page, rect, [at(rect, 0.35, 0.5), at(rect, 0.6, 0.5), at(rect, 0.47, 0.42)]);
+  let px = await toPixels(page, o.points);
+  await page.evaluate((id) => selectPastedOverlay(id), o.id);
+
+  // P1 ke arah ~-17° (bukan kelipatan 45) dgn Shift → 0°, b = a
+  await page.keyboard.down('Shift');
+  await dragPoint(page, rect, px[1], { x: px[1].x + 20, y: px[1].y - 70 });
+  await page.keyboard.up('Shift');
+  px = await toPixels(page, (await overlays(page))[0].points);
+  const g1 = geo(px);
+  const deg = (g1.ang * 180) / Math.PI;
+  expect(Math.abs(deg - Math.round(deg / 45) * 45), `sudut sumbu ${deg}° tak terkunci 45°`).toBeLessThanOrEqual(1);
+  expect(Math.abs(g1.b - g1.a), `bukan lingkaran: a=${g1.a} b=${g1.b}`).toBeLessThanOrEqual(3);
+
+  // P2 + Shift: hanya tinggi berubah (sama seperti tanpa Shift) → tak lagi lingkaran
+  const ux = Math.cos(g1.ang), uy = Math.sin(g1.ang), nx = -uy, ny = ux;
+  const side = Math.sign((px[2].x - g1.c.x) * nx + (px[2].y - g1.c.y) * ny) || 1;
+  await page.keyboard.down('Shift');
+  await dragPoint(page, rect, px[2], { x: px[2].x + side * nx * 30, y: px[2].y + side * ny * 30 });
+  await page.keyboard.up('Shift');
+  const g2 = geo(await toPixels(page, (await overlays(page))[0].points));
+  expect(Math.abs(g2.b - (g1.b + 30)), 'P2 + Shift harus tetap bebas').toBeLessThanOrEqual(4);
+  assertNoPageErrors(page);
+});

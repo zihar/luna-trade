@@ -196,7 +196,7 @@ function delHooks(){ return {
       const i=e.figureIndex;
       if(o.name==='ellipse' && pts.length===4){
         // 4 handle di kurva (TV): geometri ellipse dijaga, bukan satu titik lepas (js/overlays-custom.js)
-        const np=ellipseDragPoints(o.points, i, ex, ey); if(!np) return true;
+        const np=ellipseDragPoints(o.points, i, ex, ey, ellipseLockOn(o.name) && (i===0||i===1)); if(!np) return true;
         for(let k=0;k<4;k++) pts[k]=np[k];
       } else if(BOX_TOOLS[o.name]){
         // rect/fib3 mendaftarkan performEventPressedMove (boxPressedMove) yg menulis ulang 8 titik

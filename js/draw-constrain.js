@@ -29,7 +29,9 @@ function dragLockAnchorIdx(name, i, n){ // i = indeks ujung yang diseret, n = ju
   // Rect 8 titik (0 TL·2 TR·4 BR·6 BL = sudut): sudut + Shift → bujur sangkar berjangkar sudut SEBERANG
   // (TV, riset Ronde 4). Handle sisi + Shift ditangani rectSideShift (js/box-resize.js), bukan di sini.
   if(squareLockOn(name)) return (n>=8 && i>=0 && i%2===0) ? (i+4)%8 : -1;
-  if(ellipseLockOn(name)) return -1;
+  // Ellipse 4 titik: seret P0/P1 + Shift → sumbu terkunci 45° thd ujung seberang (dan jadi lingkaran,
+  // ellipseDragPoints). Handle P2/P3 (sumbu pendek): Shift tak berefek (TV, riset Ronde 4).
+  if(ellipseLockOn(name)) return (i===0||i===1) ? 1-i : -1;
   if(!angleLockOn(name) || n<2 || i==null || i<0) return -1;
   if(name==='path') return i>0 ? i-1 : 1;
   return i<2 ? (i===0?1:0) : -1;

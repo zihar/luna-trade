@@ -78,7 +78,8 @@ function expandEllipse(o){
 // Seret handle ellipse 4 titik (TV): P0/P1 = ujung itu bebas, ujung lain diam, sumbu boleh berputar,
 // panjang sumbu tegak lurus dipertahankan. P2/P3 = hanya panjang sumbu tegak lurus, simetris (posisi
 // kursor diproyeksikan ke garis tegak lurus; geser sejajar sumbu diabaikan). Balikan 4 titik / null.
-function ellipseDragPoints(pts, i, ex, ey){
+// circle=true (Shift saat seret P0/P1, TV): sumbu pendek = setengah sumbu → lingkaran.
+function ellipseDragPoints(pts, i, ex, ey, circle){
   const px=pts.map(anchorPx); if(px.some(c=>!c)) return null;
   // Ujung sumbu (P0/P1) = titik klik → X di tengah candle, sama dgn saat menggambar & tool lain.
   // Ujung sumbu pendek (P2/P3) turunan → posisi pecahan (tepat di kurva).
@@ -88,9 +89,10 @@ function ellipseDragPoints(pts, i, ex, ey){
   if(i===0||i===1){
     const L0=Math.hypot(q.x-p.x, q.y-p.y); if(L0<1e-6) return null;
     const c0={x:(p.x+q.x)/2, y:(p.y+q.y)/2}, n0x=-(q.y-p.y)/L0, n0y=(q.x-p.x)/L0;
-    const d=(r.x-c0.x)*n0x+(r.y-c0.y)*n0y;                     // panjang sumbu tegak lurus (bertanda)
+    let d=(r.x-c0.x)*n0x+(r.y-c0.y)*n0y;                       // panjang sumbu tegak lurus (bertanda)
     if(i===0) p=cur; else q=cur;
     const L=Math.hypot(q.x-p.x, q.y-p.y); if(L<1e-6) return null;
+    if(circle) d=(d<0?-1:1)*L/2;
     const c={x:(p.x+q.x)/2, y:(p.y+q.y)/2}, nx=-(q.y-p.y)/L, ny=(q.x-p.x)/L;
     r={x:c.x+nx*d, y:c.y+ny*d};
   } else if(i===2||i===3){
