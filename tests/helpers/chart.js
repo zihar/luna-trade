@@ -134,4 +134,32 @@ function toViewport(rect, p) {
   return { x: rect.x + p.x, y: rect.y + p.y };
 }
 
-module.exports = { barGrid, nearestCenterX, quarterOffX, chartRect, toPixel, toPixels, fromPixel, barSpace, barSpaceApi, plotWidth, dataList, barAt, visibleValueRange, toViewport };
+/**
+ * Piksel yang BENAR-BENAR tergambar di canvas chart sepanjang satu baris viewport `y`, kolom
+ * x0..x1 (inklusif): tiap kolom = warna lapisan canvas teratas yang tak transparan, sebagai
+ * string "r,g,b" (atau null). Untuk kontrol yang digambar di canvas (badge ✕ garis alert, handle,
+ * label klik): bandingkan baris sebelum & sesudah kontrolnya muncul untuk MENEMUKAN posisinya dari
+ * gambar, bukan menghitung ulang dgn rumus yang sama dgn aplikasi — rumus yang salah akan lolos dua
+ * kali (lihat tests/README.md jebakan 7).
+ */
+async function canvasRow(page, y, x0, x1) {
+  return page.evaluate(([y, x0, x1]) => {
+    const cvs = [...document.querySelectorAll('#chart canvas')].reverse();   // DOM terakhir = teratas
+    const out = [];
+    for (let x = x0; x <= x1; x++) {
+      let v = null;
+      for (const c of cvs) {
+        const r = c.getBoundingClientRect();
+        if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
+        const ctx = c.getContext('2d'); if (!ctx) continue;
+        const px = ctx.getImageData(Math.floor((x - r.left) * c.width / r.width),
+          Math.floor((y - r.top) * c.height / r.height), 1, 1).data;
+        if (px[3] > 0) { v = `${px[0]},${px[1]},${px[2]}`; break; }
+      }
+      out.push(v);
+    }
+    return out;
+  }, [y, x0, x1]);
+}
+
+module.exports = { barGrid, nearestCenterX, quarterOffX, chartRect, toPixel, toPixels, fromPixel, barSpace, barSpaceApi, plotWidth, dataList, barAt, visibleValueRange, toViewport, canvasRow };

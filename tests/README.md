@@ -99,7 +99,7 @@ tests/
 
 ## Hal-hal yang harus diketahui sebelum menambah test
 
-Enam jebakan yang sudah memakan waktu; 1–4 dan 6 sudah ditangani helper, jangan diakali ulang.
+Tujuh jebakan yang sudah memakan waktu; 1–4, 6 dan 7 sudah ditangani helper, jangan diakali ulang.
 
 1. **Jeda antar klik: penelanan klik sudah diperbaiki, `CLICK_GAP_MS` tetap dipakai.** Dulu
    dua klik berjeda < ~400ms membuat klik ke-2 **ditelan** klinecharts (Temuan 2, akar
@@ -136,6 +136,23 @@ Enam jebakan yang sudah memakan waktu; 1–4 dan 6 sudah ditangani helper, janga
    bar terakhir. Fase itu ikut lebar sumbu harga, yang berbeda antar-platform karena metrik font
    (52px di macOS, 58px di runner Linux CI). Sebuah assertion `not.toBeCloseTo(bs0, 2)` karena itu
    pernah hijau di lokal & merah di CI padahal aplikasinya benar.
+
+7. **Kontrol yang digambar di canvas wajib dites dengan klik mouse sungguhan — posisinya dicari
+   dari GAMBAR, bukan dihitung ulang.** Badge ✕, handle, label klik di canvas tak punya selector,
+   jadi Playwright tak bisa memeriksa "tombol ini terjangkau"; aplikasinya sendiri yang memutuskan
+   apakah sebuah klik kena (hit-area di `onClick`). Kalau posisi gambar & hit-area dihitung dari
+   basis berbeda, kontrolnya terlihat tapi mati — persis bug ✕ garis alert (PR #281: gambar dari
+   lebar pane, klik dari lebar `#chart` yg ikut memuat sumbu → jebakan 2, tapi di kode aplikasi).
+   Test yang menghitung titik klik dgn rumus yang SAMA dgn aplikasi akan ikut salah dan tetap hijau.
+   Pakai `canvasRow(page, y, x0, x1)` (`helpers/chart.js`): pindai baris piksel sebelum & sesudah
+   kontrolnya muncul, ambil kolom yang berubah sebagai posisinya, lalu `page.mouse.click` di sana.
+   Tambahkan juga klik negatif (di objek, jauh dari kontrol → tak terjadi apa-apa). Contoh:
+   `tests/smoke/alert-modal.spec.js` › "Garis alert". Jangan memanggil fungsinya lewat
+   `page.evaluate` sebagai pengganti klik — itu melompati jalur yang justru rusak.
+
+   Di sisi aplikasi: geometri kontrol = SATU fungsi yang dipakai `createPointFigures` DAN `onClick`
+   (contoh `alertBadgeX` di `js/forming-candle.js`; `rectBoxPx` untuk "+ Add text"), dan batas kanan
+   area plot selalu `plotRightEdge()` (`js/price-scale.js`), bukan lebar `#chart`.
 
 Tambahan: `text` & `callout` membuka editor teks inline sendiri setelah jadi. Menekan
 Escape di editor menyimpan teks (seperti TradingView), tapi bila masih kosong objek `text`
