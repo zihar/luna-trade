@@ -95,6 +95,13 @@ test.describe('draw-sync: memuat', () => {
 const { chartRect } = require('../helpers/chart');
 const { armTool, clickAt, CLICK_GAP_MS } = require('../helpers/draw');
 
+/** Dorong kanvas sbg editan lokal yang BELUM tersinkron. Kanvas yang sama persis dgn isi server
+ *  terakhir sengaja tak didorong (drawSynced, js/draw-sync.js); tes bentrok di sini mensimulasikan
+ *  "perangkat lain menyimpan, lalu perangkat ini punya editan", jadi penanda itu dilupakan dulu. */
+async function pushUnsynced(page) {
+  await page.evaluate(() => { delete drawSynced[inst]; scheduleSyncDraws(inst, serializeDraws()); });
+}
+
 /** Gambar satu trendline (dua klik) di posisi yang bisa diprediksi. `off` menggeser vertikal
  *  (pecahan tinggi chart) supaya garis kedua tak menimpa yang pertama. */
 async function drawLine(page, rect, off) {
@@ -240,7 +247,7 @@ test.describe('draw-sync: bentrok antar perangkat', () => {
 
     expect(await overlays(page), 'objek lokal tak boleh diganti tanpa persetujuan').toHaveLength(2);
     const n = posts.length;
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await page.waitForTimeout(2500);
     expect(posts.length, 'tak boleh menembak 409 berulang selama menunggu keputusan').toBe(n);
     assertNoPageErrors(page);
@@ -258,7 +265,7 @@ test.describe('draw-sync: bentrok antar perangkat', () => {
       { name: 'trendline', points: [{ vt: t - 3600000, value: 1.07 }, { vt: t, value: 1.08 }], lock: 0, extendData: null, style: null },
     ], 9), ts);
 
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
     await page.locator('#syncConflict [data-act="reload"]').click();
 
@@ -274,7 +281,7 @@ test.describe('draw-sync: bentrok antar perangkat', () => {
     await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
 
     await makeServerAhead(page);
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
     await page.locator('#syncConflict [data-act="keep"]').click();
 
@@ -296,7 +303,7 @@ test.describe('draw-sync: bentrok antar perangkat', () => {
     await drawLine(page, rect);
     await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
     await makeServerAhead(page);
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
 
     // Pindah simbol & bikin bentrok KEDUA di sana — instrumen asal masih menunggu keputusan.
@@ -307,7 +314,7 @@ test.describe('draw-sync: bentrok antar perangkat', () => {
     await drawLine(page, rect);
     await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
     await makeServerAhead(page);   // bergantung ke `inst` SAAT DIPANGGIL → menyasar XAU_USD
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
     await expect(page.locator('#syncConflict .sc-msg')).toContainText('XAU_USD');
 
@@ -333,7 +340,7 @@ test.describe('draw-sync: bentrok antar perangkat', () => {
     await drawLine(page, rect);
     await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
     await makeServerAhead(page);
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
 
     await page.evaluate(() => selectSymbol('XAU_USD'));
@@ -358,10 +365,10 @@ test.describe('draw-sync: bentrok antar perangkat', () => {
     await drawLine(page, rect);
     await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
     await makeServerAhead(page);
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
 
-    await expect(page.locator('#syncConflict .sc-msg')).toHaveText(`Your ${asal} drawings were changed on another device`);
+    await expect(page.locator('#syncConflict .sc-msg')).toHaveText(`Your ${asal} drawings were changed in another tab or device`);
     assertNoPageErrors(page);
   });
 });
@@ -407,7 +414,7 @@ test.describe('draw-sync: editan selama bentrok tertunda', () => {
     await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
 
     await page.evaluate(() => __seedDrawings(inst, [{ name: 'rect', points: [], lock: 0, extendData: null, style: null }], 9));
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
 
     // Objek KEDUA digambar selagi banner terpampang — persis kebiasaan pengguna yang menunda
@@ -625,7 +632,7 @@ test.describe('draw-sync: keputusan bentrok vs antrean debounce', () => {
     await drawLine(page, rect);
     await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
     await serverAhead(page);
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
   }
 
@@ -674,7 +681,7 @@ test.describe('draw-sync: keputusan bentrok vs antrean debounce', () => {
       { name: 'trendline', points: [{ vt: t - 7200000, value: 1.05 }, { vt: t, value: 1.06 }], lock: 0, extendData: null, style: null },
       { name: 'trendline', points: [{ vt: t - 3600000, value: 1.07 }, { vt: t, value: 1.08 }], lock: 0, extendData: null, style: null },
     ], 9), ts);
-    await page.evaluate(() => scheduleSyncDraws(inst, serializeDraws()));
+    await pushUnsynced(page);
     await expect(page.locator('#syncConflict')).toBeVisible({ timeout: 8000 });
 
     await drawLine(page, rect, 0.14);      // menjadwalkan dorongan lokal yang belum terkirim
@@ -715,6 +722,83 @@ test.describe('draw-sync: dorongan berurutan per instrumen', () => {
     await expect(page.locator('#syncConflict.show')).toHaveCount(0);
     const saved = state.drawings.EUR_USD;
     expect(saved && saved.payload[0].points[0].value, 'isi TERAKHIR yang harus menang').toBe(1.2);
+    assertNoPageErrors(page);
+  });
+});
+
+// Pasca #199 banner "another device" masih muncul dari SATU perangkat: tiap tab yang disembunyikan
+// mem-POST ulang kanvas yang tak berubah, dan tiap POST menggeser versi server. Tab kedua yang cuma
+// ditinggal pindah lalu mengirim kanvas lamanya dgn versi lama → 409.
+test.describe('draw-sync: kanvas tak berubah tak didorong', () => {
+  function hideTab(page) {
+    return page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    });
+  }
+
+  test('tab disembunyikan tanpa editan → TIDAK ada POST', async ({ page }) => {
+    await gotoApp(page);
+    const ts = await page.evaluate(() => chart.getDataList().at(-1).timestamp);
+    await page.evaluate((rows) => { window.__seedDrawings(inst, rows, 4); }, seedObject(ts));
+    await page.evaluate(() => loadInit(true));
+    await expect.poll(async () => (await overlays(page)).length, { timeout: 8000 }).toBe(1);
+
+    const posts = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/drawings') posts.push(1); });
+    await hideTab(page);
+    await page.waitForTimeout(800);
+    expect(posts, 'kanvas = isi server → tak ada yang perlu dikirim').toHaveLength(0);
+    expect(await page.evaluate(() => __drawingsVersion(inst)), 'versi server tak boleh bergeser').toBe(4);
+    assertNoPageErrors(page);
+  });
+
+  test('tab basi (tab lain sudah menyimpan) disembunyikan tanpa editan → tanpa banner bentrok', async ({ page }) => {
+    await gotoApp(page);
+    const ts = await page.evaluate(() => chart.getDataList().at(-1).timestamp);
+    await page.evaluate((rows) => { window.__seedDrawings(inst, rows, 4); }, seedObject(ts));
+    await page.evaluate(() => loadInit(true));
+    await expect.poll(async () => (await overlays(page)).length, { timeout: 8000 }).toBe(1);
+
+    // "tab lain" menyimpan versi baru
+    await page.evaluate(() => __seedDrawings(inst, [{ name: 'rect', points: [], lock: 0, extendData: null, style: null }], 9));
+    await hideTab(page);
+    await page.waitForTimeout(800);
+    await expect(page.locator('#syncConflict.show')).toHaveCount(0);
+    assertNoPageErrors(page);
+  });
+
+  test('editan sungguhan tetap terdorong, dan dorongan ulang isi yang sama tidak', async ({ page }) => {
+    await gotoApp(page);
+    const rect = await chartRect(page);
+    await drawLine(page, rect);
+    await expect.poll(async () => page.evaluate(() => __drawingsVersion(inst)), { timeout: 8000 }).toBe(1);
+
+    const posts = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/drawings') posts.push(1); });
+    await page.evaluate(() => { scheduleSyncDraws(inst, serializeDraws()); flushSyncDraws(); });
+    await page.waitForTimeout(500);
+    expect(posts, 'isi sama dgn yang barusan tersimpan → tak dikirim').toHaveLength(0);
+    assertNoPageErrors(page);
+  });
+
+  test('pemuatan menunggu dorongan yang MASIH DI JALAN sebelum GET', async ({ page }) => {
+    await gotoApp(page);
+    const rect = await chartRect(page);
+    await drawLine(page, rect);
+    await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 8000 }).toBe(1);
+
+    await page.route('**/api/drawings', async (route) => {
+      if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1500));
+      await route.fallback();
+    });
+    await drawLine(page, rect, 0.15);
+    // dorong sekarang (spt POST saat tab disembunyikan), lalu langsung muat ulang simbol yang sama
+    await page.evaluate(() => { flushSyncDraws(); loadInit(true); });
+    await expect.poll(async () => (await overlays(page)).length, { timeout: 10000 }).toBe(2);
+    await expect.poll(async () => page.evaluate(() => drawVer[inst]), { timeout: 10000 }).toBe(2);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => drawVer[inst]), 'GET tak boleh membaca versi sebelum POST yang sedang jalan').toBe(2);
     assertNoPageErrors(page);
   });
 });

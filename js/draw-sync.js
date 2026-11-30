@@ -7,6 +7,18 @@
 // ingin dicegah seluruh rancangan ini.
 const drawVer={};
 
+// Isi (JSON) yang DIKETAHUI sedang dipegang server pada drawVer[instrument]. Dorongan yang isinya
+// sama dgn ini tak membawa apa pun yang baru, jadi TIDAK dikirim. Tanpa ini setiap tab yang
+// disembunyikan/ditutup (flushSyncDrawsOnExit) mem-POST ulang kanvas yang tak berubah, dan tiap
+// POST menaikkan versi server. Akibatnya di produksi (pasca #199) banner "another device" tetap
+// sering muncul dari SATU perangkat: (a) dua tab akun yang sama — tab yang cuma ditinggal pindah
+// mem-POST kanvas lamanya dgn versi lama → 409; (b) reload — POST keepalive beforeunload berbalapan
+// dgn GET halaman baru, GET bisa membaca versi sebelum POST itu → editan pertama kena 409.
+const drawSynced={};
+function markSynced(instrument, payload){
+  try{ drawSynced[instrument]=JSON.stringify(payload||[]); }catch(_){ delete drawSynced[instrument]; }
+}
+
 // Isi localStorage utk satu instrumen (jalur penyelamat, bukan sumber kebenaran). Format kuncinya
 // hidup di SATU tempat — drawsKey() (js/draw-persist.js) — supaya skop per-pengguna tak bisa
 // benar di satu pembaca dan salah di pembaca lain.
@@ -43,7 +55,8 @@ async function loadDrawsFor(instrument){
     return readLocalDraws(instrument);
   }
   drawVer[instrument]=d.version|0;
-  delete drawTooBig[instrument];           // keadaan server diketahui lagi → boleh mencoba lagi
+  delete drawTooBig[instrument];
+  markSynced(instrument, Array.isArray(d.payload)?d.payload:[]);           // keadaan server diketahui lagi → boleh mencoba lagi
   const arr=Array.isArray(d.payload)?d.payload:[];
   // Adopsi sekali (migrasi era localStorage): server belum punya apa pun utk simbol ini tapi
   // perangkat ini punya. Unggah yang lokal sbg versi pertama, lalu pakai itu.
@@ -91,7 +104,7 @@ function renderDrawConflict(){
   el.innerHTML='<span class="sc-msg"></span>'
     +'<button class="sc-act" type="button" data-act="reload">Reload</button>'
     +'<button class="sc-act sc-primary" type="button" data-act="keep">Keep mine</button>';
-  el.querySelector('.sc-msg').textContent='Your '+inst+' drawings were changed on another device';
+  el.querySelector('.sc-msg').textContent='Your '+inst+' drawings were changed in another tab or device';
   el.classList.add('show');
   const instrument=inst;   // ditangkap di sini: banner ini SELALU milik `inst` di saat render (lihat guard `if(!c)` di atas)
   el.querySelector('[data-act="reload"]').onclick=()=>{
@@ -106,6 +119,7 @@ function renderDrawConflict(){
     const prev=suppressDrawSave; suppressDrawSave=true;
     clearDrawings(); buildDrawsFromArray(cc.srv.payload||[]);
     suppressDrawSave=prev;
+    markSynced(instrument, cc.srv.payload||[]);
     writeLocalDraws(instrument, cc.srv.payload||[]);   // isi server jadi kebenaran baru → cermin ikut, jangan tertinggal di versi lokal yg baru saja dibuang
     try{ resetDrawHistory(); }catch(_){}     // isi kanvas diganti wholesale → history lama tak lagi bermakna
   };
@@ -114,7 +128,9 @@ function renderDrawConflict(){
     if(!cc) return;
     const payload=freshestDrawsFor(instrument, cc.mine);   // dibaca SEBELUM antrean dibuang di bawah
     dropPendingPushFor(instrument);   // sudah terwakili `payload` (yg sama atau lebih baru) → mengirimnya lagi cuma memundurkan keadaan
-    pushDrawsNow(instrument, payload);  // drawVer sudah = versi server → dorongan ini menimpa
+    // force: keputusan EKSPLISIT pengguna → selalu dikirim, walau isinya kebetulan sama dgn salinan
+    // server yang terakhir diketahui (lihat drawSynced).
+    pushDrawsNow(instrument, payload, {force:true});  // drawVer sudah = versi server → dorongan ini menimpa
   };
 }
 
@@ -168,7 +184,8 @@ function pushDrawsNow(instrument, payload, opts){
   if(drawInflight[instrument]){
     const prev=drawQueued[instrument];
     const keepalive=!!((opts&&opts.keepalive)||(prev&&prev.opts&&prev.opts.keepalive));
-    drawQueued[instrument]={payload, opts: keepalive?{keepalive:true}:undefined};
+    const force=!!((opts&&opts.force)||(prev&&prev.opts&&prev.opts.force));
+    drawQueued[instrument]={payload, opts: (keepalive||force)?{keepalive, force}:undefined};
     return drawInflight[instrument];
   }
   const base=drawVer[instrument];
@@ -179,7 +196,9 @@ function pushDrawsNow(instrument, payload, opts){
   // SEKARANG. Versi lama membuang muatan ini, jadi Keep mine mendorong snapshot saat bentrok terjadi
   // dan menghapus semua yang digambar sesudahnya — padahal objeknya masih terlihat di layar.
   if(drawConflict[instrument]){ drawConflict[instrument].mine=payload; return; }
-  const body=JSON.stringify({instrument, payload, baseVersion:base});
+  const payloadJson=JSON.stringify(payload);
+  if(!(opts&&opts.force) && payloadJson===drawSynced[instrument]) return;   // server sudah memegang isi ini → tak ada yang perlu dikirim (lihat drawSynced)
+  const body='{"instrument":'+JSON.stringify(instrument)+',"payload":'+payloadJson+',"baseVersion":'+base+'}';
   const init={method:'POST', headers:{'Content-Type':'application/json'}, body};
   // Di atas ambang: turun ke fetch biasa. Kompromi yang dipilih sadar — fetch biasa bisa tak
   // selesai kalau tab benar2 ditutup paksa, tapi keepalive yang ditolak browser tak punya peluang
@@ -189,7 +208,7 @@ function pushDrawsNow(instrument, payload, opts){
     .then(async r=>{
       if(r.status===409){                       // perangkat lain menyimpan duluan
         const d=await r.json().catch(()=>null);
-        if(d){ drawVer[instrument]=d.version|0; showDrawConflict(instrument, d, payload); }
+        if(d){ drawVer[instrument]=d.version|0; markSynced(instrument, d.payload); showDrawConflict(instrument, d, payload); }
         return;
       }
       // 413 & 401 adalah kegagalan PERMANEN, bukan kedipan jaringan: mendiamkannya berarti tiap
@@ -206,7 +225,7 @@ function pushDrawsNow(instrument, payload, opts){
       }
       if(!r.ok) return;                         // gagal sementara → versi tak berubah, dorongan berikutnya mencoba lagi
       const d=await r.json().catch(()=>null);
-      if(d&&d.version!=null) drawVer[instrument]=d.version|0;
+      if(d&&d.version!=null){ drawVer[instrument]=d.version|0; drawSynced[instrument]=payloadJson; }
     })
     .catch(()=>{})
     .then(()=>{
@@ -263,7 +282,11 @@ function dropPendingPushFor(instrument){
 }
 
 function flushPendingPushFor(instrument){
-  if(!(drawPushPending && drawPushPending.instrument===instrument)) return;
+  // Tak ada antrean debounce, tapi dorongan masih DI JALAN (mis. POST keepalive saat tab
+  // disembunyikan, lalu pengguna kembali & langsung ganti TF/tanggal) → tetap ditunggu. Tanpa ini
+  // GET pemuatan berbalapan dgn POST itu, bisa membaca versi SEBELUMNYA, dan editan berikutnya
+  // kena 409 dari perangkat ini sendiri.
+  if(!(drawPushPending && drawPushPending.instrument===instrument)) return drawInflight[instrument];
   const p=drawPushPending;
   clearTimeout(drawPushTimer); drawPushTimer=null; drawPushPending=null;
   return pushDrawsNow(p.instrument, p.payload);
