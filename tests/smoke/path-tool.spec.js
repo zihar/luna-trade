@@ -148,7 +148,7 @@ test.describe('Path (polyline)', () => {
     await modal.locator('[data-pend="lineEnd"][data-pv="normal"]').click();
     await modal.locator('[data-pend="lineStart"][data-pv="arrow"]').click();
     await expect(modal.locator('[data-pend="lineEnd"][data-pv="arrow"]')).not.toHaveClass(/\bon\b/);
-    await modal.locator('.dm-close').click();
+    await modal.locator('.dm-ok').click();
     expect(await figs()).toEqual({ lineStart: 'arrow', lineEnd: 'normal' });
     await page.mouse.move(rect.x + 8, rect.y + 8, { steps: 2 });
     await page.waitForTimeout(100);

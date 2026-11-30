@@ -286,8 +286,8 @@ test.describe('tab Coordinates: menulis balik ke objek', () => {
     await page.mouse.dblclick(rect.x + spot.x, rect.y + spot.y);
     const modal = page.locator('.dmodal-scrim.show');
     await expect(modal).toBeVisible();
-    await modal.locator('.dm-lock').click();
-    await modal.locator('.dm-tab[data-tab="coords"]').click();
+    // Lock lewat menu klik kanan (TV); dialog dibuka ulang membaca status kunci
+    await page.evaluate((id) => { toggleDrawLock(id); closeDrawModal(); openDrawModal(chart.getOverlayById(id), 'coords'); }, obj.id);
 
     const inputs = modal.locator('.dm-pane[data-pane="coords"] input[data-cf]');
     const n = await inputs.count();
@@ -309,7 +309,7 @@ test.describe('tab Coordinates: menulis balik ke objek', () => {
     const before = (await overlays(page))[0];
     const target = +(before.points[0].value * 1.003).toFixed(5);
     await setField(modal, 'p0', target);
-    await modal.locator('.dm-close').click();
+    await modal.locator('.dm-ok').click();
 
     await page.waitForTimeout(600);   // debounce saveDraws 350ms
     await page.reload();              // gotoApp lagi = exposeFunction dobel → reload biasa

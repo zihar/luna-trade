@@ -219,7 +219,7 @@ test('tab Visibility (Settings): baris per satuan TF; mematikan Hours menyembuny
   await pane.locator('.tv-row[data-u="m"] .tv-to').fill('30');
   await pane.locator('.tv-row[data-u="m"] .tv-to').press('Tab');
   expect(await page.evaluate((id) => objTfVis[id].m, obj.id)).toEqual([10, 30]);
-  await page.keyboard.press('Escape');
+  await modal.locator('.dm-ok').click();   // Ok menyimpan (Esc = Cancel, membatalkan — ala TV)
   const vis = (tf) => page.evaluate(([id, t]) => tfVisible(id, t), [obj.id, tf]);
   expect([await vis('M5'), await vis('M15'), await vis('M30'), await vis('H1'), await vis('D')]).toEqual([false, true, true, false, true]);
 
