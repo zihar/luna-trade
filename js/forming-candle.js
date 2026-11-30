@@ -94,26 +94,31 @@ function initPriceTimer(){
 // Muatan awal + refresh alert kini lewat alertPoll() (server source of truth); loadAlerts lama dibuang (dead).
 // saveAlerts dihapus — server jadi source of truth untuk data alert.
 // custom overlay: garis alert (horizontal) + badge ✕ kecil di ujung kanan utk hapus
+//
+// Geometri badge = SATU fungsi, dipakai gambar (createPointFigures) DAN hit-area (onClick). Dulu
+// keduanya menghitung sendiri dari basis berbeda — gambar dari lebar pane candle, klik dari lebar
+// #chart yang ikut memuat sumbu harga — sehingga area kliknya jatuh di kanan badge dan ✕ terlihat
+// tapi mati (PR #281). Lebar pane di jalur klik diambil dari plotRightEdge (js/price-scale.js), yang
+// sama dengan `bounding.width` yang diterima createPointFigures.
+const ALERT_BADGE_INSET=16, ALERT_BADGE_HALF=8, ALERT_BADGE_HIT_PAD=10;
+function alertBadgeX(paneW){ return paneW-ALERT_BADGE_INSET; }   // pusat-x badge, relatif pane
 klinecharts.registerOverlay({
   name:'alertLine', totalStep:1, needDefaultPointFigure:false, lock:true,
   createPointFigures:({coordinates,bounding})=>{
     const c=coordinates&&coordinates[0]; if(!c||c.y==null) return [];
-    const y=c.y, W=(bounding&&bounding.width)?bounding.width:600, bx=W-16;
+    const y=c.y, W=(bounding&&bounding.width)?bounding.width:600, bx=alertBadgeX(W), h=ALERT_BADGE_HALF;
     return [
       {type:'line',attrs:{coordinates:[{x:0,y},{x:W,y}]},styles:{color:'#a855f7',style:'dashed',size:1,dashedValue:[6,5]}},
-      {type:'rect',attrs:{x:bx-8,y:y-8,width:16,height:16},styles:{style:'fill',color:'#a855f7',borderColor:'transparent'}},
+      {type:'rect',attrs:{x:bx-h,y:y-h,width:2*h,height:2*h},styles:{style:'fill',color:'#a855f7',borderColor:'transparent'}},
       {type:'text',attrs:{x:bx,y:y,text:'✕',align:'center',baseline:'middle'},styles:{color:'#fff',size:11}},
     ];
   },
-  // klik di area badge (±dekat tepi kanan PANE) → hapus alert ybs. Batasnya diukur dari lebar pane
-  // candle (= `bounding.width` di createPointFigures, tempat badge digambar), BUKAN lebar #chart:
-  // #chart ikut memuat sumbu harga (~50px), jadi `rect.width-34` jatuh DI DALAM sumbu — di kanan
-  // badge — dan klik pada ✕ tak pernah lolos (badge terlihat tapi mati).
+  // klik di area badge (± ALERT_BADGE_HIT_PAD di sekitarnya) → hapus alert ybs
   onClick:(e)=>{ try{
     const idx=alerts.findIndex(a=>a.oid===e.overlay.id); if(idx<0) return false;
     const rect=$('#chart').getBoundingClientRect();
-    const pane=chart.getSize('candle_pane','main'), paneW=(pane&&pane.width)||rect.width;
-    if(lastPtr.x-rect.left >= paneW-34) removeAlert(idx);
+    const dx=Math.abs(lastPtr.x-rect.left-alertBadgeX(plotRightEdge(chart, rect)));
+    if(dx<=ALERT_BADGE_HALF+ALERT_BADGE_HIT_PAD) removeAlert(idx);
   }catch(_){ } return false; },
 });
 function drawAlertLines(){
