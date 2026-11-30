@@ -96,22 +96,12 @@ test.describe('lock: inti & persistensi', () => {
 });
 
 test.describe('lock: UI & proteksi hapus', () => {
-  test('tombol Lock di modal mengunci & mematikan Delete', async ({ page }) => {
+  test('dialog Settings ala TV: tanpa Lock/Delete (ada di menu klik kanan), footer Template · Cancel · Ok', async ({ page }) => {
     await gotoApp(page);
     const { obj } = await drawTool(page, 'trendline');
     await page.evaluate((id) => openDrawModal(chart.getOverlayById(id), 'style'), obj.id);
-    const lockBtn = page.locator('.dmodal .dm-lock');
-    await expect(lockBtn).toBeVisible();
-    expect(await lockBtn.textContent()).toMatch(/lock/i);
-
-    await lockBtn.click();
-    expect(await page.evaluate((id) => isLocked(id), obj.id)).toBe(true);
-    await expect(page.locator('.dmodal .dm-del')).toBeDisabled();
-    expect(await page.locator('.dmodal .dm-del').getAttribute('title')).toMatch(/unlock/i);
-
-    await lockBtn.click();
-    expect(await page.evaluate((id) => isLocked(id), obj.id)).toBe(false);
-    await expect(page.locator('.dmodal .dm-del')).not.toBeDisabled();
+    await expect(page.locator('.dmodal-scrim.show .dm-foot > button')).toHaveText(['Template ▾', 'Cancel', 'Ok']);
+    await expect(page.locator('.dmodal-scrim.show .dm-lock, .dmodal-scrim.show .dm-del')).toHaveCount(0);
     assertNoPageErrors(page);
   });
 

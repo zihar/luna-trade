@@ -40,7 +40,7 @@ test.describe('teks pelengkap (Fib, penanda panah)', () => {
       await expect(modal.locator('.dm-tab[data-tab="text"]')).toHaveCount(1);
       await modal.locator('.dm-tab[data-tab="text"]').click();
       await modal.locator('.dm-pane[data-pane="text"] textarea').fill('Note\nline 2');
-      await modal.locator('.dm-close').click();
+      await modal.locator('.dm-ok').click();
       await page.mouse.move(2, 2);
       await page.waitForTimeout(100);
 

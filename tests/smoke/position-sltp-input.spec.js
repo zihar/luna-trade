@@ -62,14 +62,10 @@ test('modal posisi: warna & opacity zona Profit/Stop tertulis ke style objek', a
   assertNoPageErrors(page);
 });
 
-test('modal posisi: Delete menghapus objek, Lock mematikan field level', async ({ page }) => {
+test('modal posisi: objek terkunci (menu klik kanan) → field level mati', async ({ page }) => {
   await gotoApp(page);
   const { obj } = await drawTool(page, 'shortPosition');
-  await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 300, 200, 'levels'), obj.id);
-  await page.locator('.dm-lock').click();
+  await page.evaluate((id) => { toggleDrawLock(id); openObjSettings(chart.getOverlayById(id), 300, 200, 'levels'); }, obj.id);
   await expect(page.locator('#ppTp')).toBeDisabled();
-  await page.locator('.dm-lock').click();
-  await page.locator('.dm-del').click();
-  await expect.poll(async () => (await overlays(page)).length).toBe(0);
   assertNoPageErrors(page);
 });

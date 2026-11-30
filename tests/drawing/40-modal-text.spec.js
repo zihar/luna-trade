@@ -75,16 +75,34 @@ test.describe('modal setting objek', () => {
     assertNoPageErrors(page);
   });
 
-  test('tombol Delete di modal menghapus objek', async ({ page }) => {
-    await gotoApp(page);
-    const { obj, rect } = await drawTool(page, 'rect');
-    await dblclickObject(page, obj, rect);
-    const modal = page.locator('.dmodal-scrim.show');
-    await expect(modal).toBeVisible();
-    await modal.locator('.dm-del').click();
-    await expect.poll(async () => (await overlays(page)).length, { timeout: 3000 }).toBe(0);
-    assertNoPageErrors(page);
-  });
+  // TV: Cancel / ✕ / Esc membatalkan semua perubahan di dialog; Ok menyimpannya.
+  for (const how of ['Cancel', 'x', 'Escape']) {
+    test(`${how} membatalkan perubahan gaya & teks; Ok menyimpan`, async ({ page }) => {
+      await gotoApp(page);
+      const { obj, rect } = await drawTool(page, 'rect');
+      const before = await page.evaluate((id) => { const o = chart.getOverlayById(id); return [dstyle(o).color, objText(o)]; }, obj.id);
+      await dblclickObject(page, obj, rect);
+      const modal = page.locator('.dmodal-scrim.show');
+      await expect(modal).toBeVisible();
+      await modal.locator('.dm-tab[data-tab="style"]').click();
+      await modal.locator('.dm-pane[data-pane="style"] [data-col]').last().click();
+      await modal.locator('.dm-tab[data-tab="text"]').click();
+      await modal.locator('.dm-ta').fill('BATAL');
+      if (how === 'Cancel') await modal.locator('.dm-cancel').click();
+      else if (how === 'x') await modal.locator('.dm-x').click();
+      else await page.keyboard.press('Escape');
+      await expect(modal).toHaveCount(0);
+      const cur = await page.evaluate(() => { const o = chart.getOverlayById(drawIds[drawIds.length - 1]); return [drawIds.length, dstyle(o).color, objText(o)]; });
+      expect(cur).toEqual([1, ...before]);
+
+      // Ok menyimpan
+      await page.evaluate(() => openDrawModal(chart.getOverlayById(drawIds[0]), 'text'));
+      await page.locator('.dmodal-scrim.show .dm-ta').fill('SIMPAN');
+      await page.locator('.dmodal-scrim.show .dm-ok').click();
+      expect(await page.evaluate(() => objText(chart.getOverlayById(drawIds[0])))).toBe('SIMPAN');
+      assertNoPageErrors(page);
+    });
+  }
 });
 
 test.describe('objek tanpa modal', () => {

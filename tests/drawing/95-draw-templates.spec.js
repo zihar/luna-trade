@@ -110,3 +110,28 @@ test('dialog Settings: dropdown Template — Save as… · Apply defaults | daft
   await expect(page.locator('.dmodal-scrim.show'), 'dialog tetap terbuka').toHaveCount(1);
   assertNoPageErrors(page);
 });
+
+test('dialog Settings: footer ala TV Template · Cancel · Ok muat satu baris, tak terpotong', async ({ page }) => {
+  await gotoApp(page);
+  const { obj } = await drawTool(page, 'trendline');
+  for (const tab of ['style', 'text']) {
+    await page.evaluate(([id, t]) => openObjSettings(chart.getOverlayById(id), 0, 0, t), [obj.id, tab]);
+    const geo = await page.evaluate(() => {
+      const p = document.querySelector('.dmodal-scrim.show .dmodal').getBoundingClientRect();
+      return [...document.querySelectorAll('.dmodal-scrim.show .dm-foot > button')].map(b => {
+        const r = b.getBoundingClientRect();
+        return { cls: b.className, l: r.left - p.left, r: p.right - r.right, h: r.height, mid: r.top + r.height / 2 };
+      });
+    });
+    expect(geo.map(g => g.cls)).toEqual(['dm-tpl', 'dm-ghost dm-cancel', 'dm-close dm-ok']);
+    for (const g of geo) {
+      expect(g.l, `${g.cls} di dalam tepi kiri (${tab})`).toBeGreaterThanOrEqual(0);
+      expect(g.r, `${g.cls} di dalam tepi kanan (${tab})`).toBeGreaterThanOrEqual(0);
+      expect(g.h, `${g.cls} satu baris (${tab})`).toBeLessThan(40);
+    }
+    const mids = geo.map(g => g.mid);
+    expect(Math.max(...mids) - Math.min(...mids), 'semua tombol sebaris').toBeLessThan(3);
+    await page.locator('.dmodal-scrim.show .dm-ok').click();
+  }
+  assertNoPageErrors(page);
+});
