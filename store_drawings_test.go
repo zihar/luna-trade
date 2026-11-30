@@ -102,3 +102,29 @@ func TestDrawingsPayloadTooLargeRejected(t *testing.T) {
 		t.Fatalf("payload > %d byte harus ditolak (ok=%v err=%v)", maxDrawingsBytes, ok, err)
 	}
 }
+
+// Kirim ulang isi yang SAMA (tab disembunyikan/reload/tab kedua basi) tak boleh menggeser versi —
+// pergeseran itu yang membuat tab/perangkat lain kena 409 palsu.
+func TestDrawingsIdenticalPayloadNoBump(t *testing.T) {
+	s := storeForDrawings(t)
+	s.SaveDrawings(1, "EUR_USD", `[{"name":"a"}]`, 0, 1000)
+	s.SaveDrawings(1, "EUR_USD", `[{"name":"b"}]`, 1, 2000)
+
+	v, ok, err := s.SaveDrawings(1, "EUR_USD", `[{"name":"b"}]`, 2, 3000)
+	if err != nil || !ok || v != 2 {
+		t.Fatalf("identik, versi cocok: v=%d ok=%v err=%v (mau 2,true)", v, ok, err)
+	}
+	// baseVersion basi tapi isinya sudah sama dgn server → tak ada yang dibentrokkan.
+	v, ok, err = s.SaveDrawings(1, "EUR_USD", `[{"name":"b"}]`, 1, 4000)
+	if err != nil || !ok || v != 2 {
+		t.Fatalf("identik, versi basi: v=%d ok=%v err=%v (mau 2,true)", v, ok, err)
+	}
+	// isi beda + versi basi tetap DITOLAK.
+	if _, ok, _ := s.SaveDrawings(1, "EUR_USD", `[{"name":"c"}]`, 1, 5000); ok {
+		t.Fatalf("isi beda dgn versi basi harus tetap ditolak")
+	}
+	// baris belum ada + baseVersion>0 tetap ditolak walau payload "[]".
+	if _, ok, _ := s.SaveDrawings(1, "XAU_USD", `[]`, 3, 6000); ok {
+		t.Fatalf("versi hantu pada baris kosong harus ditolak")
+	}
+}

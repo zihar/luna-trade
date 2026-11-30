@@ -1068,7 +1068,7 @@ SELECT ?,?,?,1,?
   WHERE ?=0 OR EXISTS(SELECT 1 FROM drawings WHERE user_id=? AND instrument=?)
 ON CONFLICT(user_id,instrument) DO UPDATE SET
   payload=excluded.payload, version=drawings.version+1, updated_at=excluded.updated_at
-  WHERE drawings.version=?`,
+  WHERE drawings.version=? AND drawings.payload<>excluded.payload`,
 		userID, instrument, payload, now, baseVersion, userID, instrument, baseVersion)
 	if err != nil {
 		return 0, false, err
@@ -1077,9 +1077,16 @@ ON CONFLICT(user_id,instrument) DO UPDATE SET
 	if err != nil {
 		return 0, false, err
 	}
-	_, cur, err := s.GetDrawings(userID, instrument)
+	srv, cur, err := s.GetDrawings(userID, instrument)
 	if err != nil {
 		return 0, false, err
+	}
+	// Payload IDENTIK dgn isi server = tak ada yang berubah → diterima TANPA menaikkan versi, apa
+	// pun baseVersion-nya. Klien yang mengirim ulang kanvas tak berubah (tab disembunyikan, reload,
+	// tab kedua yang basi) tak boleh menggeser versi — pergeseran itulah yang membuat perangkat/tab
+	// lain kena 409 palsu — dan tak ada yang perlu dibentrokkan bila isinya sudah sama.
+	if n == 0 && cur > 0 && srv == payload {
+		return cur, true, nil
 	}
 	return cur, n > 0, nil
 }
