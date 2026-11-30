@@ -222,6 +222,19 @@ function drawAlertLabel(did){
   return 'Drawing';
 }
 
+// Ekor pesan alert posisi ala TV: "Qty: <n>. PnL: <p&l di level itu>". Dihitung saat alert memicu dari
+// objeknya (anchor alert selalu disinkron ke objek, jadi levelnya sama). Objek tak ada di chart (simbol
+// lain dimuat / sudah dihapus) → '' — pesan tetap utuh tanpa ekor, lebih baik daripada angka tebakan.
+function posAlertTail(did, cond){
+  const oid=did ? drawIds.find(id=>objDid[id]===did) : null;
+  if(oid==null || POS_LEVEL_IDX[cond]==null) return '';
+  let o=null; try{ o=chart.getOverlayById(oid); }catch(_){}
+  if(!o || !POS_ALERT.has(o.name)) return '';
+  const c=posCalc(o); if(!c || !(c.qtyLots>0)) return '';
+  const s=posSettings(o), pnl=cond==='pos_tp' ? c.pnlTp : cond==='pos_sl' ? c.pnlSl : 0;
+  return `. Qty: ${c.qtyLots.toFixed(s.qtyPrec)} ${s.lot===1?'units':'lot'}. PnL: ${pnl ? posUsd(pnl) : '$0.00'}`;
+}
+
 // Alert milik objek ini (dari daftar alert yang sudah disinkron alertPoll).
 function alertForDid(did){ return did ? alerts.find(a=>a.drawId===did) : null; }
 
