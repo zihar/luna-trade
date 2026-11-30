@@ -26,6 +26,9 @@
     --inset:#eef1f5; --btn:#eef1f5; --btn-hover:#e1e6ed; --btn-border-hover:#c2cad4; --line:#e7eaef;
   }
   *{box-sizing:border-box}
+  /* kontrol form TIDAK mewarisi font secara bawaan browser (button/select = Arial/system) → tanpa ini
+     tombol yang tak menyetel font sendiri tampil beda dari teks lain. Ukuran tetap diatur per komponen. */
+  button,input,select,textarea{font-family:inherit}
   body{margin:0;font:12px/1.45 var(--font-sans);
        background:var(--bg);color:var(--txt);height:100vh;display:flex;flex-direction:column;overflow:hidden}
   .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;
