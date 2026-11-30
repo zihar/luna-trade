@@ -214,9 +214,9 @@ function centerTsOf(id, i, idx){
   if(vt!=null && barIdxAt(a, currentTF, vt)===Math.round(idx)) return vt;
   return barOpenTs(a, currentTF, idx);
 }
-// Titik ber-TIMESTAMP di luar bar yang dimuat TF ini. Asalnya: magnet, atau titik indeks yang sudah
-// ditempeli timestamp oleh applyNewData (klinecharts melakukannya pada tiap render penuh — jadi ini
-// jalur UMUM, bukan khusus magnet). klinecharts menggambar titik timestamp di bar TERDEKAT (binary
+// Titik ber-TIMESTAMP di luar bar yang dimuat TF ini. Asalnya: magnet, drag bawaan klinecharts, atau
+// muatan lama (ts:1). Penempelan timestamp otomatis saat render sudah dimatikan (js/chart-init.js),
+// tapi muatan yang tersimpan sebelum itu tetap membawanya. klinecharts menggambar titik timestamp di bar TERDEKAT (binary
 // search), sehingga trendline H1 yang lebih tua dari 5000 bar M5 menyusut ke tepi kiri M5, dan drag
 // di sana menulis ulang timestamp-nya ke bar tepi itu → waktu aslinya hilang. Parkir sebagai
 // dataIndex ekstrapolasi (barIdxAt, boleh negatif) + ingat waktu aslinya (centerVt): garis tergambar

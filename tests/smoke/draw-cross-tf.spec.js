@@ -163,3 +163,68 @@ test('waktu asli titik pusat candle tak hilang saat disimpan dari TF kasar', asy
   expect(r.moved[1], 'titik yg tak disentuh tetap waktu aslinya').toBe(r.want[1]);
   assertNoPageErrors(page);
 });
+
+// Keluhan 2026-11-30: "drawing di Daily, pindah ke 15m, balik ke Daily/TF lain jadi berantakan; ada
+// rectangle yang hilang-muncul di TF tertentu". Akar: klinecharts (OverlayStore.updatePointPosition)
+// menempelkan timestamp bar TF yang sedang tampil ke tiap titik ber-dataIndex pada SETIAP render
+// (applyNewData, bar baru, forming bar). Luna lalu memperlakukannya sbg titik "terkunci waktu" dan
+// memakainya lintas TF → waktu asli tertimpa waktu-buka candle TF kasar. js/chart-init.js mematikan
+// penempelan itu; yang dipertahankan hanya geser indeks saat history ditempel di kiri.
+// Data sintetis dipasang langsung (harness hermetik menyajikan fixture M15 untuk semua granularity),
+// fetchCandles distub supaya switchTF memakai jendela ini apa adanya.
+async function setupTfWindows(page) {
+  await page.evaluate(async () => {
+    const H = 3600e3, END = Date.parse('2026-11-27T21:00:00Z');   // Jumat tutup pasar
+    const open = (t) => { const d = new Date(t), wd = d.getUTCDay(), h = d.getUTCHours();
+      return !(wd === 6 || (wd === 0 && h < 23) || (wd === 5 && h >= 21)); };
+    const intra = (s, n) => { const o = []; for (let t = END - s; o.length < n; t -= s) if (open(t)) o.unshift(t); return o; };
+    // D buka 18:00 NY (23:00Z musim dingin) Minggu–Kamis; W buka Jumat 18:00 NY — spt OANDA.
+    const daily = (n) => { const o = []; for (let d = Date.parse('2026-11-26T00:00:00Z'); o.length < n; d -= 24 * H) if (new Date(d).getUTCDay() <= 4) o.unshift(d + 23 * H); return o; };
+    const weekly = (n) => { const o = []; for (let t = Date.parse('2026-11-20T23:00:00Z'); o.length < n; t -= 7 * 24 * H) o.unshift(t); return o; };
+    const bars = (ts) => ts.map((t) => ({ timestamp: t, open: 1.1, high: 1.102, low: 1.098, close: 1.1005, volume: 1 }));
+    tfData.M15 = bars(intra(900e3, 3000)); tfData.D = bars(daily(1000)); tfData.W = bars(weekly(300));
+    T = END;
+    fetchCandles = async (tf) => tfData[tf];
+  });
+}
+const cornerVts = 'serializeDraws()[0].points.filter((_, i) => i === 0 || i === 2).map((p) => p.vt)';
+
+test('rect M15 di dalam satu candle D tak kolaps setelah render di Daily (lalu "hilang" di M15)', async ({ page }) => {
+  await gotoApp(page);
+  await setupTfWindows(page);
+  const r = await page.evaluate(async (cornerVts) => {
+    await switchTF('M15');
+    drawIds.slice().forEach((id) => chart.removeOverlay(id)); drawIds.length = 0;
+    const a = revealed('M15'), k = a.findIndex((b) => b.timestamp === Date.parse('2026-11-24T10:00:00Z'));
+    buildDrawsFromArray([{ name: 'rect', xm: 1, points: [{ vt: a[k].timestamp, value: 1.099, bc: 1 }, { vt: a[k + 16].timestamp, value: 1.101, bc: 1 }] }]);
+    expandBox(chart.getOverlayById(drawIds[0]));
+    const before = eval(cornerVts);
+    await switchTF('D');
+    render(true);   // mode Live: render penuh/bar baru terjadi terus
+    const onD = eval(cornerVts);
+    await switchTF('M15');
+    return { before, onD, after: eval(cornerVts) };
+  }, cornerVts);
+  expect(r.onD, 'di Daily waktu sudut rect tertimpa waktu-buka candle D').toEqual(r.before);
+  expect(r.after, 'kembali ke M15 rect berpindah/kolaps').toEqual(r.before);
+  assertNoPageErrors(page);
+});
+
+test('rect Daily lewat M15 → Weekly → Daily tak mundur ke minggu sebelumnya', async ({ page }) => {
+  await gotoApp(page);
+  await setupTfWindows(page);
+  const r = await page.evaluate(async (cornerVts) => {
+    await switchTF('D');
+    drawIds.slice().forEach((id) => chart.removeOverlay(id)); drawIds.length = 0;
+    const a = revealed('D'), li = a.length - 1;
+    // Lebih tua dari jendela M15 (~3000 bar ≈ 6 minggu) → di M15 diparkir, di W jatuh di tengah minggu.
+    buildDrawsFromArray([{ name: 'rect', xm: 1, points: [{ vt: a[li - 200].timestamp, value: 1.099, bc: 1 }, { vt: a[li - 150].timestamp, value: 1.101, bc: 1 }] }]);
+    expandBox(chart.getOverlayById(drawIds[0]));
+    render(true);
+    const before = eval(cornerVts);
+    for (const tf of ['M15', 'W', 'D']) { await switchTF(tf); render(true); }
+    return { before, after: eval(cornerVts) };
+  }, cornerVts);
+  expect(r.after, 'titik Daily tertimpa waktu-buka candle Weekly').toEqual(r.before);
+  assertNoPageErrors(page);
+});
