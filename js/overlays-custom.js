@@ -451,6 +451,29 @@ function fibLabel(r, st){
   return showLv ? lv : '';
 }
 
+// Arah ujung 0% Fib Retracement: dari extendData bila sudah final (box 8-titik); saat preview (2 titik,
+// extendData belum ada) diturunkan dari tarikan → 0% di titik akhir, sama spt hasil final (anti-flip).
+function fibZeroTop(overlay){
+  const ed=overlay.extendData;
+  if(ed && typeof ed==='object' && ed.zeroTop!=null) return ed.zeroTop!==false;
+  const p0=overlay.points[0], p1=overlay.points[1];
+  return (p0&&p1&&p0.value!=null&&p1.value!=null) ? (p1.value>=p0.value) : true;
+}
+// Harga satu level (nilai Lv, aktif atau tidak) — murni dari titik & gaya objek, tanpa koordinat layar.
+// Dipakai alert Fib (js/draw-alert.js): rumusnya HARUS sama dgn fibRowsOf/fibExtRowsOf supaya level
+// yang diawasi server persis level yang tergambar.
+function fibPriceAt(o, Lv){
+  const P=(o&&o.points)||[];
+  if(isFibExt(o)){
+    if(P.length<3||[0,1,2].some(i=>!P[i]||P[i].value==null)) return null;
+    return P[2].value+(P[1].value-P[0].value)*Lv;
+  }
+  const vals=P.map(p=>p&&p.value).filter(v=>v!=null); if(vals.length<2) return null;
+  const vTop=Math.max(...vals), vBot=Math.min(...vals);
+  const z0=dstyle(o).fibReverse ? !fibZeroTop(o) : fibZeroTop(o);
+  return vTop+(vBot-vTop)*(z0 ? Lv : 1-Lv);
+}
+
 // hitung posisi y, harga & warna tiap level fib yg AKTIF (urut atas→bawah) + batas x
 function fibRowsOf(overlay,coordinates){
   const C=subBarCoords(overlay,coordinates);
@@ -461,12 +484,10 @@ function fibRowsOf(overlay,coordinates){
   const vTop=Math.max(...vals), vBot=Math.min(...vals);
   // arah: dari extendData bila sudah final (box 8-titik); saat preview (2 titik, extendData belum ada)
   // turunkan langsung dari tarikan → 0% di titik akhir, sama spt hasil final (anti-flip saat klik).
-  let zeroTop, startLeft=true;
-  const ed=overlay.extendData;
-  if(ed && typeof ed==='object' && ed.zeroTop!=null){ zeroTop = ed.zeroTop!==false; if(ed.startLeft!=null) startLeft=ed.startLeft!==false; }
-  else { const p0=overlay.points[0], p1=overlay.points[1];
-    zeroTop = (p0&&p1&&p0.value!=null&&p1.value!=null) ? (p1.value>=p0.value) : true;
-    if(C.length>=2&&C[0].x!=null&&C[1].x!=null) startLeft = C[0].x<=C[1].x; }
+  let startLeft=true;
+  const zeroTop=fibZeroTop(overlay), ed=overlay.extendData;
+  if(ed && typeof ed==='object' && ed.zeroTop!=null){ if(ed.startLeft!=null) startLeft=ed.startLeft!==false; }
+  else if(C.length>=2&&C[0].x!=null&&C[1].x!=null) startLeft = C[0].x<=C[1].x;
   const st=dstyle(overlay);
   const z0 = st.fibReverse ? !zeroTop : zeroTop;      // Reverse: tukar ujung 0% ↔ 100%
   const rows=fibLevelsOf(overlay).map((lv,i)=>{
