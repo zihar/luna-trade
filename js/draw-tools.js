@@ -369,7 +369,10 @@ function delHooks(){ return {
   // contextmenu), jadi ia tak boleh meninggalkan selectedId ke objek yang sebentar lagi dibuang.
   onRightClick:(e)=>{ if(e.overlay.id!==inProgressId) selectedId=e.overlay.id; return true; },
   onDoubleClick:(e)=>{ clearTimeout(addTextTimer); try{ const o=e.overlay, n=o&&o.name;   // batalkan editor inline → double-click = modal
-    if(DRAW_DEFAULT[n]!==undefined) openObjSettings(o, lastPtr.x, lastPtr.y, (DM_TEXT_OBJS.has(n)&&((!LINE_TEXT[n]&&!AUX_TEXT[n])||DBL_TEXT_FIRST[n]))?'text':'style'); }catch(_){} return false; },   // garis (LINE_TEXT) & AUX_TEXT: Style dulu, kecuali DBL_TEXT_FIRST (ala TV)
+    // TV: tab terakhir yang dipakai (js/draw-style-modal.js DM_TAB_KEY); dblclick tepat di undangan
+    // "+ Add text" objek kosong → tab Text tanpa mengubah kunci tsb.
+    const onInvite=ADDTEXT_CLICK.has(n) && !(o.extendData&&String(o.extendData).trim()) && overPlaceholder(o);
+    if(DRAW_DEFAULT[n]!==undefined) openObjSettings(o, lastPtr.x, lastPtr.y, onInvite?'text':'auto'); }catch(_){} return false; },
   onSelected:(e)=>{ selectedId=e.overlay.id; posRerender(e.overlay); try{objTreeDirty(); msOnSelChange();}catch(_){} return false; },
   onDeselected:(e)=>{ if(selectedId===e.overlay.id) selectedId=null; posRerender(e.overlay); try{objTreeDirty(); msOnSelChange();}catch(_){} return false; },
   onMouseEnter:(e)=>{ hoverId=e.overlay.id; hoverName=e.overlay.name; try{ zApply(); }catch(_){} posRerender(e.overlay); return false; },   // zApply: hover klinecharts menaikkan zLevel ke MAX selamanya (js/draw-zorder.js)

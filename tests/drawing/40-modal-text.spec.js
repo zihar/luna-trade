@@ -14,8 +14,6 @@ const { gotoApp, assertNoPageErrors } = require('../helpers/app');
 const { toPixels } = require('../helpers/chart');
 const { drawTool, overlays, commitTextEditor, hoverableSpot } = require('../helpers/draw');
 const { TOOL_SPEC, byName } = require('../helpers/spec');
-// teks pelengkap (garis, Fib, penanda panah): tab Text ada, tapi double-click membuka Style dulu
-const STYLE_FIRST = new Set(['line', 'aux']);
 
 /**
  * Double-click DI ATAS objek. Titiknya sendiri belum tentu berada di atas bentuk yang
@@ -31,7 +29,8 @@ async function dblclickObject(page, obj, rect) {
 
 test.describe('modal setting objek', () => {
   for (const spec of TOOL_SPEC.filter((t) => t.settings === 'modal')) {
-    const expectTab = spec.dblTab || (spec.text && !STYLE_FIRST.has(spec.text) ? 'text' : 'style');
+    // Tanpa tab tersimpan (konteks baru) → tab PERTAMA dialog (TV): Style, kecuali Text (tak punya Style).
+    const expectTab = spec.name === 'text' ? 'text' : 'style';
     test(`${spec.name}: double-click membuka modal, tab awal ${expectTab === 'text' ? 'Text' : 'Style'}`, async ({ page }) => {
       await gotoApp(page);
       const { obj, rect } = await drawTool(page, spec.name);
@@ -41,7 +40,6 @@ test.describe('modal setting objek', () => {
       const modal = page.locator('.dmodal-scrim.show');
       await expect(modal, `modal ${spec.name} harus terbuka`).toBeVisible();
 
-      // Tab awal: Text untuk objek bisa-teks (+ dblTab ala TV), Style untuk sisanya (index.html pra-Fase-2:5580).
       await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', expectTab);
       // Pane yang tampil harus sesuai tab aktif.
       await expect(modal.locator(`.dm-pane[data-pane="${expectTab}"]`)).toBeVisible();
@@ -304,11 +302,12 @@ test.describe('teks inline', () => {
     // Isi rect bukan area hit (T12, ala TV): klik di tengah tembus ke chart, tak memilih objek.
     expect(await page.evaluate(() => selectedId), 'klik di isi kotak tak boleh memilih objek').not.toBe(obj.id);
 
-    // Jalan menambah teks untuk kotak kecil: double-click → modal, tab awal Text.
+    // Jalan menambah teks untuk kotak kecil: double-click → modal (tab awal = tab pertama, TV) → tab Text ada.
     await dblclickObject(page, obj, rect);
     const modal = page.locator('.dmodal-scrim.show');
     await expect(modal, 'modal harus terbuka').toBeVisible();
-    await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', 'text');
+    await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', 'style');
+    await expect(modal.locator('.dm-tab[data-tab="text"]')).toHaveCount(1);
     assertNoPageErrors(page);
   });
 
@@ -362,6 +361,61 @@ test.describe('teks inline', () => {
     await commitTextEditor(page, 'dari tengah kotak tipis');
     const objs = await overlays(page);
     expect(objs[objs.length - 1].extendData).toContain('dari tengah kotak tipis');
+    assertNoPageErrors(page);
+  });
+});
+
+// TV (riset Ronde 4): tab awal = SATU kunci global — tab terakhir yang DIKLIK di dialog drawing mana pun,
+// tersimpan juga bila dialog di-Cancel; dialog yang tak punya tab itu → tab pertamanya.
+test.describe('tab awal dialog Settings: tab terakhir global ala TradingView', () => {
+  test('klik tab tersimpan lintas objek & tool; fallback ke tab pertama; Cancel tetap menyimpan', async ({ page }) => {
+    await gotoApp(page);
+    const r0 = await page.locator('#chart').boundingBox();
+    const at = (fx, fy) => ({ x: Math.round(r0.width * fx), y: Math.round(r0.height * fy) });
+    const a = await drawTool(page, 'trendline', { targets: [at(0.15, 0.3), at(0.3, 0.5)] });
+    const modal = page.locator('.dmodal-scrim.show');
+    const activeAfterDbl = async (obj, rect) => {
+      await dblclickObject(page, obj, rect);
+      await expect(modal).toBeVisible();
+      const t = await modal.locator('.dm-tab.on').getAttribute('data-tab');
+      await modal.locator('.dm-cancel').click();
+      return t;
+    };
+    expect(await activeAfterDbl(a.obj, a.rect), 'tanpa kunci → tab pertama').toBe('style');
+
+    // klik Visibility lalu Cancel → kunci tetap tersimpan
+    await dblclickObject(page, a.obj, a.rect);
+    await modal.locator('.dm-tab[data-tab="vis"]').click();
+    await modal.locator('.dm-cancel').click();
+    const b = await drawTool(page, 'parallelStraightLine', { targets: [at(0.45, 0.3), at(0.6, 0.35), at(0.5, 0.55)] });
+    expect(await activeAfterDbl(b.obj, b.rect), 'tool lain ikut kunci global').toBe('vis');
+
+    // Settings… di menu klik kanan memakai kunci yang sama
+    await page.evaluate((id) => objMenuItems(chart.getOverlayById(id)).find((i) => i.label === 'Settings…').fn(), b.obj.id);
+    await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', 'vis');
+    // Coordinates → Long/Short tak punya (Inputs) → tab pertama: Inputs
+    await modal.locator('.dm-tab[data-tab="coords"]').click();
+    await modal.locator('.dm-ok').click();
+    const c = await drawTool(page, 'longPosition', { targets: [at(0.75, 0.5)] });
+    await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 0, 0, 'auto'), c.obj.id);
+    await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', 'levels');
+    expect(await page.evaluate(() => localStorage.getItem('br_drawdlgtab')), 'membuka tanpa klik tak mengubah kunci').toBe('coords');
+    assertNoPageErrors(page);
+  });
+
+  test('dblclick di undangan "+ Add text" → tab Text tanpa mengubah kunci', async ({ page }) => {
+    await gotoApp(page);
+    await page.evaluate(() => localStorage.setItem('br_drawdlgtab', 'vis'));
+    // Trend Line kosong: undangan di tengah garis (garisnya sendiri area hit, beda dgn isi rect — T12)
+    const { obj, rect } = await drawTool(page, 'trendline');
+    const px = await toPixels(page, obj.points);
+    const p = { x: rect.x + (px[0].x + px[1].x) / 2, y: rect.y + (px[0].y + px[1].y) / 2 };
+    await page.mouse.move(p.x, p.y, { steps: 6 });
+    await expect.poll(() => page.evaluate((id) => overPlaceholder(chart.getOverlayById(id)), obj.id), 'kursor di atas undangan').toBe(true);
+    await page.mouse.dblclick(p.x, p.y);
+    const modal = page.locator('.dmodal-scrim.show');
+    await expect(modal.locator('.dm-tab.on')).toHaveAttribute('data-tab', 'text');
+    expect(await page.evaluate(() => localStorage.getItem('br_drawdlgtab'))).toBe('vis');
     assertNoPageErrors(page);
   });
 });
