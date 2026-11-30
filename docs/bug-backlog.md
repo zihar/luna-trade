@@ -35,3 +35,62 @@ ketuk dua jari di trackpad Mac); Ctrl+klik diabaikan; tertutup oleh klik mana pu
    `ssh forex-alertd "sqlite3 <DB_PATH> \"SELECT ts,name,props FROM events WHERE ts>=datetime('now','-2 day') ORDER BY ts\""`
 3. Tanyakan ke pelapor: pakai layout multi-chart? Simbol ikut berganti atau hanya TF? (simbol ikut
    ganti ⇒ hampir pasti jalur #4). Mac + trackpad?
+
+---
+
+Item B2–B4 berasal dari **validasi produksi 2026-12-01** (`release` = `main` = `ee1a592`, PR #283).
+Ringkasan sehat saat itu: 97 file statis identik byte-per-byte dgn `release`; 144 request API
+sesudah login semuanya < 400; console 0 pesan saat boot & saat ganti TF H1→M15→D→H1; drawing tetap
+di tempat sesudah ganti TF (#283 terverifikasi). Belum dicek: log server EC2 (alias SSH
+`forex-alertd` tak ada di mesin yg memvalidasi) & alur yg mengubah data (order/alert/drawing baru).
+
+## B2 — Lonjakan ~95 request quote watchlist bikin API antre ±3,4 detik (tiap 60 detik)
+
+**Ditemukan:** 2026-12-01, validasi produksi (Performance API, akun yg sudah login).
+
+**Gejala terukur** (96 request `/api/candles` dalam ±17 detik pertama sesudah reload):
+
+| Metrik | p50 | p95 | max |
+|---|---|---|---|
+| antre di browser (`requestStart − startTime`) | 2.367 ms | 3.304 ms | 3.443 ms |
+| TTFB server | 116 ms | 395 ms | 1.850 ms |
+| total | 2.468 ms | 3.418 ms | 5.402 ms |
+
+Server cepat; waktunya habis **mengantre di browser**. `/api/account`, `/positions`, `/journal`,
+`/alerts`, `/news/*` ikut tertahan ±3,4 detik.
+
+**Akar masalah:**
+- `refreshQuotes()` (`js/watchlist.js:21-22`) menembak `Promise.all` atas **semua** `WATCH_SYMS`
+  (±95 simbol, `/api/candles?…&granularity=D&count=2` satu per simbol), saat boot **dan tiap 60
+  detik** (`js/boot.js:7`).
+- nginx produksi masih **HTTP/1.1** (`listen 443 ssl;` di `deploy/nginx-lunatrade.conf`, terkonfirmasi
+  `curl --http2` → `HTTP/1.1 200`) → browser hanya 6 koneksi per host.
+
+**Risiko:** `POST /api/order` / `/close` / `/position/sltp` yg kebetulan ditekan saat lonjakan
+ikut antre beberapa detik — buruk utk app trading.
+
+**Opsi perbaikan (pisah PR):**
+1. **Murah:** `listen 443 ssl http2;` (atau `http2 on;` di nginx ≥1.25; prod = 1.24.0) di
+   `deploy/nginx-lunatrade.conf` **+ terapkan manual di EC2** (`nginx -t && systemctl reload nginx`
+   — config nginx tak ikut auto-deploy).
+2. **Tuntas:** endpoint batch (mis. `GET /api/quotes?instruments=…`) → satu request per refresh;
+   atau batasi konkurensi / hanya refresh simbol yg terlihat di watchlist.
+
+## B3 — Teks overlay login masih bahasa Indonesia
+
+**Ditemukan:** 2026-12-01, validasi produksi (layar pertama pengunjung baru).
+
+`js/auth-overlay.js:10-36`: "Masuk", "Daftar", "atau", "Lanjutkan dengan Google" (+ label submit
+yg berganti `Daftar`/`Masuk`). Melanggar aturan "Teks UI" CLAUDE.md (wajib Inggris) →
+"Sign in", "Sign up", "or", "Continue with Google". Cek juga pesan error dari server yg tampil di
+`#authErr` (mis. `?auth_error=…` dari callback Google, body `{"error":…}` login/register) — saat ini
+masih Indonesia (`"belum login"`, `"perlu login"`).
+
+## B4 — `/api/drawing-templates` dipanggil sebelum login → 401 di console
+
+**Ditemukan:** 2026-12-01, validasi produksi (Playwright headless, tanpa sesi).
+
+`js/draw-templates.js:117` memanggil `drawTplLoad()` saat modul dimuat, sebelum gerbang auth
+(`js/auth-overlay.js` `authGate`). Pengunjung belum-login dapat error merah 401 di console.
+Fungsional aman — login me-`location.reload()` (`auth-overlay.js:18`) sehingga template termuat
+sesudahnya. Perbaikan: pindahkan pemanggilan ke `bootApp()` (jalur sesudah authed).

@@ -93,6 +93,11 @@ Profile · Image/X-post embed · cursor Demonstration/Magic.
   itu (lihat `docs/superpowers/specs/2026-07-27-rect-addtext-small-box-design.md`, bagian
   "Di luar cakupan"); layak jadi PR kecil terpisah bila laporannya muncul.
 
+- **Label sumbu waktu garis vertikal saling tumpuk** (ditemukan validasi produksi 2026-12-01,
+  XAUUSD H1): dua garis vertikal berdekatan → label `Sun 29 Nov '26 18:00` menutupi label garis
+  berikutnya sehingga hanya `'26 00:00` yg terbaca. Cek perilaku TV (geser/sembunyikan label yg
+  bertabrakan, atau label garis terpilih di atas) sebelum memperbaiki.
+
 ## Urutan kerja yang disarankan
 
 1. T1.1 Measure → T1.2 Keep drawing → T1.3 Lock → T1.5 Duplicate (semua FE-only, rasio nilai/effort tertinggi)
