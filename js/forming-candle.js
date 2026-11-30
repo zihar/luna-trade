@@ -105,11 +105,15 @@ klinecharts.registerOverlay({
       {type:'text',attrs:{x:bx,y:y,text:'✕',align:'center',baseline:'middle'},styles:{color:'#fff',size:11}},
     ];
   },
-  // klik di area badge (±dekat tepi kanan) → hapus alert ybs
+  // klik di area badge (±dekat tepi kanan PANE) → hapus alert ybs. Batasnya diukur dari lebar pane
+  // candle (= `bounding.width` di createPointFigures, tempat badge digambar), BUKAN lebar #chart:
+  // #chart ikut memuat sumbu harga (~50px), jadi `rect.width-34` jatuh DI DALAM sumbu — di kanan
+  // badge — dan klik pada ✕ tak pernah lolos (badge terlihat tapi mati).
   onClick:(e)=>{ try{
     const idx=alerts.findIndex(a=>a.oid===e.overlay.id); if(idx<0) return false;
     const rect=$('#chart').getBoundingClientRect();
-    if(lastPtr.x-rect.left >= rect.width-34) removeAlert(idx);
+    const pane=chart.getSize('candle_pane','main'), paneW=(pane&&pane.width)||rect.width;
+    if(lastPtr.x-rect.left >= paneW-34) removeAlert(idx);
   }catch(_){ } return false; },
 });
 function drawAlertLines(){
