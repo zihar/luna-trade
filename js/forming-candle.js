@@ -10,17 +10,23 @@ function scheduleRollRefresh(){
 // Periode forming = tepat setelah candle complete terakhir (grid = DUR). Begitu periode
 // lewat, biarkan liveRefresh menarik candle complete (OHLC otoritatif) lalu mulai periode baru.
 function pushFormingCandle(){
-  if(!live || marketClosed()) return;
+  if(!live) return;
   const last=currentCandle(); if(!last) return;   // candle terakhir yg DITAMPILKAN (sinkron dgn render → anti-gap)
-  const mid=liveMid(); if(mid==null) return;
+  const closed=marketClosed();
   const now=Date.now();
   // Timestamp periode berjalan: utamakan candle incomplete OANDA (formingSeed) — OTORITATIF
   // utk boundary non-grid (D/W/H4 align 18:00 NY + gap akhir pekan). Grid tetap
   // last.timestamp+dur cuma benar utk TF ≤ H1 (kontinu tiap jam) → dipakai sbg fallback.
   // Seed diterima bila lebih baru dari candle complete terakhir (bukan lagi cocok-persis
   // dgn grid, yg dulu bikin seed benar terbuang saat openTs grid meleset).
-  const seed = (formingSeed && formingSeed.tf===currentTF && formingSeed.inst===inst
+  const seed = (formingSeed && formingSeed.tf===currentTF && formingSeed.inst===inst && formingSeed.candle
                 && formingSeed.candle.timestamp>last.timestamp) ? formingSeed.candle : null;
+  // Pasar tutup (akhir pekan/libur): tak ada tick, jadi bar berjalan HANYA boleh berasal dari seed
+  // OANDA apa adanya — mis. bar MN bulan ini / W minggu ini yang belum `complete`. Jalur grid
+  // (sintesis last+DUR dari tick) dilarang: ia akan mengarang bar Sabtu dari harga beku Jumat.
+  // Dulu seluruh fungsi keluar saat pasar tutup → bar MN/W berjalan hilang tiap akhir pekan.
+  if(closed && !seed) return;
+  const mid = closed ? seed.close : liveMid(); if(mid==null) return;
   // open = close candle sebelumnya di KEDUA jalur (grid & seed) — candle menyambung, lihat
   // js/bar-gapless.js. Dari seed hanya high/low (ekstrem yg sudah terjadi) yang dipakai.
   const openTs = seed ? seed.timestamp : stepBarTs(currentTF, last.timestamp, 1);
