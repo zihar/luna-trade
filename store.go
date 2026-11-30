@@ -819,6 +819,17 @@ var (
 	ErrAlertZonePair = errors.New("kondisi zona & lebar zona tak sepadan")
 )
 
+// validAlertCond: kondisi yang dikenal. "time" = Vertical Line (TradingView "Crossing vertical
+// line"): menyala begitu waktu melewati T1, tanpa melihat harga. Anchornya dikirim T2=T1+1 & P1=P2
+// (trik yang sama dgn garis horizontal 1-klik), jadi seluruh validasi garis lain tetap berlaku utuh.
+func validAlertCond(cond string) bool {
+	switch cond {
+	case "cross", "up", "down", "enter", "exit", "time":
+		return true
+	}
+	return false
+}
+
 // validAnchors menolak dua bentuk anchor yang tak layak dipakai saat alert DIBUAT: vertikal (tak
 // punya "harga pada waktu t" sama sekali) dan garis miring yang kedua ujungnya jatuh di jendela
 // pasar-tutup yang sama.
@@ -847,8 +858,12 @@ func (s *Store) CreateAlert(uid int64, instrument string, price float64, created
 	if cond == "" {
 		cond = "cross"
 	}
-	if cond != "cross" && cond != "up" && cond != "down" && cond != "enter" && cond != "exit" {
+	if !validAlertCond(cond) {
 		return 0, fmt.Errorf("%w: %s", ErrAlertCond, cond)
+	}
+	// "time" (Vertical Line) hanya bermakna utk alert terikat garis: waktunya diambil dari T1.
+	if cond == "time" && an == nil {
+		return 0, fmt.Errorf("%w: time butuh anchor", ErrAlertCond)
 	}
 	var t1, t2 any
 	var p1, p2, pOff any

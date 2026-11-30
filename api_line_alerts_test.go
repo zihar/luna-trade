@@ -206,3 +206,35 @@ func TestZoneAlertWithoutPOffRejected(t *testing.T) {
 		t.Fatalf("pesan harus bahasa Inggris & menyebut zone, dapat %q", w.Body.String())
 	}
 }
+
+// Vertical Line (cond "time"): anchor T2=T1+1, P1=P2 — lolos validasi garis biasa; garis di masa
+// lalu ditolak (akan langsung menyala); "time" tanpa anchor (alert harga biasa) ditolak.
+func TestVerticalTimeAlertViaAPI(t *testing.T) {
+	storeForLineAlertAPI(t)
+	fut := time.Now().Add(2 * time.Hour).UnixMilli()
+	body := `{"instrument":"EUR_USD","cond":"time","drawId":"v-1","t1":` + strconv.FormatInt(fut, 10) +
+		`,"p1":0,"t2":` + strconv.FormatInt(fut+1, 10) + `,"p2":0}`
+	w := httptest.NewRecorder()
+	handleAlertCreate(w, reqUser("POST", "/api/alerts", body, 1))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"cond":"time"`) {
+		t.Fatalf("alert vertikal masa depan harus diterima: %d %s", w.Code, w.Body.String())
+	}
+
+	past := time.Now().Add(-time.Hour).UnixMilli()
+	body = `{"instrument":"EUR_USD","cond":"time","drawId":"v-2","t1":` + strconv.FormatInt(past, 10) +
+		`,"p1":0,"t2":` + strconv.FormatInt(past+1, 10) + `,"p2":0}`
+	w = httptest.NewRecorder()
+	handleAlertCreate(w, reqUser("POST", "/api/alerts", body, 1))
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "past") {
+		t.Fatalf("garis vertikal di masa lalu harus ditolak: %d %s", w.Code, w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	handleAlertCreate(w, reqUser("POST", "/api/alerts", `{"instrument":"EUR_USD","cond":"time","price":1.1}`, 1))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("cond time tanpa anchor harus ditolak: %d %s", w.Code, w.Body.String())
+	}
+	if _, err := store.CreateAlert(1, "EUR_USD", 1.1, time.Now().UnixMilli(), "time", "", nil); err == nil {
+		t.Fatalf("store harus menolak cond time tanpa anchor")
+	}
+}
