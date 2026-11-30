@@ -21,7 +21,19 @@ const ALERTABLE_LINE=new Set(['horizontalStraightLine','horizontalRayLine','pric
 // Zona = pita antara DUA batas. Ketiganya dinormalkan ke bentuk yang sama sebelum dikirim — garis
 // batas pertama + jarak harga ke batas kedua — supaya server tak perlu tahu tool apa yang membuatnya.
 const ZONE_TOOL=new Set(['rect','parallelStraightLine','priceChannelLine']);
-const ALERTABLE=new Set([...ALERTABLE_LINE, ...ZONE_TOOL]);
+
+// Fib Retracement & Trend-Based Fib Extension (TV: "Add alert on Fib…"). Level Fib = garis HORIZONTAL,
+// jadi tak butuh apa pun yang baru di server: operator garis (Crossing/Up/Down) mengawasi SATU level,
+// operator channel (Entering/Exiting) mengawasi pita antara DUA level — bentuk zona yang sudah ada.
+// Greater/Less/Inside/Outside TV sengaja tak ditawarkan, alasannya sama dgn zona (lihat COND_OPTS).
+//
+// Level yang dipilih disimpan sebagai NILAI level (0.618, bukan indeks baris) di objStyle.fibAlert —
+// {lv} untuk garis, {up,lo} untuk channel — karena server tak menyimpan asal alert, padahal anchor
+// harus dihitung ulang tiap kali Fib digeser (syncAlertAnchors). Nilai, bukan indeks: daftar level
+// boleh diubah/dimatikan sesudahnya tanpa membuat alert diam-diam pindah ke level lain. Template &
+// "Apply default" mempertahankan kunci ini (js/draw-templates.js).
+const FIB_ALERT=new Set(['fib3','fibExtension']);
+const ALERTABLE=new Set([...ALERTABLE_LINE, ...ZONE_TOOL, ...FIB_ALERT]);
 
 // Dua anchor objek sebagai {t1,p1,t2,p2} waktu wall-clock — bentuk yang dipahami server.
 //
@@ -97,11 +109,26 @@ function zoneAnchorsOf(overlayId){
   return {t1, p1, t2, p2, pOff:off};
 }
 
+// Anchor alert Fib dari pilihan level tersimpan (objStyle.fibAlert). Waktu: 1 titik + t1+1, sama dgn
+// garis horizontal 1-klik — level konstan, interval tak bermakna selain t1!==t2.
+function fibAnchorsOf(overlayId){
+  const o=chart.getOverlayById(overlayId); if(!o||!o.points||!o.points.length) return null;
+  const sel=(objStyle[overlayId]||{}).fibAlert; if(!sel||typeof sel!=='object') return null;
+  const t1=tsOf(o.points[0]); if(t1==null) return null;
+  if(sel.lv!=null){ const p=fibPriceAt(o, +sel.lv); if(p==null||!isFinite(p)) return null;
+    return {t1, p1:p, t2:t1+1, p2:p}; }
+  const a=fibPriceAt(o, +sel.up), b=fibPriceAt(o, +sel.lo);
+  if(a==null||b==null||!isFinite(a)||!isFinite(b)||a===b) return null;
+  const lo=Math.min(a,b), hi=Math.max(a,b);
+  return {t1, p1:lo, t2:t1+1, p2:lo, pOff:hi-lo};
+}
+
 // Satu pintu untuk kedua keluarga — dipakai createLineAlert & syncAlertAnchors, supaya zona ikut
 // mengikuti objeknya (geser, undo, hapus) tanpa satu pun jalur baru.
 function anchorsOf(overlayId){
   const o=chart.getOverlayById(overlayId); if(!o) return null;
-  const an=ZONE_TOOL.has(o.name) ? zoneAnchorsOf(overlayId) : lineAnchorsOf(overlayId);
+  const an=FIB_ALERT.has(o.name) ? fibAnchorsOf(overlayId)
+    : ZONE_TOOL.has(o.name) ? zoneAnchorsOf(overlayId) : lineAnchorsOf(overlayId);
   if(an && an.pOff==null) an.pOff=0;
   return an;
 }
@@ -116,7 +143,36 @@ const COND_LABEL={cross:'Crossing', up:'Crossing up', down:'Crossing down',
 // tapi keduanya di sana bergantung pada periodicity (Once Per Bar / Every Time) yang Luna tak
 // punya: alert di sini one-shot, jadi "Outside" akan menyala beberapa detik sesudah dibuat karena
 // harga hampir selalu sedang di luar zona. Keduanya menunggu alert berulang, bukan dilupakan.
-const COND_OPTS={line:['cross','up','down'], zone:['enter','exit']};
+const COND_OPTS={line:['cross','up','down'], zone:['enter','exit'], fib:['cross','up','down','enter','exit']};
+// Fib memakai istilah TV "channel" utk pita antar level; kode kondisinya tetap enter/exit.
+const FIB_COND_LABEL=Object.assign({}, COND_LABEL, {enter:'Entering channel', exit:'Exiting channel'});
+
+// Pilihan level dropdown alert Fib: hanya level AKTIF, urut harga menurun (TV). Label TV:
+// Retracement "50.000% (3,605.000)", Extension "0.5 (3,600.000)".
+function fibAlertLevelOpts(o){
+  return fibLevelsOf(o).filter(l=>l.on!==false).map(l=>({lv:l.value, price:fibPriceAt(o, l.value)}))
+    .filter(r=>r.price!=null&&isFinite(r.price)).sort((a,b)=>b.price-a.price)
+    .map(r=>Object.assign(r, {label:(isFibExt(o) ? String(+r.lv.toFixed(4)) : (r.lv*100).toFixed(3)+'%')+' ('+fmtPx(r.price)+')'}));
+}
+// Default TV: Retracement & Extension 0.5; channel atas 0.5, bawah 0.618. Bila level itu tak aktif →
+// opsi pertama (atas) / berikutnya (bawah).
+function fibAlertDefault(opts, want, fallbackIdx){
+  const hit=opts.find(r=>Math.abs(r.lv-want)<1e-9);
+  return hit ? hit.lv : (opts[Math.min(fallbackIdx, opts.length-1)]||{}).lv;
+}
+function fibLvSelect(cls, opts, cur){
+  return `<select class="${cls}">`+opts.map(r=>`<option value="${r.lv}"${Math.abs(r.lv-cur)<1e-9?' selected':''}>${r.label}</option>`).join('')+`</select>`;
+}
+function fibAlertPaneHTML(o){
+  const opts=fibAlertLevelOpts(o);
+  const conds=COND_OPTS.fib.map(c=>`<option value="${c}">${FIB_COND_LABEL[c]}</option>`).join('');
+  return `<div class="dm-pane" data-pane="alert">`
+    +`<label class="da-row"><span>Condition</span><select class="da-cond">${conds}</select></label>`
+    +`<label class="da-row da-fib-line"><span>Level</span>${fibLvSelect('da-lv', opts, fibAlertDefault(opts, 0.5, 0))}</label>`
+    +`<label class="da-row da-fib-ch" hidden><span>Upper bound</span>${fibLvSelect('da-up', opts, fibAlertDefault(opts, 0.5, 0))}</label>`
+    +`<label class="da-row da-fib-ch" hidden><span>Lower bound</span>${fibLvSelect('da-lo', opts, fibAlertDefault(opts, 0.618, 1))}</label>`
+    +`<button class="da-create" type="button">Create alert</button></div>`;
+}
 
 // Label asal alert untuk daftar alert. Diambil dari objek yang HIDUP di chart lewat `did`, bukan
 // dari field yang dititipkan saat alert dibuat: alertPoll() menulis ulang `alerts` tiap ~2 detik
@@ -138,8 +194,9 @@ function alertForDid(did){ return did ? alerts.find(a=>a.drawId===did) : null; }
 // Isi tab Alert. Teks UI bahasa Inggris.
 function alertPaneHTML(o){
   const did=objDid[o.id], ex=alertForDid(did);
-  if(ex) return `<div class="dm-pane" data-pane="alert"><div class="da-has">Alert active — ${COND_LABEL[ex.cond]||'Crossing'}</div>`
+  if(ex) return `<div class="dm-pane" data-pane="alert"><div class="da-has">Alert active — ${(FIB_ALERT.has(o.name)?FIB_COND_LABEL:COND_LABEL)[ex.cond]||'Crossing'}</div>`
     +`<button class="da-del" type="button">Delete alert</button></div>`;
+  if(FIB_ALERT.has(o.name)) return fibAlertPaneHTML(o);
   const opts=COND_OPTS[ZONE_TOOL.has(o.name)?'zone':'line']
     .map(c=>`<option value="${c}">${COND_LABEL[c]}</option>`).join('');
   return `<div class="dm-pane" data-pane="alert">`
@@ -171,8 +228,21 @@ function refreshAlertPane(panel, o){
 function wireAlertPane(panel, o){
   const pane=panel.querySelector('.dm-pane[data-pane="alert"]'); if(!pane) return;
   const btn=pane.querySelector('.da-create');
-  if(btn) btn.onclick=async ()=>{ const c=pane.querySelector('.da-cond');
-    const a=await createLineAlert(o.id, (c&&c.value)||'cross'); if(a) refreshAlertPane(panel, o); };
+  const fib=FIB_ALERT.has(o.name), condSel=pane.querySelector('.da-cond');
+  // Fib: baris Level utk operator garis, Upper/Lower bound utk operator channel (TV).
+  const isCh=()=>condSel&&(condSel.value==='enter'||condSel.value==='exit');
+  const syncRows=()=>{ pane.querySelectorAll('.da-fib-line').forEach(r=>{ r.hidden=isCh(); });
+    pane.querySelectorAll('.da-fib-ch').forEach(r=>{ r.hidden=!isCh(); }); };
+  if(fib&&condSel){ condSel.onchange=syncRows; syncRows(); }
+  if(btn) btn.onclick=async ()=>{
+    if(fib){
+      const v=(c)=>{ const el=pane.querySelector(c); return el&&el.value!=='' ? +el.value : null; };
+      const sel=isCh() ? {up:v('.da-up'), lo:v('.da-lo')} : {lv:v('.da-lv')};
+      if(isCh() && sel.up===sel.lo){ toast('Upper and lower bound must be different levels','warn'); return; }
+      if(Object.values(sel).some(x=>x==null||!isFinite(x))){ toast('This drawing cannot be used for an alert','warn'); return; }
+      setObjStyle(o.id, {fibAlert:sel});
+    }
+    const a=await createLineAlert(o.id, (condSel&&condSel.value)||'cross'); if(a) refreshAlertPane(panel, o); };
   const del=pane.querySelector('.da-del');
   if(del) del.onclick=async ()=>{ await deleteAlertsForDid(objDid[o.id]); refreshAlertPane(panel, o); };
 }
