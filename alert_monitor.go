@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"math"
 	"strings"
@@ -262,8 +263,15 @@ func startAlertMonitor() {
 				}
 				hitAny := false
 				now := time.Now().UnixMilli()
+				// Posisi yang target/stop-nya kena di tick INI: baris saudaranya di cache masih aktif
+				// sampai reload, jadi dilewati di sini supaya celah harga besar tak menyalakan keduanya.
+				posEnded := map[string]bool{}
 				for _, a := range cache {
 					if !strings.EqualFold(a.Instrument, string(t.Instrument)) {
+						continue
+					}
+					posKey := fmt.Sprintf("%d/%s", a.UserID, a.DrawID)
+					if isPosCond(a.Cond) && posEnded[posKey] {
 						continue
 					}
 					lvl, hit := evalAlert(a, prev, mid, now, lvlTrack)
@@ -271,6 +279,12 @@ func startAlertMonitor() {
 						if err := store.MarkAlertTriggered(a.ID, now); err == nil {
 							log.Printf("alert monitor: triggered #%d %s @ %.5f (level %.5f, cond %s)", a.ID, a.Instrument, mid, lvl, a.Cond)
 							hitAny = true
+							if isPosExit(a.Cond) {
+								posEnded[posKey] = true
+								if err := store.EndPositionAlerts(a.UserID, a.DrawID, a.ID); err != nil {
+									log.Printf("alert monitor: akhiri posisi %s gagal: %v", a.DrawID, err)
+								}
+							}
 						}
 					}
 				}

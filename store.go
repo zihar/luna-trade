@@ -824,11 +824,23 @@ var (
 // (trik yang sama dgn garis horizontal 1-klik), jadi seluruh validasi garis lain tetap berlaku utuh.
 func validAlertCond(cond string) bool {
 	switch cond {
-	case "cross", "up", "down", "enter", "exit", "time":
+	case "cross", "up", "down", "enter", "exit", "time", "pos_entry", "pos_tp", "pos_sl":
 		return true
 	}
 	return false
 }
+
+// Alert Long/Short Position (TV "Hits entry, stop, or target level"): SATU alert TV = tiga baris di sini,
+// satu per level, ber-draw_id sama. Tiap baris garis horizontal biasa yang dievaluasi sbg "cross" — jadi
+// tiap level menyala sekali (one-shot). Begitu target ATAU stop kena, posisinya selesai: baris saudara
+// yang masih aktif dimatikan (EndPositionAlerts), persis "alert berhenti setelah stop atau target kena".
+func isPosCond(cond string) bool { return strings.HasPrefix(cond, "pos_") }
+
+// isPosExit: level yang mengakhiri posisi (target/stop), bukan entry.
+func isPosExit(cond string) bool { return cond == "pos_tp" || cond == "pos_sl" }
+
+// condNeedsAnchors: kondisi yang hanya bermakna utk alert terikat objek gambar.
+func condNeedsAnchors(cond string) bool { return cond == "time" || isPosCond(cond) }
 
 // validAnchors menolak dua bentuk anchor yang tak layak dipakai saat alert DIBUAT: vertikal (tak
 // punya "harga pada waktu t" sama sekali) dan garis miring yang kedua ujungnya jatuh di jendela
@@ -861,9 +873,9 @@ func (s *Store) CreateAlert(uid int64, instrument string, price float64, created
 	if !validAlertCond(cond) {
 		return 0, fmt.Errorf("%w: %s", ErrAlertCond, cond)
 	}
-	// "time" (Vertical Line) hanya bermakna utk alert terikat garis: waktunya diambil dari T1.
-	if cond == "time" && an == nil {
-		return 0, fmt.Errorf("%w: time butuh anchor", ErrAlertCond)
+	// "time" (Vertical Line) & pos_* (Long/Short) hanya bermakna utk alert terikat objek gambar.
+	if condNeedsAnchors(cond) && an == nil {
+		return 0, fmt.Errorf("%w: %s butuh anchor", ErrAlertCond, cond)
 	}
 	var t1, t2 any
 	var p1, p2, pOff any
@@ -1004,6 +1016,18 @@ func (s *Store) AllActiveAlerts() ([]AlertRow, error) {
 		out = append(out, r)
 	}
 	return out, rows.Err()
+}
+
+// EndPositionAlerts mematikan baris alert posisi (pos_*) lain yang masih aktif milik objek yang sama —
+// dipanggil monitor sesudah target/stop kena. Dimatikan TANPA triggered_at, jadi tak muncul sbg
+// "Triggered" (ListAlerts hanya menampilkan aktif atau triggered): level itu memang tak pernah kena.
+func (s *Store) EndPositionAlerts(uid int64, drawID string, exceptID int64) error {
+	if drawID == "" {
+		return nil
+	}
+	_, err := s.db.Exec(`UPDATE price_alerts SET active=0 WHERE user_id=? AND draw_id=? AND id<>? AND active=1
+		AND cond IN ('pos_entry','pos_tp','pos_sl')`, uid, drawID, exceptID)
+	return err
 }
 
 // MarkAlertTriggered menonaktifkan alert (one-shot) & mencatat waktu trigger.

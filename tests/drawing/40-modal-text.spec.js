@@ -105,12 +105,14 @@ test.describe('modal setting objek', () => {
 
 test.describe('objek tanpa modal', () => {
   for (const spec of TOOL_SPEC.filter((t) => t.settings === 'pospopup')) {
-    test(`${spec.name}: double-click membuka modal posisi (tab Style|Inputs, tanpa Text)`, async ({ page }) => {
+    test(`${spec.name}: double-click membuka modal posisi (tab Inputs|Style|Visibility|Alert, tanpa Text)`, async ({ page }) => {
       await gotoApp(page);
       const { obj, rect } = await drawTool(page, spec.name);
       await dblclickObject(page, obj, rect);
       await expect(page.locator('.dmodal-scrim.show .dmodal')).toBeVisible();
-      await expect(page.locator('.dmodal .dm-tab')).toHaveText(['Inputs', 'Style', 'Visibility']);
+      // TV: Inputs · Style · Visibility. Luna menambah tab Alert untuk semua tool yang bisa dijadikan alert
+      // (TV membuat alert lewat dialog terpisah) — posisi ikut sejak alert Long/Short.
+      await expect(page.locator('.dmodal .dm-tab')).toHaveText(['Inputs', 'Style', 'Visibility', 'Alert']);
       await expect(page.locator('.objpop.show')).toHaveCount(0);
       assertNoPageErrors(page);
     });
