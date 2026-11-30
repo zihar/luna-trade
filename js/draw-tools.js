@@ -205,7 +205,8 @@ function delHooks(){ return {
         // pecahan) yang justru inti perbaikan ini; writeBox/keyOf sudah menerima anchor pecahan.
         // Tanpa ini, menarik satu handle menulis satu titik lepas → kotaknya rusak (terukur:
         // titik mendarat 202px dari kursor), bukan cuma kurang presisi.
-        boxPressedMove({points:pts, performPointIndex:i, performPoint:{dataIndex:xa.dataIndex, value:v}});
+        const sideShift=o.name==='rect' && shiftHeld && i%2===1 && dragBase && rectSideShift(pts, dragBase.pts, i, ex, ey);
+        if(!sideShift) boxPressedMove({points:pts, performPointIndex:i, performPoint:{dataIndex:xa.dataIndex, value:v}});
       } else if(pts[i]){
         // Magnet berlaku saat MENYERET ujung juga, bukan cuma saat menggambar. Sebelumnya drag
         // sama sekali tak lewat magnetSnap: titik mengikuti kursor bebas, lalu refineMagnetPoints
