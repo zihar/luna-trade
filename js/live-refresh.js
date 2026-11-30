@@ -54,19 +54,20 @@ function scheduleLive(){
 async function liveRefresh(){
   const tf=currentTF, arr=tfData[tf];
   if(!arr||!arr.length) return;
-  const oldLast = arr[arr.length-1].timestamp;
-  const atEdge  = T >= stepBarTs(tf, oldLast, 1);   // cursor menempel di candle terakhir → ikut maju
   await autoExtend(tf);
-  if(tf!==currentTF) return;                 // TF keburu diganti saat fetch
-  const a=tfData[tf];
-  const fresh = a.filter(c=>c.timestamp>oldLast);
-  if(!fresh.length) return;                  // belum ada candle baru yang close
-  if(atEdge){
-    fresh.forEach(c=>onNewBar(c));             // cek pending + SL/TP pada candle baru
-    T = cursorAtNewest(tf, a);
-    render();                                  // incremental (updateData): candle baru di-append TANPA applyNewData.
-  }                                            //   applyNewData menyentak viewport ke bar terakhir → hilang posisi scroll/zoom
-                                               //   user (mis. sedang lihat histori). updateData mempertahankannya.
-  // jika tidak atEdge: candle ikut tersimpan diam-diam, user tetap di posisi review-nya
+  if(tf!==currentTF || !live) return;        // TF keburu diganti / masuk replay saat fetch
+  // Di mode Live kursor T SELALU = bar terbaru (T hanya digeser mundur oleh Bar Replay, yang
+  // mematikan live). Dulu T hanya maju bila "atEdge" (T >= tutup bar terakhir SEBELUM fetch);
+  // begitu T tertinggal sekali — mis. switchTF dari H1 ke M15 mewarisi T = tutup bar H1
+  // (s/d 1 jam di belakang) — candle baru tersimpan diam-diam, forming bar tak pernah
+  // digambar (pushFormingCandle melihat data "ketinggalan" → roll refresh → tetap macet),
+  // dan chart beku sampai reload. Sekarang tiap refresh menyusulkan T ke bar terbaru.
+  const a=tfData[tf], newest=cursorAtNewest(tf, a);
+  if(T>=newest) return;                      // tak ada bar tutup yang belum tampil
+  a.slice(revealed(tf).length).forEach(c=>onNewBar(c));   // cek pending + SL/TP pada bar yang BARU tampil
+  T = newest;
+  render();                                  // incremental (updateData): candle baru di-append TANPA applyNewData.
+                                             //   applyNewData menyentak viewport ke bar terakhir → hilang posisi scroll/zoom
+                                             //   user (mis. sedang lihat histori). updateData mempertahankannya.
 }
 
