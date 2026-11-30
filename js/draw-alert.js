@@ -36,7 +36,15 @@ const FIB_ALERT=new Set(['fib3','fibExtension']);
 // Vertical Line (TV "Crossing vertical line"): kondisi `time` — menyala begitu waktu mencapai
 // garis, tanpa melihat harga. Operatornya cuma satu & tanpa Trigger (TV: dropdown nonaktif).
 const VLINE_ALERT='verticalStraightLine';
-const ALERTABLE=new Set([...ALERTABLE_LINE, ...ZONE_TOOL, ...FIB_ALERT, VLINE_ALERT]);
+// Long/Short Position (TV "Hits entry, stop, or target level", Trigger "Once only" tetap): satu alert TV =
+// TIGA baris server ber-drawId sama, satu per level (pos_entry/pos_tp/pos_sl), masing-masing garis
+// horizontal biasa. Tiap level menyala sekali; begitu target/stop kena server mematikan saudaranya
+// (EndPositionAlerts, store.go). Titik posisi: 0 Entry · 1 TP · 2 SL (js/draw-position-tool.js).
+const POS_ALERT=new Set(['longPosition','shortPosition']);
+const POS_CONDS=['pos_entry','pos_tp','pos_sl'];
+const POS_LEVEL_IDX={pos_entry:0, pos_tp:1, pos_sl:2};
+const POS_LEVEL_NAME={pos_entry:'entry', pos_tp:'target', pos_sl:'stop'};
+const ALERTABLE=new Set([...ALERTABLE_LINE, ...ZONE_TOOL, ...FIB_ALERT, VLINE_ALERT, ...POS_ALERT]);
 
 // Dua anchor objek sebagai {t1,p1,t2,p2} waktu wall-clock — bentuk yang dipahami server.
 //
@@ -136,11 +144,21 @@ function vlineAnchorsOf(overlayId){
   return {t1:t, p1:p, t2:t+1, p2:p};
 }
 
+// Anchor satu level posisi: garis horizontal di harga level itu, waktu = Entry-kiri, t2=t1+1.
+function posAnchorsOf(overlayId, cond){
+  const o=chart.getOverlayById(overlayId); if(!o||!o.points||o.points.length<6) return null;
+  const k=POS_LEVEL_IDX[cond]; if(k==null) return null;
+  const t1=tsOf(o.points[0]), v=o.points[k]&&o.points[k].value;
+  if(t1==null||v==null||!isFinite(v)) return null;
+  return {t1, p1:v, t2:t1+1, p2:v};
+}
+
 // Satu pintu untuk kedua keluarga — dipakai createLineAlert & syncAlertAnchors, supaya zona ikut
 // mengikuti objeknya (geser, undo, hapus) tanpa satu pun jalur baru.
-function anchorsOf(overlayId){
+function anchorsOf(overlayId, cond){
   const o=chart.getOverlayById(overlayId); if(!o) return null;
-  const an=o.name===VLINE_ALERT ? vlineAnchorsOf(overlayId)
+  const an=POS_ALERT.has(o.name) ? posAnchorsOf(overlayId, cond)
+    : o.name===VLINE_ALERT ? vlineAnchorsOf(overlayId)
     : FIB_ALERT.has(o.name) ? fibAnchorsOf(overlayId)
     : ZONE_TOOL.has(o.name) ? zoneAnchorsOf(overlayId) : lineAnchorsOf(overlayId);
   if(an && an.pOff==null) an.pOff=0;
@@ -150,7 +168,9 @@ function anchorsOf(overlayId){
 // Label kondisi alert — SATU tempat. Sebelumnya ditulis ulang tiga kali di dua berkas (di sini,
 // alertTitle & alertPoll di js/forming-candle.js) dan sudah sempat berbeda isinya.
 const COND_LABEL={cross:'Crossing', up:'Crossing up', down:'Crossing down',
-  enter:'Entering zone', exit:'Exiting zone', time:'Crossing'};
+  enter:'Entering zone', exit:'Exiting zone', time:'Crossing',
+  pos_entry:'Hits entry', pos_tp:'Hits target', pos_sl:'Hits stop'};
+const POS_COND_TEXT='Hits entry, stop, or target level';
 
 // Kondisi yang ditawarkan per keluarga objek. Zona memakai TRANSISI keadaan (masuk/keluar pita),
 // bukan persilangan satu level — dan namanya mengikuti TradingView. TV juga punya Inside/Outside,
@@ -208,9 +228,15 @@ function alertForDid(did){ return did ? alerts.find(a=>a.drawId===did) : null; }
 // Isi tab Alert. Teks UI bahasa Inggris.
 function alertPaneHTML(o){
   const did=objDid[o.id], ex=alertForDid(did);
-  if(ex) return `<div class="dm-pane" data-pane="alert"><div class="da-has">Alert active — ${(FIB_ALERT.has(o.name)?FIB_COND_LABEL:COND_LABEL)[ex.cond]||'Crossing'}</div>`
+  if(ex) return `<div class="dm-pane" data-pane="alert"><div class="da-has">Alert active — ${POS_ALERT.has(o.name)?POS_COND_TEXT:(FIB_ALERT.has(o.name)?FIB_COND_LABEL:COND_LABEL)[ex.cond]||'Crossing'}</div>`
     +`<button class="da-del" type="button">Delete alert</button></div>`;
   if(FIB_ALERT.has(o.name)) return fibAlertPaneHTML(o);
+  // TV: kondisi & trigger tetap (dropdown nonaktif), tiap level memicu sekali.
+  if(POS_ALERT.has(o.name)) return `<div class="dm-pane" data-pane="alert">`
+    +`<label class="da-row"><span>Condition</span><select class="da-cond" disabled><option value="pos">${POS_COND_TEXT}</option></select></label>`
+    +`<label class="da-row"><span>Operand</span><span class="da-operand">${o.name==='longPosition'?'Long':'Short'} position</span></label>`
+    +`<label class="da-row" title="Each level triggers the alert once. The alert stops after the stop or target level is hit."><span>Trigger</span><select class="da-trig" disabled><option>Once only</option></select></label>`
+    +`<button class="da-create" type="button">Create alert</button></div>`;
   if(o.name===VLINE_ALERT) return `<div class="dm-pane" data-pane="alert">`
     +`<label class="da-row"><span>Condition</span><select class="da-cond" disabled><option value="time">${COND_LABEL.time}</option></select></label>`
     +`<label class="da-row"><span>Operand</span><span class="da-operand">Vertical line</span></label>`
@@ -252,7 +278,8 @@ function wireAlertPane(panel, o){
   const syncRows=()=>{ pane.querySelectorAll('.da-fib-line').forEach(r=>{ r.hidden=isCh(); });
     pane.querySelectorAll('.da-fib-ch').forEach(r=>{ r.hidden=!isCh(); }); };
   if(fib&&condSel){ condSel.onchange=syncRows; syncRows(); }
-  if(btn) btn.onclick=async ()=>{
+  if(btn && POS_ALERT.has(o.name)){ btn.onclick=async ()=>{ if(await createPositionAlert(o.id)) refreshAlertPane(panel, o); }; }
+  else if(btn) btn.onclick=async ()=>{
     if(fib){
       const v=(c)=>{ const el=pane.querySelector(c); return el&&el.value!=='' ? +el.value : null; };
       const sel=isCh() ? {up:v('.da-up'), lo:v('.da-lo')} : {lv:v('.da-lv')};
@@ -285,7 +312,7 @@ function timeoutAfter(ms){ return new Promise(res=>setTimeout(res, ms)); }
 // didOf) drpd memblokir pengguna — jaring pengamannya (unload/visibilitychange) sudah ada di
 // draw-sync.js.
 async function createLineAlert(overlayId, cond){
-  const an=anchorsOf(overlayId); if(!an){ toast('This drawing cannot be used for an alert','warn'); return null; }
+  const an=anchorsOf(overlayId, cond); if(!an){ toast('This drawing cannot be used for an alert','warn'); return null; }
   // Vertical Line yang sudah lewat akan langsung menyala — tak ada yang ditunggu (server juga menolak).
   if(cond==='time' && an.t1<=Date.now()){ toast('This vertical line is in the past','warn'); return null; }
   const did=didOf(overlayId);
@@ -304,6 +331,16 @@ async function createLineAlert(overlayId, cond){
   }catch(e){ toast('Could not create alert','error'); return null; }
 }
 
+// Alert posisi = tiga baris (entry, target, stop). Gagal di tengah → buang yang sudah terbuat, supaya
+// tak tersisa alert posisi setengah jadi yang diam-diam tak mengawasi salah satu levelnya.
+async function createPositionAlert(overlayId){
+  if(!POS_CONDS.every(c=>anchorsOf(overlayId, c))){ toast('This drawing cannot be used for an alert','warn'); return false; }
+  for(const c of POS_CONDS){
+    if(!await createLineAlert(overlayId, c)){ await deleteAlertsForDid(objDid[overlayId]); return false; }
+  }
+  return true;
+}
+
 // Anchor alert diperbarui dari objeknya. Menumpang irama simpan gambar, BUKAN hook per-gestur:
 // dengan begitu drag, kunci sudut Shift, dan magnet ikut benar tanpa masing-masing perlu diingat.
 // Undo/redo TIDAK lewat saveDraws() (applyDrawsSnapshot memanggil lapisan sync langsung), jadi ia
@@ -314,7 +351,7 @@ async function syncAlertAnchors(){
   for(const a of alerts.slice()){
     if(!a.drawId || a.sym!==inst) continue;
     const oid=byDid[a.drawId]; if(!oid) continue;          // objeknya tak ada di layar → urusan penyapuan
-    const an=anchorsOf(oid); if(!an) continue;
+    const an=anchorsOf(oid, a.cond); if(!an) continue;
     if(a.t1===an.t1 && a.p1===an.p1 && a.t2===an.t2 && a.p2===an.p2 && (a.pOff||0)===an.pOff) continue;   // tak berubah → jangan kirim
                                              // pOff WAJIB ikut dibandingkan: menyeret SISI zona tak mengubah
                                              // keempat anchor lain, jadi tanpa ia zona yang dilebarkan tak pernah tersinkron.

@@ -247,7 +247,7 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 	if cond == "" {
 		cond = "cross"
 	}
-	if !validAlertCond(cond) || (cond == "time" && an == nil) {
+	if !validAlertCond(cond) || (condNeedsAnchors(cond) && an == nil) {
 		// Sama alasan: pesan store ("kondisi tak dikenal…") berbahasa Indonesia.
 		writeErr(w, http.StatusBadRequest, "unknown alert condition")
 		return
