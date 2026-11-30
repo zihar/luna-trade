@@ -23,6 +23,28 @@ function boxPressedMove(t){
   writeBox(pts,Lxa,Rxa,T,B);
   scheduleSaveDraws();
 }
+// Rectangle: seret handle SISI + Shift (TV, riset Ronde 4) → sumbu lain ikut berubah SIMETRIS terhadap
+// pusat; posisi kursor di sumbu lain diabaikan. Besarnya: rasio lebar:tinggi (piksel) kotak saat gestur
+// DIMULAI dipertahankan. base = titik saat mousedown (dragBase.pts), k = handle sisi (1 TC·3 MR·5 BC·7 ML).
+// Balik false bila tak bisa dihitung → pemanggil jatuh ke boxPressedMove biasa.
+function rectSideShift(pts, base, k, x, y){
+  if(!base || base.length<8) return false;
+  const p=[0,2,6].map(i=>anchorPx(base[i])); if(p.some(q=>!q)) return false;
+  const L=Math.min(p[0].x,p[1].x), R=Math.max(p[0].x,p[1].x), T=Math.min(p[0].y,p[2].y), B=Math.max(p[0].y,p[2].y);
+  const W0=R-L, H0=B-T; if(W0<1 || H0<1) return false;
+  let nL=L, nR=R, nT=T, nB=B;
+  if(k===3||k===7){ if(k===3) nR=x; else nL=x;
+    const H=H0*Math.abs(nR-nL)/W0, cy=(T+B)/2; nT=cy-H/2; nB=cy+H/2; }
+  else if(k===1||k===5){ if(k===1) nT=y; else nB=y;
+    const W=W0*Math.abs(nB-nT)/H0, cx=(L+R)/2; nL=cx-W/2; nR=cx+W/2; }
+  else return false;
+  const la=barAnchorFromPx(Math.min(nL,nR)), ra=barAnchorFromPx(Math.max(nL,nR));
+  const tv=pxToValue(Math.min(nT,nB)), bv=pxToValue(Math.max(nT,nB));
+  if(!la || !ra || tv==null || bv==null) return false;
+  writeBox(pts, {dataIndex:la.dataIndex}, {dataIndex:ra.dataIndex}, tv, bv);
+  scheduleSaveDraws();
+  return true;
+}
 // setelah 2 klik (2 titik) → mekarkan jadi 8 titik handle
 function expandBox(o){
   if(!o || !BOX_TOOLS[o.name]) return;
