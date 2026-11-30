@@ -247,7 +247,7 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 	if cond == "" {
 		cond = "cross"
 	}
-	if cond != "cross" && cond != "up" && cond != "down" && cond != "enter" && cond != "exit" {
+	if !validAlertCond(cond) || (cond == "time" && an == nil) {
 		// Sama alasan: pesan store ("kondisi tak dikenal…") berbahasa Indonesia.
 		writeErr(w, http.StatusBadRequest, "unknown alert condition")
 		return
@@ -260,6 +260,12 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now().UnixMilli()
+	// Vertical Line yang sudah lewat akan menyala di tick berikutnya — tak ada yang ditunggu.
+	// Ditolak di sini, tempat pengguna hadir & mendapat pesan (UI juga mencegahnya lebih dulu).
+	if cond == "time" && an.T1 <= now {
+		writeErr(w, http.StatusBadRequest, "vertical line is in the past")
+		return
+	}
 	// `cond` (bukan req.Cond mentah) — store menormalkan "" jadi "cross" juga, jadi hasilnya
 	// sama, tapi memakai satu variabel yang sudah tervalidasi menghindari kesan ada dua sumber
 	// kebenaran (baris tersimpan vs respons) di satu titik panggil.

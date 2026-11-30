@@ -33,7 +33,10 @@ const ZONE_TOOL=new Set(['rect','parallelStraightLine','priceChannelLine']);
 // boleh diubah/dimatikan sesudahnya tanpa membuat alert diam-diam pindah ke level lain. Template &
 // "Apply default" mempertahankan kunci ini (js/draw-templates.js).
 const FIB_ALERT=new Set(['fib3','fibExtension']);
-const ALERTABLE=new Set([...ALERTABLE_LINE, ...ZONE_TOOL, ...FIB_ALERT]);
+// Vertical Line (TV "Crossing vertical line"): kondisi `time` — menyala begitu waktu mencapai
+// garis, tanpa melihat harga. Operatornya cuma satu & tanpa Trigger (TV: dropdown nonaktif).
+const VLINE_ALERT='verticalStraightLine';
+const ALERTABLE=new Set([...ALERTABLE_LINE, ...ZONE_TOOL, ...FIB_ALERT, VLINE_ALERT]);
 
 // Dua anchor objek sebagai {t1,p1,t2,p2} waktu wall-clock — bentuk yang dipahami server.
 //
@@ -123,11 +126,22 @@ function fibAnchorsOf(overlayId){
   return {t1, p1:lo, t2:t1+1, p2:lo, pOff:hi-lo};
 }
 
+// Anchor Vertical Line: waktu garis di T1, T2=T1+1 & P1=P2 — trik garis horizontal 1-klik, supaya
+// semua validasi garis di server (tolak T1===T2, span dagang) tetap berlaku tanpa pengecualian.
+// Harga tak dipakai monitor utk kondisi `time`; diisi harga titiknya sekadar informatif.
+function vlineAnchorsOf(overlayId){
+  const o=chart.getOverlayById(overlayId); if(!o||!o.points||!o.points.length) return null;
+  const t=tsOf(o.points[0]); if(t==null||!isFinite(t)) return null;
+  const p=o.points[0].value!=null ? o.points[0].value : 0;
+  return {t1:t, p1:p, t2:t+1, p2:p};
+}
+
 // Satu pintu untuk kedua keluarga — dipakai createLineAlert & syncAlertAnchors, supaya zona ikut
 // mengikuti objeknya (geser, undo, hapus) tanpa satu pun jalur baru.
 function anchorsOf(overlayId){
   const o=chart.getOverlayById(overlayId); if(!o) return null;
-  const an=FIB_ALERT.has(o.name) ? fibAnchorsOf(overlayId)
+  const an=o.name===VLINE_ALERT ? vlineAnchorsOf(overlayId)
+    : FIB_ALERT.has(o.name) ? fibAnchorsOf(overlayId)
     : ZONE_TOOL.has(o.name) ? zoneAnchorsOf(overlayId) : lineAnchorsOf(overlayId);
   if(an && an.pOff==null) an.pOff=0;
   return an;
@@ -136,7 +150,7 @@ function anchorsOf(overlayId){
 // Label kondisi alert — SATU tempat. Sebelumnya ditulis ulang tiga kali di dua berkas (di sini,
 // alertTitle & alertPoll di js/forming-candle.js) dan sudah sempat berbeda isinya.
 const COND_LABEL={cross:'Crossing', up:'Crossing up', down:'Crossing down',
-  enter:'Entering zone', exit:'Exiting zone'};
+  enter:'Entering zone', exit:'Exiting zone', time:'Crossing'};
 
 // Kondisi yang ditawarkan per keluarga objek. Zona memakai TRANSISI keadaan (masuk/keluar pita),
 // bukan persilangan satu level — dan namanya mengikuti TradingView. TV juga punya Inside/Outside,
@@ -197,6 +211,10 @@ function alertPaneHTML(o){
   if(ex) return `<div class="dm-pane" data-pane="alert"><div class="da-has">Alert active — ${(FIB_ALERT.has(o.name)?FIB_COND_LABEL:COND_LABEL)[ex.cond]||'Crossing'}</div>`
     +`<button class="da-del" type="button">Delete alert</button></div>`;
   if(FIB_ALERT.has(o.name)) return fibAlertPaneHTML(o);
+  if(o.name===VLINE_ALERT) return `<div class="dm-pane" data-pane="alert">`
+    +`<label class="da-row"><span>Condition</span><select class="da-cond" disabled><option value="time">${COND_LABEL.time}</option></select></label>`
+    +`<label class="da-row"><span>Operand</span><span class="da-operand">Vertical line</span></label>`
+    +`<button class="da-create" type="button">Create alert</button></div>`;
   const opts=COND_OPTS[ZONE_TOOL.has(o.name)?'zone':'line']
     .map(c=>`<option value="${c}">${COND_LABEL[c]}</option>`).join('');
   return `<div class="dm-pane" data-pane="alert">`
@@ -268,6 +286,8 @@ function timeoutAfter(ms){ return new Promise(res=>setTimeout(res, ms)); }
 // draw-sync.js.
 async function createLineAlert(overlayId, cond){
   const an=anchorsOf(overlayId); if(!an){ toast('This drawing cannot be used for an alert','warn'); return null; }
+  // Vertical Line yang sudah lewat akan langsung menyala — tak ada yang ditunggu (server juga menolak).
+  if(cond==='time' && an.t1<=Date.now()){ toast('This vertical line is in the past','warn'); return null; }
   const did=didOf(overlayId);
   try{ saveDraws(); await Promise.race([flushPendingPushFor(inst), timeoutAfter(ALERT_FLUSH_TIMEOUT_MS)]); }catch(_){}
   try{

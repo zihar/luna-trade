@@ -507,3 +507,19 @@ func TestEvalAlertZonaGerakDiLuarTakMenyala(t *testing.T) {
 		t.Fatalf("bergerak di luar pita tak boleh menyalakan enter")
 	}
 }
+
+// Vertical Line: menyala begitu waktu mencapai garis, apa pun harganya, dan tanpa baseline tracker.
+func TestEvalAlertTimeVertical(t *testing.T) {
+	t1 := nyMs(t, 2026, time.January, 6, 9, 0)
+	a := AlertRow{ID: 9, Instrument: "EUR_USD", Cond: "time", An: &LineAnchors{T1: t1, T2: t1 + 1}}
+	lt := levelTracker{}
+	if _, hit := evalAlert(a, 1.10, 1.10, t1-1, lt); hit {
+		t.Fatalf("menyala sebelum waktu garis")
+	}
+	if _, hit := evalAlert(a, 1.10, 1.10, t1, lt); !hit {
+		t.Fatalf("tak menyala saat waktu mencapai garis")
+	}
+	if _, hit := evalAlert(a, 1.10, 1.10, t1+5*jam, lt); !hit {
+		t.Fatalf("tick pertama sesudah garis (mis. pasar baru buka) harus menyala")
+	}
+}

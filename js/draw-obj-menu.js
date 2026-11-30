@@ -7,11 +7,11 @@
 // jadi perilakunya identik — termasuk gerbang lock, simpan, undo, dan sync.
 
 // "Add alert on …" hanya untuk tool yang di TV punya item itu DAN di Luna punya alert objek
-// (ALERTABLE, js/draw-alert.js). Irisan, bukan gabungan: Vertical/Long-Short ada
+// (ALERTABLE, js/draw-alert.js). Irisan, bukan gabungan: Long-Short ada
 // di daftar TV tapi Luna belum mendukung alert-nya; Price Line & Price Channel didukung Luna tapi TV
 // tak menawarkan item ini di menunya (alert-nya tetap ada di tab Alert modal Settings).
 const OBJ_MENU_ALERT=new Set(['trendline','rayLine','straightLine','horizontalStraightLine',
-  'horizontalRayLine','rect','parallelStraightLine','arrow','fib3','fibExtension']);
+  'horizontalRayLine','rect','parallelStraightLine','arrow','fib3','fibExtension','verticalStraightLine']);
 
 // Objek yang diklik kanan jadi terpilih (TV sama) — kecuali ia sudah bagian seleksi ganda, supaya
 // Copy tetap menyalin seluruh set. Jalur seleksi = selectPastedOverlay (js/draw-copy-paste.js) yang
