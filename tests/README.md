@@ -164,6 +164,16 @@ test menyalakannya, matikan lagi sebelum memakai `drawTool()`/`measureParity()`.
 Satu baris di `TOOL_SPEC` (`helpers/spec.js`) sudah cukup: seluruh aspek
 (create, presisi, drag, modal/teks, keterjangkauan, shortcut) mengiterasi tabel itu.
 
+## Audit tata letak (UI berantakan)
+
+`smoke/ui-layout-audit.spec.js` + `helpers/ui-audit.js` mengukur hasil render tiap dialog/menu dan
+gagal bila ada elemen **terpotong** (melewati leluhur `overflow:hidden`), teks tombol **membungkus**,
+kontrol berfont **bawaan browser** (tak tersentuh CSS), **scroll horizontal**, atau dialog **keluar
+layar**. Lahir dari PR #272 (tombol Template tanpa CSS mendorong Close keluar dialog, semua tes
+fungsional tetap hijau). Dialog Settings & menu klik kanan tiap tool di `TOOL_SPEC` tercakup
+otomatis; dialog lain → tambah satu entri `GLOBAL_DIALOGS`. Untuk mengaudit area baru secara ad hoc:
+`await page.evaluate(auditLayout, '<selector>')` → daftar temuan (kosong = rapi).
+
 ## Menyitasi kode aplikasi dari komentar test
 
 `index.html` kini **markup saja** (450 baris) — seluruh JS ada di 51 modul `js/*.js` (Fase 2). Karena
