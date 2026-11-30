@@ -144,7 +144,7 @@ function delHooks(){ return {
   // Guard subBar(): tool BAR_ANCHOR dilewati dengan sengaja. verticalStraightLine memang harus
   // snap ke bar, dan long/shortPosition punya jalur pressed-move sendiri (panel posisi + handle
   // SL/TP) yang tak boleh ditimpa.
-  onPressedMoveStart:(e)=>{ const o=e&&e.overlay; if(o&&subBar(o.name)) dragBase={pts:(o.points||[]).map(p=>Object.assign({},p)), x:e.x, y:e.y};
+  onPressedMoveStart:(e)=>{ const o=e&&e.overlay; if(o) dragBase={pts:(o.points||[]).map(p=>Object.assign({},p)), x:e.x, y:e.y};
     // Ctrl/⌘ ditahan saat gestur DIMULAI → drag ini meninggalkan salinan (js/draw-clone.js).
     //
     // Objek WAJIB terpilih dulu, sesuai TradingView: "To make a copy of drawing, select the item
@@ -171,12 +171,18 @@ function delHooks(){ return {
     if(!dragSelDone){ dragSelDone=true; try{ const d=e&&e.overlay;
       if(d && d.id!==inProgressId && selectedId!==d.id && !(multiSel.size>=2 && multiSel.has(d.id))) selectPastedOverlay(d.id);
     }catch(_){} }
-    const o=e&&e.overlay; if(!o||!o.points||!subBar(o.name)) return false;
+    const o=e&&e.overlay; if(!o||!o.points) return false;
+    const fk0=e.figureKey||'', isBody=fk0.indexOf('overlay_figure_point_')!==0;
+    // Tool BAR_ANCHOR (Vertical, Long/Short) biasanya diserahkan ke klinecharts — KECUALI seret badan
+    // + Shift: kunci satu sumbu butuh translasi sendiri (klinecharts memakai kursor asli, salinan
+    // event yg kita terima tak bisa diubah). Translasi di bawah membulatkan bar → tetap snap ke bar.
+    if(!subBar(o.name) && !(isBody && shiftHeld && dragBase)) return false;
     const OX=0, OY=0;
     // Shift = kunci sudut, jangkar = ujung SEBERANG. Dihitung sebelum anchor supaya jalur
     // magnet & penulisan titik di bawah memakai koordinat yang sama. Hanya cabang "seret satu
     // ujung" yang kena — menggeser BADAN objek adalah translasi, sudutnya memang tak berubah.
     let ex=e.x-OX, ey=e.y-OY, locked=false;
+    if(isBody && dragBase){ const c=bodyAxisLock(dragBase.x-OX, dragBase.y-OY, ex, ey); ex=c.x; ey=c.y; }
     const fk=e.figureKey||'';
     const dai=fk.indexOf('overlay_figure_point_')===0 ? dragLockAnchorIdx(o.name, e.figureIndex, o.points.length) : -1;
     if(dai>=0){
@@ -239,7 +245,10 @@ function delHooks(){ return {
         // goresan bebas (js/draw-brush.js) & ujung sumbu pendek ellipse (titik di kurva) tetap pecahan:
         // dIdx sudah bar bulat, jadi titik yang di tengah candle tetap di tengah candle.
         const frac=BRUSH_TOOLS[o.name] || (o.name==='ellipse' && i>=2);
-        pts[i]={dataIndex: frac ? bi+dIdx : Math.round(bi+dIdx), value: (sp.value!=null?sp.value:v)+dV}; }
+        const ni=frac ? bi+dIdx : Math.round(bi+dIdx), nv=(sp.value!=null?sp.value:v)+dV;
+        // Tool BAR_ANCHOR (hanya sampai sini lewat Shift) menyimpan TIMESTAMP bar, bukan dataIndex.
+        const ts=subBar(o.name) ? null : fidxToTs(ni);
+        pts[i]= ts!=null ? {timestamp:ts, value:nv} : {dataIndex:ni, value:nv}; }
     }
     try{ chart.overrideOverlay({id:o.id, points:pts}); }catch(_){}
     return true;                                        // lewati snap bawaan klinecharts

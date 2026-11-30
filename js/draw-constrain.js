@@ -46,6 +46,13 @@ addEventListener('blur',()=>{ shiftHeld=false; });
 addEventListener('mousemove',(e)=>{ shiftHeld=e.shiftKey; },{capture:true});
 addEventListener('mousedown',(e)=>{ shiftHeld=e.shiftKey; },{capture:true});
 
+// Shift + seret BADAN objek (TV, terverifikasi riset Ronde 4): gerak dikunci ke SATU sumbu — mana
+// yang dominan dari titik awal gestur; seri/diagonal → horizontal. Berlaku utk semua drawing
+// (termasuk Long/Short & Vertical), dan anggota seleksi ganda ikut dengan delta yang sama.
+function bodyAxisLock(x0, y0, x, y){
+  if(!shiftHeld) return {x, y};
+  return Math.abs(x-x0)>=Math.abs(y-y0) ? {x, y:y0} : {x:x0, y};
+}
 function angleLockOn(name){ return shiftHeld && !!ANGLE_LOCK[name]; }
 function squareLockOn(name){ return shiftHeld && !!SQUARE_LOCK[name]; }
 function ellipseLockOn(name){ return shiftHeld && !!ELLIPSE_LOCK[name]; }

@@ -131,7 +131,9 @@ function msDragStart(o, e){
 // (bar dibulatkan ke pusat candle, harga bebas) → semua anggota bergeser persis sejajar.
 function msDragMove(e){
   if(!msDrag || !e) return;
-  const sx=barAnchorFromPx(msDrag.x), xa=barAnchorFromPx(e.x), sv=pxToValue(msDrag.y), v=pxToValue(e.y);
+  // Shift: kunci satu sumbu, sama dgn objek yang diseret (bodyAxisLock, js/draw-constrain.js)
+  const c=bodyAxisLock(msDrag.x, msDrag.y, e.x, e.y);
+  const sx=barAnchorFromPx(msDrag.x), xa=barAnchorFromPx(c.x), sv=pxToValue(msDrag.y), v=pxToValue(c.y);
   if(!sx || !xa || sv==null || v==null) return;
   const dIdx=xa.dataIndex-sx.dataIndex, dV=v-sv;
   msDrag.others.forEach(m=>{
