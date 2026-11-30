@@ -58,6 +58,10 @@ async function switchTF(tf){
     catch(e){ chartLoad.hide(loadTok); setStatus('Failed TF '+tf+': '+e.message,true); return; }
   }
   const futSnap=snapshotFuturePoints();         // rekam waktu wall-clock titik future (TF lama)
+  // Live: kursor ikut bar terbaru TF BARU. T warisan TF lama bisa tertinggal (H1→M15: s/d 1 jam)
+  // atau jatuh SEBELUM tutup bar TF kasar (M15→W saat weekend: Jumat 17:00 NY < tutup W 18:00 NY)
+  // → bar terakhir tak tampil. Replay tidak disentuh: di sana T adalah posisi putar user.
+  if(live && !replayMode && tfData[tf] && tfData[tf].length) T=cursorAtNewest(tf, tfData[tf]);
   currentTF=tf; localStorage.setItem('br_tf',tf); highlightTF();
   clearFormingBar(); formingSeed=null;          // candle berjalan TF lama tak berlaku
   if(live) fetchFormingSeed();                   // seed OHLC periode utk TF baru secepatnya
