@@ -45,6 +45,13 @@ function closeDrawModal(){
   scheduleSaveDraws();
 }
 // dispatcher: semua objek (termasuk long/short) kini memakai modal yang sama; isi tab-nya yang beda
+// Tab awal dialog ala TradingView: SATU kunci global utk semua drawing = tab terakhir yang DIKLIK
+// pengguna (tersimpan juga bila dialog lalu di-Cancel). Buka tanpa tab eksplisit ('auto': dblclick,
+// menu Settings…) → tab tersimpan bila dialog itu punya, kalau tidak → tab PERTAMA dialog.
+// TV menyimpannya per akun di server; Luna di localStorage, sama dgn pengaturan chart (br_chartcfg).
+const DM_TAB_KEY='br_drawdlgtab';
+function dmSavedTab(){ try{ return localStorage.getItem(DM_TAB_KEY)||''; }catch(_){ return ''; } }
+function dmRememberTab(t){ try{ localStorage.setItem(DM_TAB_KEY, t); }catch(_){} }
 function openObjSettings(o, cx, cy, tab){
   if(!o||DRAW_DEFAULT[o.name]===undefined) return;
   openDrawModal(o, tab);
@@ -206,7 +213,12 @@ function openDrawModal(o, tab){
   const hasStyle=(name!=='text');
   const coordsPane=isPos?posInputsPaneHTML(o):coordsPaneHTML(o), hasCoords=!!coordsPane;   // js/draw-coords.js (posisi: tab Inputs)
   const coordsTab=isPos?'levels':'coords', coordsLabel=isPos?'Inputs':'Coordinates';
-  const active=(tab==='text'&&hasText)?'text':((tab==='coords'||tab==='levels')&&hasCoords)?coordsTab:(tab==='alert'&&hasAlert)?'alert':tab==='vis'?'vis':hasStyle?'style':'text';
+  // urutan tab = urutan tombol di .dm-tabs di bawah
+  const tabs=[...(isPos&&hasCoords?[coordsTab]:[]), ...(hasStyle?['style']:[]), ...(hasText?['text']:[]),
+    ...(!isPos&&hasCoords?[coordsTab]:[]), 'vis', ...(hasAlert?['alert']:[])];
+  // eksplisit (alert, Template dibuka ulang, kode lain): 'coords'/'levels' saling memetakan; 'auto' = tab tersimpan, cocok persis
+  const want=(!tab||tab==='auto')?dmSavedTab():((tab==='coords'||tab==='levels')&&hasCoords)?coordsTab:tab;
+  const active=tabs.includes(want)?want:tabs[0];
   const cols=PALETTE.map(c=>`<button class="sw ${st.color===c?'on':''}" data-col="${c}" style="background:${c}"></button>`).join('');
   const ws=[1,2,3,4].map(w=>`<button class="pp-chip ${(+st.size)===w?'on':''}" data-w="${w}">${w}px</button>`).join('');
   const ss=[['solid','Solid'],['dashed','Dash'],['dotted','Dot']].map(p=>`<button class="pp-chip ${st.style===p[0]?'on':''}" data-st="${p[0]}">${p[1]}</button>`).join('');
@@ -239,7 +251,7 @@ function openDrawModal(o, tab){
   const mark=(sel,el)=>{ panel.querySelectorAll(sel).forEach(x=>x.classList.remove('on')); el.classList.add('on'); };
   const dmSwitch=(t)=>{ panel.querySelectorAll('.dm-tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
     panel.querySelectorAll('.dm-pane').forEach(p=>{ p.hidden=(p.dataset.pane!==t); }); };
-  panel.querySelectorAll('.dm-tab').forEach(b=>b.onclick=()=>dmSwitch(b.dataset.tab));
+  panel.querySelectorAll('.dm-tab').forEach(b=>b.onclick=()=>{ dmSwitch(b.dataset.tab); dmRememberTab(b.dataset.tab); });
   if(hasAlert) wireAlertPane(panel, o);
   wireTfVisPane(panel, o);
   if(isPos) wirePosPanes(panel, o); else if(hasCoords) wireCoordsPane(panel, o);

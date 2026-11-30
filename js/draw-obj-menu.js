@@ -64,7 +64,7 @@ function objMenuItems(o){
   // Hapus lewat gerbang yang sama dgn tombol Delete (js/keyboard.js): objek terkunci → toast.
   items.push({label:'Remove', kbd:IS_MAC?'⌫':'Del', fn:()=>{ if(blockedByLock(id)) return; try{ chart.removeOverlay(id); }catch(_){} }});
   items.push({sep:true});
-  items.push({label:'Settings…', fn:()=>{ const c=chart.getOverlayById(id); if(c) openObjSettings(c, 0, 0, 'style'); }});
+  items.push({label:'Settings…', fn:()=>{ const c=chart.getOverlayById(id); if(c) openObjSettings(c, 0, 0, 'auto'); }});
   return items;
 }
 

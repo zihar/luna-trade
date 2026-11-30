@@ -51,7 +51,7 @@ test('level yang menyeberangi Entry ditolak, objek tak bergerak', async ({ page 
 test('modal posisi: warna & opacity zona Profit/Stop tertulis ke style objek', async ({ page }) => {
   await gotoApp(page);
   const { obj } = await drawTool(page, 'longPosition');
-  await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 300, 200), obj.id);
+  await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 300, 200, 'style'), obj.id);
   const m = page.locator('.dmodal');
   await m.locator('[data-pcol="tgt"][data-pc="#4a71ff"]').click();
   await m.locator('[data-pcol="stop"][data-pc="#a78bfa"]').click();
