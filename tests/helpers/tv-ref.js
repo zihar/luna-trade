@@ -139,4 +139,57 @@ function ichimoku(bars, c, b, s, disp) {
   };
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku };
+/** pine_sar — referensi ta.sar dari manual Pine v5 (bar_index 0 = na). */
+function sar(bars, start, inc, max) {
+  const out = bars.map(() => null);
+  let result, maxMin, acc, isBelow;
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i];
+    let first = false;
+    if (i === 1) {
+      if (b.c > bars[0].c) { isBelow = true; maxMin = b.h; result = bars[0].l; }
+      else { isBelow = false; maxMin = b.l; result = bars[0].h; }
+      first = true; acc = start;
+    }
+    result = result + acc * (maxMin - result);
+    if (isBelow) {
+      if (result > b.l) { first = true; isBelow = false; result = Math.max(b.h, maxMin); maxMin = b.l; acc = start; }
+    } else if (result < b.h) { first = true; isBelow = true; result = Math.min(b.l, maxMin); maxMin = b.h; acc = start; }
+    if (!first) {
+      if (isBelow) { if (b.h > maxMin) { maxMin = b.h; acc = Math.min(acc + inc, max); } }
+      else if (b.l < maxMin) { maxMin = b.l; acc = Math.min(acc + inc, max); }
+    }
+    if (isBelow) { result = Math.min(result, bars[i - 1].l); if (i > 1) result = Math.min(result, bars[i - 2].l); }
+    else { result = Math.max(result, bars[i - 1].h); if (i > 1) result = Math.max(result, bars[i - 2].h); }
+    out[i] = result;
+  }
+  return out;
+}
+
+/** CCI TV: hlc3, (src − sma)/(0.015·mean abs dev). */
+function cci(bars, n) {
+  const src = bars.map((b) => (b.h + b.l + b.c) / 3);
+  return src.map((v, i) => {
+    if (i < n - 1) return null;
+    const w = src.slice(i - n + 1, i + 1), m = w.reduce((a, x) => a + x, 0) / n;
+    const dev = w.reduce((a, x) => a + Math.abs(x - m), 0) / n;
+    return dev === 0 ? null : (v - m) / (0.015 * dev);
+  });
+}
+
+/** Williams %R TV: −100..0. */
+function wr(bars, n) {
+  return bars.map((b, i) => {
+    if (i < n - 1) return null;
+    const w = bars.slice(i - n + 1, i + 1), hh = Math.max(...w.map((x) => x.h)), ll = Math.min(...w.map((x) => x.l));
+    return hh === ll ? null : (100 * (b.c - hh)) / (hh - ll);
+  });
+}
+
+/** OBV TV: kumulatif sign(Δclose)·volume, bar pertama 0. */
+function obv(bars) {
+  let s = 0;
+  return bars.map((b, i) => (i === 0 ? 0 : (s += Math.sign(b.c - bars[i - 1].c) * b.v)));
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku, sar, cci, wr, obv };
