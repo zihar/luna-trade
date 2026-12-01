@@ -18,8 +18,11 @@ const IND_DEFS=[
       {label:'Short', def:12, min:1, max:400, step:1},
       {label:'Long',  def:26, min:1, max:400, step:1},
       {label:'Signal',def:9,  min:1, max:400, step:1}]}},
-  {name:'RSI',  label:'RSI',                        desc:'Momentum oscillator 0–100', overlay:false,
-    params:{kind:'list', label:'Period', def:[6,12,24], min:1, max:400, step:1}},
+  // ver 2: RSI versi TradingView (js/ind-tv.js) — param [Length, MA Length], bukan list 3 periode.
+  {name:'RSI',  label:'RSI — Relative Strength Index', desc:'Momentum oscillator 0–100 (Wilder)', overlay:false, ver:2,
+    params:{kind:'fixed', fields:[
+      {label:'Length',    def:14, min:1, max:400, step:1},
+      {label:'MA Length', def:14, min:1, max:400, step:1}]}},
   {name:'QT', label:'QT Fractal — Quarterly Theory', desc:'Quarterly Theory fractal', overlay:true,
     params:{kind:'controls', controls:[
       {type:'select', label:'Level', options:['Auto (by TF)','Session','Daily','Weekly','Monthly'], def:0},
@@ -35,10 +38,14 @@ function defParams(name){ const d=indDef(name); if(!d||!d.params) return null;
   if(d.params.kind==='controls') return d.params.controls.map(c=>c.def);
   return d.params.kind==='list' ? d.params.def.slice() : d.params.fields.map(f=>f.def); }
 function effParams(name){ const p=indParams[name]; return (p&&p.length) ? p.slice() : defParams(name); }
+// `ver` = versi skema param per-indikator (absen = 1). Param tersimpan dari versi lain (mis. RSI
+// lama [6,12,24] sebelum versi TV) tak bermakna di skema baru → dibuang ke default.
+function indVer(name){ const d=indDef(name); return (d&&d.ver)||1; }
 function persistInd(){ try{ localStorage.setItem('br_indicators',
-  JSON.stringify(Object.keys(activeInd).map(n=>({name:n, calcParams:indParams[n]||null, hidden:!!hiddenInd[n]})))); }catch(e){} }
+  JSON.stringify(Object.keys(activeInd).map(n=>({name:n, ver:indVer(n), calcParams:indParams[n]||null, hidden:!!hiddenInd[n]})))); }catch(e){} }
 function savedInd(){ try{ const a=JSON.parse(localStorage.getItem('br_indicators')||'[]'); if(!Array.isArray(a)) return [];
-  return a.map(el=> typeof el==='string' ? {name:el, calcParams:null, hidden:false} : {name:el.name, calcParams:el.calcParams||null, hidden:!!el.hidden}).filter(x=>x&&x.name); }catch(e){ return []; } }
+  return a.map(el=> typeof el==='string' ? {name:el, calcParams:null, hidden:false}
+    : {name:el.name, calcParams:((el.ver||1)===indVer(el.name) && el.calcParams)||null, hidden:!!el.hidden}).filter(x=>x&&x.name); }catch(e){ return []; } }
 function addInd(name){
   const def=indDef(name); if(!def||activeInd[name]) return;
   try{
@@ -118,6 +125,9 @@ function renderIndLegends(){
   positionIndLegends();
   try{ updateIndLegendValues(null); }catch(e){}
   requestAnimationFrame(()=>{ try{ positionIndLegends(); }catch(e){} });
+  // calc KLineCharts tak sinkron: tepat sesudah createIndicator result masih kosong → nilai legend
+  // baru muncul saat crosshair bergerak. Isi ulang begitu hasil siap (TV: nilai langsung tampil).
+  [60,250,800].forEach(ms=>setTimeout(()=>{ try{ updateIndLegendValues(null); }catch(e){} }, ms));
 }
 function positionIndLegends(){
   const wrap=indLegendWrap; if(!wrap) return;
@@ -151,10 +161,10 @@ function updateIndLegendValues(di){
       const row=ind && ind.result ? ind.result[di] : null;
       if(ind && row){
         (ind.figures||[]).forEach(fig=>{
-          if(!fig || fig.key==null) return;
+          if(!fig || fig.key==null || String(fig.key)[0]==='_') return;   // '_' = garis bantu (band) → tanpa nilai
           const raw=row[fig.key]; const num=fmtIndNum(name, raw);
           const isLine=(fig.type==null || fig.type==='line');
-          const col=isLine ? (colors[li%Math.max(1,colors.length)]||'var(--muted)') : 'var(--muted)';
+          const col=fig.legColor || (isLine ? (colors[li%Math.max(1,colors.length)]||'var(--muted)') : 'var(--muted)');
           if(isLine) li++;
           if(num!=null) html+=`<span style="color:${col}">${num}</span>`;
         });
