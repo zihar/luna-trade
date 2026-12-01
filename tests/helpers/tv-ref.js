@@ -210,4 +210,14 @@ function dmi(bars, len, lensig) {
   return { plus, minus, adx: rma(x, lensig).map((v) => (v == null ? null : 100 * v)) };
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi };
+/** BB TV: SMA ± k·σ populasi (ta.stdev biased). */
+function boll(close, n, k) {
+  return close.map((_, i) => {
+    if (i < n - 1) return null;
+    const w = close.slice(i - n + 1, i + 1), m = w.reduce((a, x) => a + x, 0) / n;
+    const sd = Math.sqrt(w.reduce((a, x) => a + (x - m) ** 2, 0) / n);
+    return { mid: m, up: m + k * sd, dn: m - k * sd };
+  });
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
