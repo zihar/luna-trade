@@ -25,7 +25,7 @@ function makeSecondary(slot){
   panel.appendChild(hd); panel.appendChild(cdiv);
 
   const light=document.body.classList.contains('light');
-  const c=klinecharts.init(cdiv,{styles:light?lightStyles:darkStyles, timezone:chartTZ, customApi:{formatDate:chartFormatDate}});
+  const c=klinecharts.init(cdiv,{styles:light?lightStyles:darkStyles, decimalFoldThreshold:12, timezone:chartTZ, customApi:{formatDate:chartFormatDate}});
   try{ c.setStyles({candle:{type:chartType, bar:candleBarCfg()}}); }catch(e){}   // ikut warna & tipe candle kustom user
   fixClickSwallow(c, cdiv);                                                      // drawing bisa pindah ke panel ini → butuh penawar klik-tertelan yg sama
   attachPriceScale(cdiv, c);    // skala harga via scroll di sumbu (sama spt panel utama)

@@ -54,3 +54,28 @@ test('RSI: param tersimpan skema lama [6,12,24] dibuang ke default TV [14,14]', 
   expect(await page.evaluate(() => !!activeInd.RSI)).toBe(true);
   assertNoPageErrors(page);
 });
+
+test('MACD = TradingView: EMA 12/26, signal 9, histogram = MACD − Signal (bukan 2×)', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'MACD');
+  const m = ref.macd(bars.map((b) => b.c), 12, 26, 9);
+  expectSeries(result, 'macd', m.macd, 9);
+  expectSeries(result, 'signal', m.signal, 9);
+  expectSeries(result, 'hist', m.hist, 9);
+  // warna histogram 4 kondisi ala TV
+  expect(await page.evaluate(() => [tviHistColor(1, 0.5), tviHistColor(0.5, 1), tviHistColor(-0.5, -1), tviHistColor(-1, -0.5)]))
+    .toEqual(['#26A69A', '#B2DFDB', '#FFCDD2', '#FF5252']);
+  // legend: nilai bersatuan harga → presisi instrumen (bukan 2 desimal → "0.00")
+  await expect(page.locator('.ind-leg[data-leg="MACD"] .ind-leg-vals span').first()).not.toHaveText(/^-?0\.00$/);
+  assertNoPageErrors(page);
+});
+
+test('sumbu osilator tak melipat nol (TV menulis 0.00024, bukan "0.0(3)24")', async ({ page }) => {
+  await gotoApp(page);
+  // ambang hanya ada di store internal (tak ada getter publik di 9.8.10) → cari lewat properti chart.
+  const th = await page.evaluate(() => {
+    for (const k of Object.keys(chart)) { const v = chart[k]; if (v && typeof v.getDecimalFoldThreshold === 'function') return v.getDecimalFoldThreshold(); }
+    return null;
+  });
+  expect(th).toBeGreaterThan(8);
+});

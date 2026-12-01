@@ -13,11 +13,12 @@ const IND_DEFS=[
       {label:'StdDev', def:2,  min:0.1, max:10, step:0.1}]}},
   {name:'VOL',  label:'VOL — Volume',              desc:'Traded volume per bar', overlay:false,
     params:{kind:'list', label:'Period', def:[5,10,20], min:1, max:400, step:1}},
-  {name:'MACD', label:'MACD',                      desc:'Momentum: MA convergence', overlay:false,
+  // MACD versi TradingView (js/ind-tv.js): histogram = MACD − Signal, 4 warna.
+  {name:'MACD', label:'MACD — Moving Average Convergence Divergence', desc:'Momentum: EMA 12/26, signal 9', overlay:false, priceUnits:true,
     params:{kind:'fixed', fields:[
-      {label:'Short', def:12, min:1, max:400, step:1},
-      {label:'Long',  def:26, min:1, max:400, step:1},
-      {label:'Signal',def:9,  min:1, max:400, step:1}]}},
+      {label:'Fast Length',      def:12, min:1, max:400, step:1},
+      {label:'Slow Length',      def:26, min:1, max:400, step:1},
+      {label:'Signal Smoothing', def:9,  min:1, max:400, step:1}]}},
   // ver 2: RSI versi TradingView (js/ind-tv.js) — param [Length, MA Length], bukan list 3 periode.
   {name:'RSI',  label:'RSI — Relative Strength Index', desc:'Momentum oscillator 0–100 (Wilder)', overlay:false, ver:2,
     params:{kind:'fixed', fields:[
@@ -147,7 +148,7 @@ function lastBarIndex(){ try{ const dl=chart.getDataList(); return dl.length?dl.
 function indLineColors(){ try{ const s=chart.getStyles(); const l=s&&s.indicator&&s.indicator.lines;
   return Array.isArray(l)? l.map(x=>x&&x.color).filter(Boolean) : []; }catch(e){ return []; } }
 function fmtIndNum(name,v){ if(v==null||!isFinite(v)) return null;
-  const d=indDef(name); const dec=(d&&d.overlay)?decimalsFor(inst):2; return (+v).toFixed(dec); }
+  const d=indDef(name); const dec=(d&&(d.overlay||d.priceUnits))?decimalsFor(inst):2; return (+v).toFixed(dec); }   // priceUnits: osilator bersatuan harga (MACD/ATR)
 function updateIndLegendValues(di){
   const wrap=indLegendWrap; if(!wrap) return;
   if(di==null) di=lastBarIndex(); if(di==null) return;
