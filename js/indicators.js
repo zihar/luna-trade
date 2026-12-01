@@ -39,6 +39,11 @@ const IND_DEFS=[
       {label:'%K Length',    def:14, min:1, max:400, step:1},
       {label:'%K Smoothing', def:1,  min:1, max:400, step:1},
       {label:'%D Smoothing', def:3,  min:1, max:400, step:1}]}},
+  // ATR versi TradingView (js/ind-tv.js).
+  {name:'ATR', label:'ATR — Average True Range', desc:'Volatility: smoothed true range', overlay:false, priceUnits:true, legParams:true,
+    params:{kind:'controls', controls:[
+      {type:'number', label:'Length', def:14, min:1, max:400, step:1},
+      {type:'select', label:'Smoothing', options:['RMA','SMA','EMA','WMA'], def:0}]}},
   {name:'QT', label:'QT Fractal — Quarterly Theory', desc:'Quarterly Theory fractal', overlay:true,
     params:{kind:'controls', controls:[
       {type:'select', label:'Level', options:['Auto (by TF)','Session','Daily','Weekly','Monthly'], def:0},
@@ -108,7 +113,11 @@ function ensureIndLegendWrap(){
 function indLegPaneId(name){ return activeInd[name]; }   // 'candle_pane' utk overlay; id sub-pane utk osilator
 function legParamsText(name){ const p=effParams(name); const d=indDef(name);
   if(!p||!p.length) return '';
-  if(d.params && d.params.kind==='controls') return '';   // QT: params non-numerik → tak ditampilkan
+  if(d.params && d.params.kind==='controls'){
+    // default: params non-numerik (QT) tak ditampilkan. legParams:true → tampil ala TV ("ATR 14 RMA").
+    if(!d.legParams) return '';
+    return d.params.controls.map((c,i)=> c.type==='select' ? c.options[p[i]] : c.type==='bool' ? null : p[i]).filter(x=>x!=null).join(' ');
+  }
   return p.join(' '); }
 function renderIndLegends(){
   const wrap=ensureIndLegendWrap(); if(!wrap) return;
