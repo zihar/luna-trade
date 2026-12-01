@@ -9,6 +9,12 @@
 #
 # Gerbangnya: check wajib pada SHA `main` harus `success`. Bisa dipaksa lewat input `force`, tapi
 # pemaksaannya tercatat di step summary — bukan bypass diam-diam.
+#
+# Sejak 2026-12-01 check wajib itu DIJALANKAN DI SINI (job `go` + suite e2e PENUH 3 shard + `E2E gate`),
+# bukan di tiap push ke main — suite penuh cukup sekali per go-live. Nama job sengaja SAMA dengan
+# scripts/required-checks.txt: check-run job workflow_dispatch menempel di `github.sha` (= SHA main
+# saat tombol ditekan), jadi langkah "Periksa check wajib" di bawah membacanya apa adanya. Semua job
+# checkout `github.sha` → yang diuji = yang dirilis walau main bergerak selagi workflow jalan.
 name: Release
 
 on:
@@ -29,21 +35,90 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Promosikan main → release
+  # ---- check wajib (nama = scripts/required-checks.txt) — dijalankan atas github.sha ----------
+  go:
+    name: Go — build, vet, test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
+
+  # Suite e2e PENUH dibagi 3 runner (alasan pembagian: komentar job e2e di ci.yml).
+  e2e:
+    name: E2E hermetik ${{ matrix.shard }}/3
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=hermetic --shard=${{ matrix.shard }}/3
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-shard${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  e2e-gate:
+    name: E2E gate
+    needs: [e2e]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          hasil="${{ needs.e2e.result }}"
+          [ "$hasil" = success ] && echo "suite penuh lulus" || { echo "e2e: $hasil"; exit 1; }
+
+  release:
+    name: Promosikan main → release
+    # always(): tetap jalan walau check di atas merah — langkah "Periksa check wajib" yang memutuskan
+    # (dan bisa di-force). Bukan `needs`-gate biasa supaya jalur force tetap ada.
+    needs: [go, e2e-gate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Hanya dari main
+        run: |
+          # check-run & push memakai github.sha → dispatch dari branch lain akan merilis branch itu.
+          [ "${{ github.ref }}" = "refs/heads/main" ] || { echo "Release hanya boleh dijalankan dari main (ref: ${{ github.ref }})." >&2; exit 1; }
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
           fetch-depth: 0   # butuh riwayat untuk daftar commit release..main
 
       - id: sha
         run: |
           set -euo pipefail
-          # SHA dipatok SEKALI di sini dan dipakai untuk periksa-check MAUPUN push. Kalau `main`
-          # bergerak selagi workflow jalan, yang dirilis tetap commit yang check-nya diperiksa.
+          # SHA dipatok = github.sha (SHA main saat tombol ditekan) — SAMA dengan yang diuji job di
+          # atas & tempat check-run-nya menempel. Kalau `main` bergerak selagi workflow jalan, yang
+          # dirilis tetap commit yang diuji.
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Periksa check wajib pada SHA main

@@ -24,7 +24,7 @@ masalah yang sudah terjadi: branch lama mengendap → main jalan → konflik men
 6. **Branch dari & PR ke `main`.** Pola nama: `zihar/zihar/<tipe>/<slug>`
    (`feat` / `fix` / `chore` / `docs`). Commit conventional (Indonesian) + trailer
    `Co-Authored-By`. **Merge lewat `scripts/merge-pr.sh <n>`**, bukan `gh pr merge` langsung.
-8. **Jangan merge sebelum CI hijau — termasuk check yang masih pending.** Branch protection GitHub
+8. **Jangan merge sebelum CI hijau — termasuk check yang masih pending.** (CI aktif lagi sejak 2026-12-01.) Branch protection GitHub
    tak bisa dipasang di repo private tanpa GitHub Pro (`/branches/main/protection` & `/rulesets`
    sama-sama balas 403), jadi platform hanya memberi tahu, tak menahan. `scripts/merge-pr.sh`
    menolak PR yang checknya merah/pending dan PR yang **ketinggalan dari main** — yang kedua bukan
@@ -42,14 +42,15 @@ masalah yang sudah terjadi: branch lama mengendap → main jalan → konflik men
 **Merge ke `main` TIDAK lagi berarti sampai ke pengguna.** Yang di-deploy EC2 adalah ref
 `release`; `main` adalah "sudah diterima, belum dirilis".
 
-- **Go-live:** GitHub → Actions → **Release** → *Run workflow*. Ia memeriksa check wajib
-  (`scripts/required-checks.txt`) pada SHA `main`, menolak kalau belum hijau (bisa dipaksa
-  lewat input `force`, tercatat di summary), lalu `git push origin main:release` **tanpa
-  `-f`**. EC2 menariknya ≤1 menit.
-- **Karena itu CI punya dua kedalaman:** PR = `go` + **smoke** (~1 mnt); push ke `main` =
-  suite penuh 3 shard (~5 mnt) — **itulah gerbang rilis**. Konsekuensi yang diterima: PR
-  yang menyentuh drawing/chart baru diverifikasi penuh SESUDAH merge. Aman karena `main`
-  merah tak sampai ke pengguna.
+- **Go-live:** GitHub → Actions → **Release** → *Run workflow* (dari `main`). Ia **menjalankan
+  sendiri** `go test` + **suite e2e penuh 3 shard** atas SHA `main` itu (check wajib
+  `scripts/required-checks.txt`), menolak kalau belum hijau (bisa dipaksa lewat input `force`,
+  tercatat di summary), lalu `git push origin <sha>:release` **tanpa `-f`**. EC2 menariknya ≤1 menit.
+  Rilis jadi makan ±10–15 mnt (suite penuh) — sengaja: suite penuh cukup sekali per go-live.
+- **Karena itu verifikasi punya dua kedalaman:** PR = `go` + **spec terdampak**
+  (`scripts/test-affected.js`); **Release = suite penuh** — itulah gerbang rilis. Push ke `main`
+  tak menjalankan apa pun. Konsekuensi yang diterima: regresi di luar peta kategori baru
+  ketahuan saat Release; aman karena `main` tak sampai ke pengguna sebelum Release hijau.
 - **Rollback:** `git push -f origin <sha>:release`.
 - Rancangan + jebakan self-update skrip deploy:
   `docs/superpowers/specs/2026-07-29-release-gate-manual-deploy-design.md`.
@@ -68,21 +69,22 @@ di atas.
 
 ## Verifikasi
 
-> **CI GitHub dimatikan sejak 2026-11-10** (`gh workflow disable CI`; daftar `scripts/required-checks.txt`
-> kosong). Aturan 8 & bagian "dua kedalaman CI" di bawah/atas hanya berlaku bila CI dinyalakan lagi.
-> Selama mati, verifikasi **lokal** adalah satu-satunya gerbang — ikuti aturan ini:
+> **CI dinyalakan lagi 2026-12-01** (sempat mati 2026-11-10 s/d 2026-12-01). PR = `go` + spec yang
+> **terdampak diff**; **suite penuh 3 shard dijalankan workflow Release** sebelum go-live (bukan tiap push).
+> Check wajib: `scripts/required-checks.txt`.
 
-- **Tes wajib sebelum push, kedalamannya ikut ukuran tugas:**
-  - **Tugas kecil** (satu fitur/fix terbatas, satu-dua modul): jalankan **tes terkait saja** —
-    spec yang menyentuh area itu (`npx playwright test tests/smoke/<file> --project=hermetic`,
-    `go test -run <Nama> .`) + `tests/smoke/module-hygiene.spec.js` bila menambah/menggeser file JS.
-    Tambahkan tes baru untuk perilaku baru. Jangan jalankan suite penuh.
-  - **Perubahan besar** (menyentuh banyak modul, alur inti chart/replay/order, refactor/pemecahan
-    file, skema data/API, atau mengubah helper bersama): jalankan **tes menyeluruh** —
-    seluruh smoke (`npx playwright test tests/smoke --project=hermetic`) + `go test ./...`, dan
-    suite penuh (`--project=hermetic`, ~7 mnt; pakai `timeout` Bash maksimal) bila menyentuh
-    drawing/chart.
-  - Ragu kecil atau besar? Anggap besar. Laporkan di PR tes mana yang dijalankan & hasilnya.
+- **Tes sebelum push = spec terdampak saja:** `npm run test:affected` (= `node scripts/test-affected.js`).
+  Skrip membaca `git diff origin/main` + perubahan lokal, lalu memilih spec lewat **peta kategori
+  `tests/areas.js`** (indicator, drawing, drawObjects, drawModal, drawPosition, drawAlert, chart,
+  replay, trading, sharedModal, shell). Penjaga integritas modul selalu ikut. File inti (`util.js`,
+  `state.js`, `render.js`, `chart-init.js`, `index.html`, …) atau file yang tak terpetakan → suite penuh.
+  - PR bertumpuk: `node scripts/test-affected.js --base <branch-induk>`; `--list` = cetak daftar saja.
+  - **Jangan** jalankan suite penuh lokal untuk PR biasa — itu tugas workflow Release.
+    Kalau Release merah, perbaiki di PR baru lalu jalankan Release lagi.
+  - Menambah file JS/CSS atau spec baru → daftarkan di `tests/areas.js`
+    (`tests/smoke/test-areas.spec.js` gagal bila ada yang tak terpetakan).
+  - Tambahkan tes baru untuk perilaku baru; Go: `go test -run <Nama> .` (CI menjalankan `go test ./...`).
+  - Laporkan di PR spec mana yang dijalankan & hasilnya.
 
 - **E2E UI (Playwright)** — `npm test` (hermetik: stub semua `/api` + fixture candle, tak
   butuh `.env`/OANDA/binary Go). Drawing tergarap penuh atas `TOOL_SPEC`; menambah tool
@@ -90,10 +92,6 @@ di atas.
   menambah test — ada 4 jebakan canvas yang sudah ditangani helper (jeda klik ~400ms,
   sumbu harga di dalam `#chart`, titik overlay tak selalu di atas bentuknya, jumlah titik
   mengembang setelah objek jadi). Temuan yang masih merah: `docs/e2e-drawing-findings.md`.
-- **Sebelum push, cukup smoke:** `npx playwright test tests/smoke --project=hermetic`
-  (**59 test / 12 file, ~1,6 menit lokal** — diukur 2026-08-10; angka lama "22 test, ~40s" sudah
-  ketinggalan) — itu juga yang dijalankan CI di PR. Suite penuh (408 test / 33 file) diserahkan ke
-  CI saat push ke `main`; jangan bakar 5–7 menit lokal untuk sesuatu yang sudah otomatis.
 - Sisanya verifikasi manual via browser. Server lokal:
   `PORT=8765 ./luna-trade` (butuh `.env`: `OANDA_TOKEN`, dll). Serve dari disk (no-cache),
   jadi edit `index.html` langsung tampil saat reload.
