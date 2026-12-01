@@ -125,3 +125,96 @@ function tviRegisterMacd(){
   });
 }
 tviRegisterMacd();
+
+// --- VWAP (TV "Volume Weighted Average Price") --------------------------------------------
+// calcParams: [anchor, source, band1 on, mult1, band2 on, mult2, band3 on, mult3].
+// TV default: anchor Session, source hlc3, Band #1 ×1 aktif (#2 ×2, #3 ×3 mati), "Hide VWAP on
+// 1D or Above". Sesi FX (OANDA di TV) = 17:00 New York → hari dagang = tanggal NY dari t+7 jam.
+const TVI_VWAP_ANCHORS = ['Session','Week','Month','Quarter','Year'];
+const TVI_SOURCES = ['close','hl2','hlc3','ohlc4'];
+const TVI_VWAP_COLOR = '#2962FF';
+const TVI_VWAP_BANDS = [
+  { line:'#4CAF50', fill:'rgba(76,175,80,0.06)' },
+  { line:'#808000', fill:'rgba(128,128,0,0.06)' },
+  { line:'#00897B', fill:'rgba(0,137,123,0.06)' },
+];
+function tviSrc(k, src){
+  return src==='close' ? k.close : src==='hl2' ? (k.high+k.low)/2
+    : src==='ohlc4' ? (k.open+k.high+k.low+k.close)/4 : (k.high+k.low+k.close)/3;
+}
+// kunci periode anchor: berubah = VWAP di-reset.
+function tviAnchorKey(ts, anchor){
+  const p = nyParts(ts + 7*3600000);           // 17:00 NY → 00:00 hari dagang berikutnya
+  if(anchor==='Week'){                          // minggu dagang mulai Senin (sesi Minggu 17:00)
+    const back = (p.dow + 5) % 7;               // dow 1=Min..7=Sab → jarak ke Senin
+    const mon = nyParts(Date.UTC(p.y, p.mo-1, p.d) - back*MS_DAY + 12*3600000);
+    return mon.y*10000 + mon.mo*100 + mon.d;
+  }
+  if(anchor==='Month') return p.y*100 + p.mo;
+  if(anchor==='Quarter') return p.y*10 + Math.ceil(p.mo/3);
+  if(anchor==='Year') return p.y;
+  return p.y*10000 + p.mo*100 + p.d;            // Session = hari dagang
+}
+// ta.vwap(src, anchor, 1): vwap & stdev = √(Σv·x²/Σv − vwap²).
+function tviVwap(dataList, anchor, src){
+  const vwap = [], sd = []; let key = null, sv = 0, svx = 0, svx2 = 0;
+  for(const k of dataList){
+    const kk = tviAnchorKey(k.timestamp, anchor);
+    if(kk !== key){ key = kk; sv = svx = svx2 = 0; }
+    const x = tviSrc(k, src), v = +k.volume || 0;
+    sv += v; svx += v*x; svx2 += v*x*x;
+    if(sv > 0){ const m = svx/sv; vwap.push(m); sd.push(Math.sqrt(Math.max(svx2/sv - m*m, 0))); }
+    else { vwap.push(null); sd.push(null); }
+  }
+  return { vwap, sd };
+}
+function tviRegisterVwap(){
+  const band = (i, side) => ({ key:(side>0?'up':'dn')+(i+1), title:(side>0?'Upper':'Lower')+' #'+(i+1)+': ', type:'line',
+    styles: tviSolid(TVI_VWAP_BANDS[i].line), legColor: TVI_VWAP_BANDS[i].line });
+  klinecharts.registerIndicator({
+    name: 'VWAP', shortName: 'VWAP', series: 'price', shouldOhlc: true,
+    calcParams: [0, 2, 1, 1, 0, 2, 0, 3],
+    figures: [
+      { key:'vwap', title:'VWAP: ', type:'line', styles: tviSolid(TVI_VWAP_COLOR), legColor: TVI_VWAP_COLOR },
+      band(0,1), band(0,-1), band(1,1), band(1,-1), band(2,1), band(2,-1),
+    ],
+    calc: (dataList, indicator) => {
+      const cp = indicator.calcParams;
+      const anchor = TVI_VWAP_ANCHORS[cp[0]] || 'Session', src = TVI_SOURCES[cp[1]] || 'hlc3';
+      // TV "Hide VWAP on 1D or Above" (default aktif) — VWAP intraday tak bermakna di TF harian+.
+      if(anchor==='Session' && tfSeconds(currentTF) >= 86400) return dataList.map(()=>({}));
+      const { vwap, sd } = tviVwap(dataList, anchor, src);
+      return dataList.map((_,i)=>{
+        const m = vwap[i]; if(m==null) return {};
+        const r = { vwap: m };
+        for(let b=0;b<3;b++){ if(!cp[2+b*2]) continue; const k = cp[3+b*2] * sd[i]; r['up'+(b+1)] = m + k; r['dn'+(b+1)] = m - k; }
+        return r;
+      });
+    },
+    draw: ({ ctx, indicator, visibleRange, xAxis, yAxis }) => {
+      const res = indicator.result || [];
+      for(let b=0;b<3;b++){
+        const up = 'up'+(b+1), dn = 'dn'+(b+1);
+        ctx.save(); ctx.fillStyle = TVI_VWAP_BANDS[b].fill;
+        let seg = [];
+        const flush = () => {
+          if(seg.length > 1){
+            ctx.beginPath();
+            seg.forEach((p,j)=> j ? ctx.lineTo(p.x, p.yu) : ctx.moveTo(p.x, p.yu));
+            for(let j=seg.length-1;j>=0;j--) ctx.lineTo(seg[j].x, seg[j].yd);
+            ctx.closePath(); ctx.fill();
+          }
+          seg = [];
+        };
+        for(let i=visibleRange.from;i<visibleRange.to;i++){
+          const r = res[i];
+          if(!r || r[up]==null || r[dn]==null){ flush(); continue; }
+          seg.push({ x:xAxis.convertToPixel(i), yu:yAxis.convertToPixel(r[up]), yd:yAxis.convertToPixel(r[dn]) });
+        }
+        flush(); ctx.restore();
+      }
+      return false;
+    },
+  });
+}
+tviRegisterVwap();
