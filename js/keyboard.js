@@ -40,6 +40,11 @@ const openIntervalDialog=(function(){
   return function(seed){ input.value=seed||''; ov.classList.add('show'); update();
     input.focus(); const n=input.value.length; try{ input.setSelectionRange(n,n); }catch(_){} };
 })();
+// Geser chart n bar (n>0 = ke kanan/bar lebih baru, n<0 = ke kiri/lebih lama) — ←/→ ala TV.
+function panChartBars(n){
+  try{ const bs=chart.getBarSpace(); const w=(bs&&typeof bs==='object')?bs.bar:bs;
+    if(w>0) chart.scrollByDistance(-n*w); }catch(_){}
+}
 window.addEventListener('keydown',e=>{
   if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
   // shortcut drawing ala TradingView — Alt+huruf (Mac ⌥). Pakai e.code (fisik) agar OS/layout-independent.
@@ -74,9 +79,18 @@ window.addEventListener('keydown',e=>{
       return;
     }
   }
-  if(e.key==='ArrowRight'){e.preventDefault();step(1)}
-  else if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}
-  else if(e.key===' '){e.preventDefault();togglePlay()}
+  // Panah ala TradingView (diverifikasi di TV 2026-12-01): ←/→ = GESER chart 1 bar, bukan replay.
+  // Replay dikendalikan Shift+→ (maju) / Shift+↓ (play/pause) — HANYA saat sudah di mode Replay;
+  // di luar replay keduanya tak berbuat apa-apa (TV tak punya hotkey MASUK replay, cuma tombol).
+  // Tambahan Luna (TV tak punya): Shift+← mundur 1 bar, Space = play/pause di dalam replay.
+  const plainNav = !e.ctrlKey && !e.metaKey && !e.altKey;
+  if(plainNav && e.shiftKey && (e.key==='ArrowRight'||e.key==='ArrowLeft'||e.key==='ArrowDown')){
+    if(!replayMode) return;
+    e.preventDefault();
+    if(e.key==='ArrowRight') step(1); else if(e.key==='ArrowLeft') step(-1); else togglePlay();
+  }
+  else if(plainNav && (e.key==='ArrowRight'||e.key==='ArrowLeft')){ e.preventDefault(); panChartBars(e.key==='ArrowRight'?1:-1); }
+  else if(e.key===' '){ e.preventDefault(); if(replayMode) togglePlay(); }
   else if((e.key==='Delete'||e.key==='Backspace') && msCount()>1){ e.preventDefault(); msDeleteSelected(); }   // js/draw-multi-select.js
   else if(e.key==='Delete'||e.key==='Backspace'){ const id=selectedId||hoverId; if(id){ e.preventDefault(); if(blockedByLock(id)) return; try{chart.removeOverlay(id);}catch(_){} } }
   else if(e.key==='Escape'){ clearMeasure();

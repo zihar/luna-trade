@@ -6,9 +6,10 @@
 const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
 
-/** Masuk Bar Replay lewat jalur UI nyata: ArrowRight → step(1) (js/keyboard.js). */
+/** Masuk Bar Replay lewat step(1) — sama dgn tombol Next pill. Tak ada hotkey MASUK replay (ala TV:
+ *  ←/→ = geser chart; Shift+→/← hanya aktif di dalam replay, js/keyboard.js). */
 async function enterReplay(page) {
-  await page.keyboard.press('ArrowRight');
+  await page.evaluate(() => step(1));
   await page.waitForFunction(() => typeof replayMode !== 'undefined' && replayMode === true);
 }
 

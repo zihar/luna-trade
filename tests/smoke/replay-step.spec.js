@@ -13,9 +13,10 @@
 const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
 
-/** Masuk Bar Replay lewat jalur UI nyata: ArrowRight → step(1) (js/keyboard.js). */
+/** Masuk Bar Replay lewat step(1) — sama dgn tombol Next pill. Tak ada hotkey MASUK replay (ala TV:
+ *  ←/→ = geser chart; Shift+→/← hanya aktif di dalam replay, js/keyboard.js). */
 async function enterReplay(page) {
-  await page.keyboard.press('ArrowRight');
+  await page.evaluate(() => step(1));
   await page.waitForFunction(() => typeof replayMode !== 'undefined' && replayMode === true);
 }
 
@@ -24,7 +25,7 @@ test('replay: Prev memundurkan cursor satu bar tanpa error', async ({ page }) =>
   await enterReplay(page);
 
   // Maju dua bar dulu supaya ada ruang mundur (Prev no-op di bar pertama data).
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(300);
 
   const arr = await page.evaluate(() => tfData[currentTF].map((b) => b.timestamp));
@@ -37,7 +38,7 @@ test('replay: Prev memundurkan cursor satu bar tanpa error', async ({ page }) =>
   });
   expect(idxSebelum, 'butuh minimal 1 bar di kiri untuk bisa mundur').toBeGreaterThan(0);
 
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
   await page.waitForTimeout(300);
 
   const sesudah = await page.evaluate(() => T);
@@ -53,13 +54,13 @@ test('replay: Prev memundurkan cursor satu bar tanpa error', async ({ page }) =>
 test('replay: Prev lalu Next kembali ke cursor semula', async ({ page }) => {
   await gotoApp(page);
   await enterReplay(page);
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(300);
 
   const awal = await page.evaluate(() => T);
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
   await page.waitForTimeout(300);
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(300);
 
   expect(await page.evaluate(() => T), 'bolak-balik satu bar harus idempoten').toBe(awal);

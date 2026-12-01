@@ -11,16 +11,17 @@
 
 const SHORTCUT_SECTIONS = [
   { title: 'Chart', rows: [
+    ['Move chart 1 bar', [['←'], ['→']]],
     ['Change interval', [['1–9']]],
     ['Symbol search', [['A–Z'], ['/']]],
     ['Zoom price scale', [['Shift', 'Wheel']]],
     ['Quick measure', [['Shift', 'Drag']]],
     ['Keyboard shortcuts', [['?'], ['Mod', '/']]],
   ]},
-  { title: 'Bar Replay', rows: [
-    ['Next bar', [['→']]],
-    ['Previous bar', [['←']]],
-    ['Play / Pause', [['Space']]],
+  { title: 'Bar Replay (while replaying)', rows: [
+    ['Next bar', [['Shift', '→']]],
+    ['Previous bar', [['Shift', '←']]],
+    ['Play / Pause', [['Shift', '↓'], ['Space']]],
   ]},
   { title: 'Drawings', rows: [
     ['Undo', [['Mod', 'Z']]],
