@@ -35,7 +35,8 @@ const DRAW_SMOKE = [
   'fib-extension', 'fib-levels-modal', 'group-hotkey', 'groups', 'keep-drawing', 'line-text', 'lock-drawing',
   'marquee', 'measure', 'multi-copy', 'multi-select', 'nested-groups', 'object-tree-dnd', 'object-tree',
   'objtree-other-symbols', 'objtree-search', 'path-tool', 'position-inputs', 'position-sltp-input',
-  'position-style', 'shape-fill-text', 'text-pane', 'alert-modal', 'keyboard-nav',
+  'position-style', 'shape-fill-text', 'text-pane', 'alert-modal', 'keyboard-nav', 'arrow-nudge',
+  'nav-hotkeys', 'alt-hotkeys',
 ].map((n) => `tests/smoke/${n}.spec.js`);
 
 const AREAS = {
