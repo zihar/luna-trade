@@ -383,22 +383,27 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ cancelDrawModal()
 // ===================== tab Visibility (Visibility on intervals, TradingView riset R6) =====================
 // Satu baris per satuan TF Luna: checkbox · "dari" · slider dua ujung · "sampai". Baris TV Ticks/Seconds/
 // Ranges tak ada (Luna tak punya TF itu). Tiap perubahan menulis aturan UTUH (setDrawTfVisRanges).
-function tfVisPaneHTML(o){
-  const v=objTfVis[o.id]||tfVisFull();
-  const rows=TF_VIS_ROWS.map(([k,label,lo,hi])=>{ const r=v[k], on=!!r, a=on?r[0]:lo, b=on?r[1]:hi;
+function tfVisPaneHTML(o){ return `<div class="dm-pane" data-pane="vis">${tfVisRowsHTML(objTfVis[o.id])}</div>`; }
+// baris-baris Visibility (dipakai juga editor indikator, js/indicators.js). v null = semua TF.
+function tfVisRowsHTML(v){
+  v=v||tfVisFull();
+  return TF_VIS_ROWS.map(([k,label,lo,hi])=>{ const r=v[k], on=!!r, a=on?r[0]:lo, b=on?r[1]:hi;
     return `<div class="tv-row${on?'':' off'}" data-u="${k}" data-lo="${lo}" data-hi="${hi}">`
       +`<label class="tv-lbl"><input type="checkbox" class="tv-on"${on?' checked':''}> ${label}</label>`
       +`<input type="number" class="tv-from" min="${lo}" max="${hi}" value="${a}" aria-label="${label} from">`
       +`<div class="tv-slider"><input type="range" class="tv-a" min="${lo}" max="${hi}" value="${a}" aria-label="${label} from"><input type="range" class="tv-b" min="${lo}" max="${hi}" value="${b}" aria-label="${label} to"></div>`
       +`<input type="number" class="tv-to" min="${lo}" max="${hi}" value="${b}" aria-label="${label} to"></div>`; }).join('');
-  return `<div class="dm-pane" data-pane="vis">${rows}</div>`;
 }
 function wireTfVisPane(panel, o){
   const pane=panel.querySelector('.dm-pane[data-pane="vis"]'); if(!pane) return;
+  wireTfVisRows(pane, v=>setDrawTfVisRanges(o.id, v));
+}
+// onWrite(v) menerima aturan UTUH {m:[a,b]|null, …} tiap kali baris berubah.
+function wireTfVisRows(pane, onWrite){
   const write=()=>{ const v={};
     pane.querySelectorAll('.tv-row').forEach(row=>{ const k=row.dataset.u;
       v[k]=row.querySelector('.tv-on').checked ? [+row.querySelector('.tv-from').value, +row.querySelector('.tv-to').value] : null; });
-    setDrawTfVisRanges(o.id, v); };
+    onWrite(v); };
   pane.querySelectorAll('.tv-row').forEach(row=>{
     const lo=+row.dataset.lo, hi=+row.dataset.hi, on=row.querySelector('.tv-on');
     const f=row.querySelector('.tv-from'), t=row.querySelector('.tv-to'), a=row.querySelector('.tv-a'), b=row.querySelector('.tv-b');

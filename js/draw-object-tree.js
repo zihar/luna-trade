@@ -29,8 +29,10 @@ function tfUnit(tf){
   return tf==='D'?['d',1] : tf==='W'?['w',1] : tf==='MN'?['mo',1] : null;
 }
 function tfVisFull(){ const r={}; TF_VIS_ROWS.forEach(([k,,lo,hi])=>{ r[k]=[lo,hi]; }); return r; }
-function tfVisible(id, tf){
-  const v=objTfVis[id]; if(!v) return true;
+function tfVisible(id, tf){ return tfVisRuleOk(objTfVis[id], tf); }
+// aturan {m,h,d,w,mo} (normTfVis) berlaku di TF ini? null = semua TF. Dipakai juga indikator (js/indicators.js).
+function tfVisRuleOk(v, tf){
+  if(!v) return true;
   const u=tfUnit(tf||currentTF); if(!u) return true;
   const r=v[u[0]]; return !!r && r[0]<=u[1] && u[1]<=r[1];
 }

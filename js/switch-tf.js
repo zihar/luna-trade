@@ -72,6 +72,7 @@ async function switchTF(tf){
   reanchorFuturePoints(futSnap);                 // petakan ulang ke dataIndex TF baru
   drawIds.forEach(id=>{ try{ parkOutOfRangeTs(id); }catch(_){} });   // titik timestamp di luar 5000 bar TF ini
   try{ applyDrawsVisibility(); objTreeDirty(); }catch(_){}           // Visibility on intervals (js/draw-object-tree.js)
+  try{ applyIndsVisibility(); }catch(_){}                            // … juga per indikator (tab Visibility, js/indicators.js)
   try{ anchorSyncAll(); }catch(_){}                                  // Text ber-anchor tetap di posisi layar
 }
 

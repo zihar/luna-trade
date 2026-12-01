@@ -117,6 +117,20 @@ function setIndInput(name,id,v){
   applyIndOpts(name);
   try{ renderIndLegends(); }catch(e){}   // teks param legend (Source/tipe MA) ikut berubah
 }
+// tampil = tak di-hide (mata legend) DAN TF aktif lolos aturan Visibility on intervals (tab Visibility).
+function indVisible(name){ return !hiddenInd[name] && tfVisRuleOk(indOpts[name]&&indOpts[name].tfv); }
+function applyIndVisible(name){
+  if(activeInd[name]==null) return;
+  try{ chart.overrideIndicator({name, visible:indVisible(name)}, activeInd[name]); }catch(e){}
+  const el=indLegendWrap && indLegendWrap.querySelector('.ind-leg[data-leg="'+name+'"]');
+  if(el){ el.classList.toggle('hidden', !indVisible(name)); el.classList.toggle('tf-off', !hiddenInd[name] && !indVisible(name)); }
+}
+function applyIndsVisibility(){ Object.keys(activeInd).forEach(applyIndVisible); try{ updateIndLegendValues(null); }catch(e){} }
+function setIndTfVis(name, v){
+  const n=normTfVis(v); const o=indOpts[name]||(indOpts[name]={});
+  if(n) o.tfv=n; else delete o.tfv;
+  applyIndVisible(name); persistInd(); try{ updateIndLegendValues(null); }catch(e){}
+}
 function indStyleOf(name,key){ const o=indOpts[name]; return (o&&o.style&&o.style[key])||null; }
 function indDef(name){ return IND_DEFS.find(d=>d.name===name); }
 function defParams(name){ const d=indDef(name); if(!d||!d.params) return null;
@@ -162,6 +176,7 @@ function setIndStyle(name, key, patch){
 }
 function applyIndOpts(name){
   if(activeInd[name]!=null){ try{ chart.overrideIndicator({name, extendData:indExt(name)}, activeInd[name]); }catch(e){} }
+  applyIndVisible(name);   // Reset bisa menghapus aturan Visibility
   persistInd();
   [0,60,250].forEach(ms=>setTimeout(()=>{ try{ updateIndLegendValues(null); }catch(e){} }, ms));   // calc ulang async
 }
@@ -207,8 +222,8 @@ function renderIndLegends(){
   const wrap=ensureIndLegendWrap(); if(!wrap) return;
   const names=Object.keys(activeInd);
   wrap.innerHTML=names.map(name=>{
-    const d=indDef(name); const hid=!!hiddenInd[name];
-    return `<div class="ind-leg${hid?' hidden':''}" data-leg="${name}">`+
+    const d=indDef(name); const hid=!!hiddenInd[name], off=!hid && !indVisible(name);
+    return `<div class="ind-leg${hid||off?' hidden':''}${off?' tf-off':''}" data-leg="${name}"${off?' title="Hidden on this interval (Visibility settings)"':''}>`+
       `<div class="ind-leg-head">`+
         `<span class="ind-leg-name">${d?(d.short||d.name):name}</span>`+   // short: nama legend ala TV (mis. Stoch)
         `<span class="ind-leg-params">${legParamsText(name)}</span>`+
@@ -263,7 +278,7 @@ function updateIndLegendValues(di){
   const colors=indLineColors();
   wrap.querySelectorAll('.ind-leg').forEach(el=>{
     const name=el.dataset.leg; const box=el.querySelector('.ind-leg-vals'); if(!box) return;
-    if(hiddenInd[name]){ box.innerHTML=''; box.style.display='none'; return; }   // hidden → tanpa nilai live
+    if(!indVisible(name)){ box.innerHTML=''; box.style.display='none'; return; }   // hidden / di luar TF → tanpa nilai live
     let html=''; let li=0;
     try{
       const ind=chart.getIndicatorByPaneId(indLegPaneId(name), name);
@@ -287,15 +302,15 @@ function updateIndLegendValues(di){
 function toggleIndVisible(name){
   if(!activeInd[name]) return;
   hiddenInd[name] = !hiddenInd[name];
-  try{ chart.overrideIndicator({name, visible: !hiddenInd[name]}, indLegPaneId(name)); }catch(e){}
+  try{ chart.overrideIndicator({name, visible: indVisible(name)}, indLegPaneId(name)); }catch(e){}
   persistInd();
   // update baris terkait DI TEMPAT (bukan rebuild innerHTML penuh) → tombol tak berkedip & state hover tak reset
   const el = indLegendWrap && indLegendWrap.querySelector('.ind-leg[data-leg="'+name+'"]');
   if(!el){ renderIndLegends(); return; }
-  const hid=!!hiddenInd[name]; el.classList.toggle('hidden', hid);
+  const hid=!!hiddenInd[name]; el.classList.toggle('hidden', !indVisible(name)); el.classList.toggle('tf-off', !hid && !indVisible(name));
   const eye=el.querySelector('.leg-eye');
   if(eye){ const lbl=hid?'Show':'Hide'; eye.innerHTML=hid?EYEOFF_SVG:EYE_SVG; eye.title=lbl; eye.setAttribute('aria-label',lbl); }
-  if(hid){ const vb=el.querySelector('.ind-leg-vals'); if(vb){ vb.innerHTML=''; vb.style.display='none'; } }
+  if(!indVisible(name)){ const vb=el.querySelector('.ind-leg-vals'); if(vb){ vb.innerHTML=''; vb.style.display='none'; } }
   else updateIndLegendValues(null);
 }
 try{ chart.subscribeAction('onCrosshairChange', d=>{
@@ -329,7 +344,7 @@ function closeIndEditor(){ if(indEditorScrim) indEditorScrim.classList.remove('s
 function ieShell(def,body){
   const name=indEditorName;
   indEditorEl.setAttribute('aria-label',def.label+' settings');
-  const tabs=[def.params?['inputs','Inputs']:null, ['style','Style']].filter(Boolean);
+  const tabs=[def.params?['inputs','Inputs']:null, ['style','Style'], ['vis','Visibility']].filter(Boolean);
   indEditorEl.innerHTML=`<div class="dm-head"><span class="dm-title">${def.label}</span><button class="dm-x" title="Close" aria-label="Close">✕</button></div>`
     +`<div class="dm-tabs">${tabs.map(([k,l])=>`<button class="dm-tab${k===indEditorTab?' on':''}" data-ie-tab="${k}">${l}</button>`).join('')}</div>`
     +`<div class="dm-body">${body}</div><div class="dm-foot"><button class="dm-ghost ie-reset">Reset to default</button><button class="dm-close">Close</button></div>`;
@@ -408,6 +423,12 @@ function ieWireExtras(name){
 }
 function renderIndEditor(){
   const name=indEditorName, def=indDef(name), p=def.params; const cp=(effParams(name)||[]).slice();
+  if(indEditorTab==='vis'){
+    // tab Visibility (TV "Visibility on intervals") — UI & aturan sama dgn objek gambar (js/draw-style-modal.js).
+    ieShell(def, `<div class="dm-pane" data-pane="vis">${tfVisRowsHTML(indOpts[name]&&indOpts[name].tfv)}</div>`);
+    wireTfVisRows(indEditorEl.querySelector('.dm-pane[data-pane="vis"]'), v=>setIndTfVis(name, v));
+    return;
+  }
   if(indEditorTab==='style' || !p){ renderIndStyle(def); return; }
   if(p.kind==='controls'){
     // skema heterogen (select/number/bool) → kelas .ie-ctrl (BUKAN .ie-num) supaya tak kesedot
@@ -503,7 +524,8 @@ function renderIndModalState(){
   });
 }
 savedInd().forEach(s=>{ if(s.calcParams) indParams[s.name]=s.calcParams.slice(); if(s.opts) indOpts[s.name]=s.opts; addInd(s.name);
-  if(s.hidden && activeInd[s.name]){ hiddenInd[s.name]=true; try{ chart.overrideIndicator({name:s.name, visible:false}, activeInd[s.name]); }catch(e){} } });
+  if(s.hidden && activeInd[s.name]) hiddenInd[s.name]=true;
+  if(activeInd[s.name] && !indVisible(s.name)){ try{ chart.overrideIndicator({name:s.name, visible:false}, activeInd[s.name]); }catch(e){} } });
 updateIndBadge(); try{ renderIndLegends(); }catch(e){}   // pulihkan indikator tersimpan (termasuk status hidden)
 (function(){
   const btn=$('#indBtn'), modal=$('#indModal'); if(!btn||!modal) return;
