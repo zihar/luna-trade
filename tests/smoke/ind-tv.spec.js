@@ -173,3 +173,14 @@ test('Parabolic SAR / CCI / Williams %R / OBV = TradingView', async ({ page }) =
   await expect(page.locator('.ind-leg[data-leg="OBV"] .ind-leg-vals span').first()).not.toHaveText(/\./);
   assertNoPageErrors(page);
 });
+
+test('DMI/ADX = TradingView: Wilder 14/14', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'DMI');
+  const w = ref.dmi(bars, 14, 14);
+  expectSeries(result, 'plus', w.plus, 6);
+  expectSeries(result, 'minus', w.minus, 6);
+  expectSeries(result, 'adx', w.adx, 6);
+  await expect(page.locator('.ind-leg[data-leg="DMI"] .ind-leg-vals span')).toHaveCount(3);
+  assertNoPageErrors(page);
+});

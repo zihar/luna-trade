@@ -537,3 +537,39 @@ function tviRegisterObv(){
   });
 }
 tviRegisterObv();
+
+// --- DMI / ADX (TV "Directional Movement Index") ------------------------------------------
+// calcParams: [DI Length 14, ADX Smoothing 14]. Wilder (rma) atas +DM/−DM/TR; TR bar pertama na
+// (ta.tr tanpa handle_na). Bawaan KLC memakai MA sederhana + ADXR → angka beda dari TV.
+const TVI_DMI = { adx:'#F50057', plus:'#2962FF', minus:'#FF6D00' };
+function tviDmi(dl, len, lensig){
+  const up = dl.map((k,i)=> i ? k.high - dl[i-1].high : null);
+  const dn = dl.map((k,i)=> i ? dl[i-1].low - k.low : null);
+  const pdm = up.map((u,i)=> u==null ? null : (u > dn[i] && u > 0 ? u : 0));
+  const mdm = dn.map((d,i)=> d==null ? null : (d > up[i] && d > 0 ? d : 0));
+  const tr = dl.map((k,i)=> i ? Math.max(k.high-k.low, Math.abs(k.high-dl[i-1].close), Math.abs(k.low-dl[i-1].close)) : null);
+  const trur = tviRma(tr, len), rp = tviRma(pdm, len), rm = tviRma(mdm, len);
+  const fixnan = arr => { let last = null; return arr.map(v=> v==null || !isFinite(v) ? last : (last = v)); };
+  const plus  = fixnan(rp.map((v,i)=> v==null||trur[i]==null||trur[i]===0 ? null : 100*v/trur[i]));
+  const minus = fixnan(rm.map((v,i)=> v==null||trur[i]==null||trur[i]===0 ? null : 100*v/trur[i]));
+  const dx = plus.map((p,i)=>{ const m = minus[i]; if(p==null||m==null) return null; const s = p+m; return Math.abs(p-m)/(s===0?1:s); });
+  const adx = tviRma(dx, lensig).map(v=> v==null ? null : 100*v);
+  return { plus, minus, adx };
+}
+function tviRegisterDmi(){
+  klinecharts.registerIndicator({
+    name: 'DMI', shortName: 'DMI', precision: 2,
+    calcParams: [14, 14],
+    figures: [
+      { key:'adx',   title:'ADX: ', type:'line', styles: tviSolid(TVI_DMI.adx),   legColor: TVI_DMI.adx },
+      { key:'plus',  title:'+DI: ', type:'line', styles: tviSolid(TVI_DMI.plus),  legColor: TVI_DMI.plus },
+      { key:'minus', title:'−DI: ', type:'line', styles: tviSolid(TVI_DMI.minus), legColor: TVI_DMI.minus },
+    ],
+    calc: (dataList, indicator) => {
+      const [len, sig] = indicator.calcParams.map(v=>Math.max(1, v|0));
+      const r = tviDmi(dataList, len, sig), u = v => v==null ? undefined : v;
+      return dataList.map((_,i)=>({ adx:u(r.adx[i]), plus:u(r.plus[i]), minus:u(r.minus[i]) }));
+    },
+  });
+}
+tviRegisterDmi();

@@ -192,4 +192,22 @@ function obv(bars) {
   return bars.map((b, i) => (i === 0 ? 0 : (s += Math.sign(b.c - bars[i - 1].c) * b.v)));
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku, sar, cci, wr, obv };
+/** DMI TV (skrip built-in "Directional Movement Index"). */
+function dmi(bars, len, lensig) {
+  const n = bars.length, plusDM = [], minusDM = [], tr = [];
+  for (let i = 0; i < n; i++) {
+    if (i === 0) { plusDM.push(null); minusDM.push(null); tr.push(null); continue; }
+    const up = bars[i].h - bars[i - 1].h, down = bars[i - 1].l - bars[i].l;
+    plusDM.push(up > down && up > 0 ? up : 0);
+    minusDM.push(down > up && down > 0 ? down : 0);
+    const b = bars[i], pc = bars[i - 1].c;
+    tr.push(Math.max(b.h - b.l, Math.abs(b.h - pc), Math.abs(b.l - pc)));
+  }
+  const trur = rma(tr, len), p = rma(plusDM, len), m = rma(minusDM, len);
+  const plus = p.map((v, i) => (v == null ? null : (100 * v) / trur[i]));
+  const minus = m.map((v, i) => (v == null ? null : (100 * v) / trur[i]));
+  const x = plus.map((v, i) => (v == null ? null : Math.abs(v - minus[i]) / (v + minus[i] === 0 ? 1 : v + minus[i])));
+  return { plus, minus, adx: rma(x, lensig).map((v) => (v == null ? null : 100 * v)) };
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi };
