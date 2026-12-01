@@ -1,0 +1,46 @@
+// Penjaga peta kategori tes (tests/areas.js, dipakai scripts/test-affected.js).
+// Tak membuka browser: hanya memeriksa peta tetap lengkap saat file/spec baru ditambah.
+const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
+const { ALWAYS, FULL, SKIP, AREAS } = require('../areas');
+const { select, allSpecs, globRe } = require('../../scripts/test-affected');
+
+const ROOT = path.resolve(__dirname, '../..');
+const m = (f, globs) => globs.some((g) => globRe(g).test(f));
+const srcFiles = () => ['js', 'css'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((n) => /\.(js|css)$/.test(n)).map((n) => `${d}/${n}`));
+
+test('setiap js/*.js & css/*.css terpetakan (inti atau minimal satu area)', () => {
+  const lost = srcFiles().filter((f) => !m(f, FULL) && !Object.values(AREAS).some((a) => m(f, a.src)));
+  expect(lost, 'tambahkan ke tests/areas.js').toEqual([]);
+});
+
+test('setiap spec hermetik masuk minimal satu area', () => {
+  const lost = allSpecs().filter((s) => !s.startsWith('tests/integration/') && !ALWAYS.includes(s)
+    && s !== 'tests/smoke/test-areas.spec.js' && !Object.values(AREAS).some((a) => m(s, a.specs)));
+  expect(lost, 'tambahkan ke specs salah satu area di tests/areas.js').toEqual([]);
+});
+
+test('setiap glob specs/src area cocok dengan minimal satu file (tak ada yang basi)', () => {
+  const specs = allSpecs(), src = srcFiles().concat(['tests/helpers/tv-ref.js', 'tests/helpers/draw.js',
+    'tests/helpers/spec.js', 'tests/helpers/chart.js', 'tests/helpers/ui-audit.js']);
+  const stale = [];
+  Object.entries(AREAS).forEach(([a, d]) => {
+    d.specs.forEach((g) => { if (!specs.some((s) => globRe(g).test(s))) stale.push(`${a}.specs ${g}`); });
+    d.src.forEach((g) => { if (!src.some((s) => globRe(g).test(s))) stale.push(`${a}.src ${g}`); });
+  });
+  ALWAYS.forEach((s) => { if (!fs.existsSync(path.join(ROOT, s))) stale.push(`ALWAYS ${s}`); });
+  expect(stale).toEqual([]);
+});
+
+test('pemilihan: indikator → spec indikator + penjaga; inti → penuh; Go/docs → none; tak terpetakan → penuh', () => {
+  const ind = select(['js/ind-tv.js']);
+  expect(ind.mode).toBe('some');
+  expect(ind.specs).toEqual(expect.arrayContaining(['tests/smoke/ind-tv.spec.js', ...ALWAYS]));
+  expect(ind.specs.some((s) => s.startsWith('tests/drawing/'))).toBe(false);
+  expect(select(['js/util.js']).mode).toBe('all');
+  expect(select(['api.go', 'docs/x.md']).mode).toBe('none');
+  expect(select(['js/fitur-baru-belum-dipetakan.js']).mode).toBe('all');
+  expect(select(['tests/smoke/toast.spec.js']).specs).toContain('tests/smoke/toast.spec.js');
+  expect(SKIP.length).toBeGreaterThan(0);
+});

@@ -7,11 +7,12 @@
 # Kenapa dua kedalaman (2026-07-29): sejak deploy jadi manual lewat workflow Release, merge ke `main`
 # TIDAK lagi berarti sampai ke pengguna. Itu memindahkan tempat gerbang penuh berada:
 #
-#   PR ke main   → `go` + SMOKE saja (22 test, 1 runner, ~1 mnt). Cukup untuk menangkap kelas bug
-#                  yang paling mahal & paling senyap: modul tak termuat, wilayah UI tak terbangun,
-#                  tabrakan nama top-level (tests/smoke/module-hygiene + boot-integrity).
-#   push ke main → SUITE PENUH 3 shard (~5 mnt). INILAH GERBANG RILIS: workflow Release menolak
-#                  mempromosikan `main` yang check-nya belum hijau.
+#   PR ke main   → `go` + spec yang TERDAMPAK diff (scripts/test-affected.js, peta kategori
+#                  tests/areas.js; sejak 2026-12-01 — sebelumnya smoke tetap). Penjaga integritas
+#                  modul (boot-integrity, module-hygiene) selalu ikut; file inti/tak terpetakan →
+#                  suite penuh 3 shard.
+#   Release      → SUITE PENUH 3 shard + go, dijalankan workflow Release sendiri pada SHA main
+#                  yang akan dirilis (sejak 2026-12-01; sebelumnya di tiap push ke main).
 #
 # Konsekuensi yang sudah diterima: PR yang menyentuh drawing/chart tak diverifikasi penuh sebelum
 # merge — ketahuan ~5 menit SESUDAH merge. Aman karena `main` boleh merah sebentar tanpa sampai ke
@@ -23,10 +24,10 @@
 # jadi ia deterministik dan tak butuh .env, token OANDA, maupun luna.db.
 name: CI
 
+# Sejak 2026-12-01 HANYA pull_request: suite penuh tak lagi jalan di tiap push ke main (boros menit
+# Actions), tapi di workflow Release tepat sebelum go-live (.github/workflows/release.yml).
 on:
   pull_request:
-    branches: [main]
-  push:
     branches: [main]
 
 # PR yang di-push berkali-kali: batalkan run lama, sisakan yang terbaru.
@@ -75,24 +76,20 @@ jobs:
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # PR: smoke saja, satu runner.
-          {
-            echo "shards=[1]"
-            echo "total=1"
-            echo "scope=tests/smoke"
-          } >> "$GITHUB_OUTPUT"
-          files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
-          echo "Berubah:"; echo "$files" | sed 's/^/  /'
-          # Sisa = file yang TIDAK ada di allow-list.
-          rest=$(printf '%s\n' "$files" | grep -vE '^(vendor/|docs/)' | grep -vE '(\.go|\.md|go\.mod|go\.sum)$' || true)
-          if [ -z "$rest" ]; then
-            echo "→ semuanya Go/docs-only: e2e DILEWATI (mustahil mempengaruhi suite hermetik)"
-            echo "web=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "→ ada yang bisa berpengaruh:"; printf '%s\n' "$rest" | sed 's/^/    /'
-            echo "→ PR: SMOKE saja (22 test, ~1 mnt). Suite penuh menyusul di push ke main."
-            echo "web=true" >> "$GITHUB_OUTPUT"
-          fi
+          # PR: spec terdampak saja (peta tests/areas.js). Node bawaan runner cukup — skrip tanpa dependency.
+          echo "Berubah:"; git diff --name-only "origin/${{ github.base_ref }}...HEAD" | sed 's/^/  /'
+          sel=$(node scripts/test-affected.js --list --base "origin/${{ github.base_ref }}")
+          case "$sel" in
+            NONE)
+              echo "→ tak ada e2e terdampak (Go/docs/skrip): e2e DILEWATI"
+              echo "web=false" >> "$GITHUB_OUTPUT" ;;
+            ALL)
+              echo "→ file inti / tak terpetakan berubah: SUITE PENUH 3 shard"
+              { echo "web=true"; echo "shards=[1,2,3]"; echo "total=3"; echo "scope="; } >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "→ spec terdampak ($(echo "$sel" | wc -w)):"; printf '%s\n' $sel | sed 's/^/    /'
+              { echo "web=true"; echo "shards=[1]"; echo "total=1"; echo "scope=$sel"; } >> "$GITHUB_OUTPUT" ;;
+          esac
 
   go:
     name: Go — build, vet, test
@@ -140,11 +137,11 @@ jobs:
     # artinya kedua core runner sudah jenuh, jadi menambah `workers` cuma membagi core yang sama.
     # Satu-satunya cara memperpendek wall-clock tanpa mengurangi cakupan adalah menambah MESIN.
     #
-    # Kenapa TIDAK "hanya test yang berubah" (bahkan di PR): 735 deklarasi global dipakai bersama &
-    # setiap page load mengeksekusi ke-51 modul, jadi satu baris di util.js/state.js bisa
-    # menjatuhkan test mana pun. Tak ada dependency graph yang bisa menurunkan subset yang aman.
-    # Yang dipilih di PR karena itu bukan subset by-diff (tebakan), tapi subset TETAP yang isinya
-    # justru para penjaga integritas pemuatan modul.
+    # Subset by-diff di PR (sejak 2026-12-01) memang TEBAKAN berbasis peta kategori: 735 deklarasi
+    # global dipakai bersama, jadi tak ada dependency graph yang membuktikan subset aman. Diterima
+    # karena (1) file inti (util/state/render/…) & file tak terpetakan tetap memicu suite penuh,
+    # (2) suite PENUH dijalankan workflow Release sebelum go-live = gerbang rilis — peta yang
+    # meleset ketahuan di sana, sebelum sampai ke pengguna.
     name: E2E hermetik ${{ matrix.shard }}/${{ needs.changes.outputs.total }}
     needs: changes
     if: needs.changes.outputs.web == 'true'

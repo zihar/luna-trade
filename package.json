@@ -6,6 +6,7 @@
     "test": "playwright test",
     "test:drawing": "playwright test tests/drawing",
     "test:smoke": "playwright test tests/smoke",
+    "test:affected": "node scripts/test-affected.js",
     "test:integration": "playwright test --project=integration",
     "gallery": "node tests/build-gallery.js"
   },
