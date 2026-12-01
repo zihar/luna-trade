@@ -28,6 +28,7 @@ const SHORTCUT_SECTIONS = [
     ['Redo', [['Mod', 'Shift', 'Z'], ['Mod', 'Y']]],
     ['Copy / Paste', [['Mod', 'C'], ['Mod', 'V']]],
     ['Delete selected', [['Delete'], ['Backspace']]],
+    ['Move selected (1 bar / 1 tick)', [['←'], ['→'], ['↑'], ['↓']]],
     ['Cancel / Deselect', [['Esc']]],
     ['Add to selection', [['Mod', 'Click']]],
     ['Box select', [['Mod', 'Drag empty area']]],

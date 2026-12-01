@@ -84,6 +84,11 @@ window.addEventListener('keydown',e=>{
   // di luar replay keduanya tak berbuat apa-apa (TV tak punya hotkey MASUK replay, cuma tombol).
   // Tambahan Luna (TV tak punya): Shift+← mundur 1 bar, Space = play/pause di dalam replay.
   const plainNav = !e.ctrlKey && !e.metaKey && !e.altKey;
+  // Drawing terpilih + panah = geser drawing (1 bar / 1 tick), chart diam — ala TV. Pengecualian:
+  // Shift+→/←/↓ di dalam replay tetap milik replay (step / play).
+  const ARROW={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+  if(plainNav && ARROW && !(e.shiftKey && replayMode && e.key!=='ArrowUp')
+     && nudgeSelectedDrawings(ARROW[0], ARROW[1])){ e.preventDefault(); return; }
   if(plainNav && e.shiftKey && (e.key==='ArrowRight'||e.key==='ArrowLeft'||e.key==='ArrowDown')){
     if(!replayMode) return;
     e.preventDefault();

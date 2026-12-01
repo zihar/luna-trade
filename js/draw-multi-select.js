@@ -145,6 +145,30 @@ function msDragMove(e){
 }
 function msDragEnd(){ msDrag=null; }
 
+// ---- geser dgn panah (ala TV, diverifikasi 2026-12-01) ----
+// Objek TERPILIH + ←/→ = geser 1 bar, ↑/↓ = geser 1 tick harga; Shift tak memperbesar langkah; chart
+// tak ikut ter-pan. Yang digeser = seleksi ganda (bila objek primer anggotanya) atau grupnya — sama
+// dgn seret badan. Objek terkunci dilewati. Mengembalikan true bila ada objek terpilih (panah
+// "dimiliki" drawing → jangan pan chart), walau semuanya terkunci.
+function nudgeSelectedDrawings(dBars, dTicks){
+  if(selectedId==null || !drawIds.includes(selectedId)) return false;
+  const set=(multiSel.size>=2 && multiSel.has(selectedId)) ? [...multiSel] : grpExpand(selectedId);
+  const tick=Math.pow(10, -symDecimals(inst));
+  let moved=0;
+  set.forEach(id=>{
+    if(!msLive(id) && id!==selectedId) return;
+    const m=chart.getOverlayById(id);
+    if(!m || m.lock || !m.points || !m.points.length) return;
+    const pts=m.points.map(sp=>{ if(!sp) return sp;
+      const bi=(sp.dataIndex!=null)?sp.dataIndex:fidxOf(sp);
+      return {dataIndex:Math.round(bi+dBars), value:(sp.value!=null && dTicks) ? +(sp.value+dTicks*tick).toPrecision(15) : sp.value}; });
+    try{ chart.overrideOverlay({id, points:pts}); moved++; }catch(_){}
+  });
+  if(moved){ try{ scheduleSaveDraws(); }catch(_){} try{ msRender(); }catch(_){} }
+  else if(isLocked(selectedId)) try{ toast('Drawing is locked — unlock it first','warn'); }catch(_){}
+  return true;
+}
+
 // ---- handle tiruan untuk anggota non-primer ----
 const msLayer=document.createElement('canvas');
 msLayer.id='msLayer'; msLayer.className='ms-layer';
