@@ -68,6 +68,11 @@ const IND_DEFS=[
   {name:'WR', short:'%R', label:'Williams %R', desc:'Williams Percent Range, bands −20/−80', overlay:false,
     params:{kind:'fixed', fields:[{label:'Length', def:14, min:1, max:400, step:1}]}},
   {name:'OBV', label:'OBV — On Balance Volume', desc:'Cumulative signed volume', overlay:false, dec:0},
+  // DMI/ADX versi TradingView (js/ind-tv.js) — menimpa bawaan KLineCharts.
+  {name:'DMI', label:'DMI — Directional Movement Index (ADX)', desc:'Trend strength: ADX, +DI, −DI', overlay:false,
+    params:{kind:'fixed', fields:[
+      {label:'DI Length',     def:14, min:1, max:400, step:1},
+      {label:'ADX Smoothing', def:14, min:1, max:400, step:1}]}},
   {name:'QT', label:'QT Fractal — Quarterly Theory', desc:'Quarterly Theory fractal', overlay:true,
     params:{kind:'controls', controls:[
       {type:'select', label:'Level', options:['Auto (by TF)','Session','Daily','Weekly','Monthly'], def:0},
