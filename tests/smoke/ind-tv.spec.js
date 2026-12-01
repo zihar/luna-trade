@@ -168,8 +168,8 @@ test('Parabolic SAR / CCI / Williams %R / OBV = TradingView', async ({ page }) =
   expect(r.result.every((x) => x.wr == null || (x.wr <= 0 && x.wr >= -100)), '%R di −100..0').toBe(true);
   r = await addAndRead(page, 'OBV');
   expectSeries(r.result, 'obv', ref.obv(r.bars), 6);
-  // OBV tanpa param → tanpa tombol gear; nilai legend tanpa desimal
-  await expect(page.locator('.ind-leg[data-leg="OBV"] .leg-gear')).toHaveCount(0);
+  // OBV tanpa param tetap punya gear (tab Style); nilai legend tanpa desimal
+  await expect(page.locator('.ind-leg[data-leg="OBV"] .leg-gear')).toHaveCount(1);
   await expect(page.locator('.ind-leg[data-leg="OBV"] .ind-leg-vals span').first()).not.toHaveText(/\./);
   assertNoPageErrors(page);
 });
