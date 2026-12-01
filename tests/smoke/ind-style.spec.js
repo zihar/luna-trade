@@ -86,7 +86,8 @@ test('OBV (tanpa param) punya gear → editor langsung tab Style', async ({ page
   await addReady(page, 'OBV');
   await page.locator('.ind-leg[data-leg="OBV"] .leg-gear').dispatchEvent('click');   // tombol legend tampil saat hover
   const m = page.locator('.dmodal-scrim.show .ind-editor');
-  await expect(m.locator('.dm-tab')).toHaveText(['Style']);
+  await expect(m.locator('.dm-tab')).toHaveText(['Style', 'Visibility']);
+  await expect(m.locator('.dm-tab.on')).toHaveText('Style');
   await expect(m.locator('.ie-sty-row')).toHaveCount(1);
   assertNoPageErrors(page);
 });
