@@ -1,5 +1,5 @@
 // Peta KATEGORI tes: file sumber → spec yang perlu dijalankan saat file itu berubah.
-// Dipakai scripts/test-affected.js (lokal sebelum push & CI di PR). Suite PENUH dijalankan workflow
+// Dipakai scripts/test-affected.js (lokal sebelum PR — PR tak menjalankan CI). Suite PENUH dijalankan workflow
 // Release sebelum go-live — jaring pengaman bila peta ini meleset (lihat CLAUDE.md "Verifikasi").
 //
 // Aturan pemilihan:
@@ -11,6 +11,8 @@
 //  - file yang TAK cocok di mana pun → suite penuh (arah aman: file baru tak diam-diam dilewati).
 //    tests/smoke/test-areas.spec.js menjaga setiap js/*.js, css/*.css & spec terpetakan.
 //  - `ALWAYS` selalu ikut (penjaga integritas pemuatan modul, murah).
+//  - tests/areas.js & scripts/test-affected.js → tests/smoke/test-areas.spec.js (penjaga peta).
+//  - Go & mekanisme rilis tak memicu e2e, tapi memicu go test / uji penjaga rilis (CHECKS di skrip).
 //
 // Glob: `*` = apa pun kecuali '/', `**` = apa pun termasuk '/'.
 

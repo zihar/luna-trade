@@ -24,14 +24,13 @@ masalah yang sudah terjadi: branch lama mengendap → main jalan → konflik men
 6. **Branch dari & PR ke `main`.** Pola nama: `zihar/zihar/<tipe>/<slug>`
    (`feat` / `fix` / `chore` / `docs`). Commit conventional (Indonesian) + trailer
    `Co-Authored-By`. **Merge lewat `scripts/merge-pr.sh <n>`**, bukan `gh pr merge` langsung.
-8. **Jangan merge sebelum CI hijau — termasuk check yang masih pending.** (CI aktif lagi sejak 2026-12-01.) Branch protection GitHub
-   tak bisa dipasang di repo private tanpa GitHub Pro (`/branches/main/protection` & `/rulesets`
-   sama-sama balas 403), jadi platform hanya memberi tahu, tak menahan. `scripts/merge-pr.sh`
-   menolak PR yang checknya merah/pending dan PR yang **ketinggalan dari main** — yang kedua bukan
-   formalitas: PR #151 & #152 masing-masing hijau di basis berbeda dan gabungannya belum pernah
-   diuji siapa pun. Daftar check wajibnya ada di `scripts/required-checks.txt` (satu file, dibaca
-   juga oleh workflow Release). Kalau suatu saat repo jadi public atau berlangganan Pro, pasang
-   branch protection dengan daftar yang sama dan skrip ini jadi sekadar kenyamanan.
+8. **PR tak menjalankan CI (sejak 2026-12-01, hemat menit Actions akun GitHub Free).** Jangan merge
+   sebelum **tes lokal** (`npm run test:affected`, lihat Verifikasi) lulus & dilaporkan di PR.
+   `scripts/merge-pr.sh` menolak PR yang **ketinggalan dari main** (PR #151 & #152 masing-masing
+   hijau di basis berbeda dan gabungannya belum pernah diuji siapa pun — setelah update-branch,
+   tes terdampak lagi), PR berkonflik, dan check merah/pending bila ada. PR bertumpuk: skrip
+   me-retarget PR anak ke main sebelum menghapus branch induk. Branch protection tak bisa dipasang
+   di repo private tanpa GitHub Pro (403), jadi skrip inilah jalurnya.
 7. **Kalau sebuah branch terlanjur stale + konflik berat:** rebase ke main & selesaikan;
    bila terlalu jauh / tercampur, **port ulang hunk-nya secara selektif** ke main
    terkini (jangan merge buta — bisa menimpa perubahan baru main), lalu **pecah** jadi
@@ -43,12 +42,14 @@ masalah yang sudah terjadi: branch lama mengendap → main jalan → konflik men
 `release`; `main` adalah "sudah diterima, belum dirilis".
 
 - **Go-live:** GitHub → Actions → **Release** → *Run workflow* (dari `main`). Ia **menjalankan
-  sendiri** `go test` + **suite e2e penuh 3 shard** atas SHA `main` itu (check wajib
+  sendiri** `go test` + **suite e2e penuh 3 shard** atas SHA `main` itu — satu-satunya workflow
+  Actions repo ini (check wajib
   `scripts/required-checks.txt`), menolak kalau belum hijau (bisa dipaksa lewat input `force`,
   tercatat di summary), lalu `git push origin <sha>:release` **tanpa `-f`**. EC2 menariknya ≤1 menit.
   Rilis jadi makan ±10–15 mnt (suite penuh) — sengaja: suite penuh cukup sekali per go-live.
-- **Karena itu verifikasi punya dua kedalaman:** PR = `go` + **spec terdampak**
-  (`scripts/test-affected.js`); **Release = suite penuh** — itulah gerbang rilis. Push ke `main`
+- **Karena itu verifikasi punya dua kedalaman:** PR = **spec terdampak di laptop**
+  (`npm run test:affected`, ikut `go test`/uji penjaga rilis bila relevan); **Release = suite penuh
+  di GitHub** — itulah gerbang rilis. Push ke `main`
   tak menjalankan apa pun. Konsekuensi yang diterima: regresi di luar peta kategori baru
   ketahuan saat Release; aman karena `main` tak sampai ke pengguna sebelum Release hijau.
 - **Rollback:** `git push -f origin <sha>:release`.
@@ -69,21 +70,24 @@ di atas.
 
 ## Verifikasi
 
-> **CI dinyalakan lagi 2026-12-01** (sempat mati 2026-11-10 s/d 2026-12-01). PR = `go` + spec yang
-> **terdampak diff**; **suite penuh 3 shard dijalankan workflow Release** sebelum go-live (bukan tiap push).
-> Check wajib: `scripts/required-checks.txt`.
+> **Sejak 2026-12-01 PR tak menjalankan CI.** Tes PR = `npm run test:affected` **di laptop**;
+> **suite penuh 3 shard + go test dijalankan workflow Release** sebelum go-live (check wajibnya:
+> `scripts/required-checks.txt`). Alasan: kuota menit Actions akun GitHub Free (~2.000/bln) —
+> e2e per PR di CI terukur 10–16 mnt/run.
 
 - **Tes sebelum push = spec terdampak saja:** `npm run test:affected` (= `node scripts/test-affected.js`).
   Skrip membaca `git diff origin/main` + perubahan lokal, lalu memilih spec lewat **peta kategori
   `tests/areas.js`** (indicator, drawing, drawObjects, drawModal, drawPosition, drawAlert, chart,
   replay, trading, sharedModal, shell). Penjaga integritas modul selalu ikut. File inti (`util.js`,
   `state.js`, `render.js`, `chart-init.js`, `index.html`, …) atau file yang tak terpetakan → suite penuh.
+  Go berubah → `go build/vet/test ./...`; `.github/`/`scripts/`/`deploy/` → uji penjaga rilis
+  (`scripts/tests/*.rb`); `tests/areas.js` → penjaga peta. Semuanya otomatis oleh skrip yang sama.
   - PR bertumpuk: `node scripts/test-affected.js --base <branch-induk>`; `--list` = cetak daftar saja.
   - **Jangan** jalankan suite penuh lokal untuk PR biasa — itu tugas workflow Release.
     Kalau Release merah, perbaiki di PR baru lalu jalankan Release lagi.
   - Menambah file JS/CSS atau spec baru → daftarkan di `tests/areas.js`
     (`tests/smoke/test-areas.spec.js` gagal bila ada yang tak terpetakan).
-  - Tambahkan tes baru untuk perilaku baru; Go: `go test -run <Nama> .` (CI menjalankan `go test ./...`).
+  - Tambahkan tes baru untuk perilaku baru; Go: `go test -run <Nama> .`.
   - Laporkan di PR spec mana yang dijalankan & hasilnya.
 
 - **E2E UI (Playwright)** — `npm test` (hermetik: stub semua `/api` + fixture candle, tak

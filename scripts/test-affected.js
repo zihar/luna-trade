@@ -8,6 +8,12 @@
 //
 // Keluaran --list: daftar path spec dipisah spasi, "ALL" (suite penuh), atau "NONE" (tak ada e2e).
 // Suite PENUH dijalankan workflow Release sebelum go-live — itu yang menangkap bila peta meleset.
+//
+// Sejak 2026-12-01 PR tak menjalankan CI: skrip ini SATU-SATUNYA tes sebelum merge. Karena itu ia
+// juga menjalankan pemeriksaan non-e2e yang dulu dikerjakan job CI, bila file terkaitnya berubah:
+//   Go (*.go, go.mod/sum, vendor, internal)        → go build/vet/test ./...
+//   mekanisme rilis (.github, scripts, deploy)     → ruby scripts/tests/release-gate.rb & deploy-guards.rb
+//   peta tes (tests/areas.js, skrip ini)           → tests/smoke/test-areas.spec.js
 const { execSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -23,6 +29,22 @@ function globRe(g) {
 }
 const matches = (file, globs) => globs.some((g) => globRe(g).test(file));
 const isSpec = (f) => /^tests\/.*\.spec\.js$/.test(f);
+
+// Pemeriksaan non-e2e per jenis file (dulu job CI terpisah). [label, glob pemicu, perintah...]
+const CHECKS = [
+  ['go', ['**/*.go', 'go.mod', 'go.sum', 'vendor/**', 'internal/**'],
+    [['go', 'build', './...'], ['go', 'vet', './...'], ['go', 'test', './...']]],
+  ['penjaga rilis', ['.github/**', 'scripts/**', 'deploy/**', 'deploy.sh'],
+    [['ruby', 'scripts/tests/release-gate.rb'], ['ruby', 'scripts/tests/deploy-guards.rb']]],
+];
+// Mengubah peta (atau pemilihnya) tak memengaruhi aplikasi, tapi penjaga peta harus jalan.
+const MAP_FILES = ['tests/areas.js', 'scripts/test-affected.js'];
+const MAP_SPEC = 'tests/smoke/test-areas.spec.js';
+
+/** pemeriksaan non-e2e yang terpicu daftar file berubah */
+function checksFor(changed) {
+  return CHECKS.filter(([, globs]) => changed.some((f) => matches(f, globs)));
+}
 
 /** semua spec di repo (path relatif) */
 function allSpecs() {
@@ -46,6 +68,7 @@ function select(changed, specs = allSpecs()) {
   for (const f of changed) {
     if (matches(f, FULL)) { full = true; why.push(`${f} → inti (suite penuh)`); continue; }
     if (isSpec(f)) { if (fs.existsSync(path.join(ROOT, f))) picked.add(f); why.push(`${f} → spec itu sendiri`); continue; }
+    if (MAP_FILES.includes(f)) { picked.add(MAP_SPEC); why.push(`${f} → peta tes (penjaga peta)`); continue; }
     if (matches(f, SKIP)) { why.push(`${f} → tak memengaruhi e2e`); continue; }
     const areas = Object.keys(AREAS).filter((a) => matches(f, AREAS[a].src));
     if (!areas.length) { full = true; why.push(`${f} → tak terpetakan di tests/areas.js (suite penuh)`); continue; }
@@ -74,13 +97,21 @@ if (require.main === module) {
   const own = dd >= 0 ? argv.slice(0, dd) : argv, pass = dd >= 0 ? argv.slice(dd + 1) : [];
   const bi = own.indexOf('--base');
   const base = bi >= 0 ? own[bi + 1] : 'origin/main';
-  const res = select(changedFiles(base));
+  const changed = changedFiles(base);
+  const res = select(changed);
   if (own.includes('--list')) {
     process.stdout.write(res.mode === 'all' ? 'ALL' : res.mode === 'none' ? 'NONE' : res.specs.join(' '));
     process.exit(0);
   }
   console.error(`basis diff: ${base}`);
   res.why.forEach((w) => console.error('  ' + w));
+  for (const [label, , cmds] of checksFor(changed)) {
+    console.error(`→ ${label}`);
+    for (const [bin, ...a] of cmds) {
+      const r = spawnSync(bin, a, { cwd: ROOT, stdio: 'inherit' });
+      if (r.status !== 0) { console.error(`GAGAL: ${bin} ${a.join(' ')}`); process.exit(r.status == null ? 1 : r.status); }
+    }
+  }
   if (res.mode === 'none') { console.error('→ tak ada e2e yang terdampak.'); process.exit(0); }
   const args = ['playwright', 'test', ...(res.mode === 'all' ? [] : res.specs), '--project=hermetic', ...pass];
   console.error(res.mode === 'all' ? '→ SUITE PENUH' : `→ ${res.specs.length} spec`);
@@ -88,4 +119,4 @@ if (require.main === module) {
   process.exit(r.status == null ? 1 : r.status);
 }
 
-module.exports = { select, allSpecs, globRe };
+module.exports = { select, allSpecs, globRe, checksFor };

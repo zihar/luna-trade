@@ -2,7 +2,7 @@
 # Uji penjaga (a) & (b) di deploy/luna-deploy.sh terhadap repo git NYATA.
 #
 # Jalankan dari akar repo:  ruby scripts/tests/deploy-guards.rb
-# CI menjalankannya di job "Gerbang rilis — uji penjaga" (.github/workflows/ci.yml).
+# Dijalankan `npm run test:affected` bila .github/, scripts/ atau deploy/ berubah (PR tak ber-CI sejak 2026-12-01).
 #
 # Bagian skrip sampai baris "deploy: X -> Y" DIEKSTRAK dari file aslinya (bukan diketik ulang);
 # yang ditukar hanya RUNTIME (→ sandbox) dan `export HOME=/root`. Jadi yang diuji adalah asumsi
