@@ -254,3 +254,35 @@ function tviRegisterStoch(){
   });
 }
 tviRegisterStoch();
+
+// --- ATR (TV "Average True Range") --------------------------------------------------------
+// calcParams: [Length 14, Smoothing 0=RMA 1=SMA 2=EMA 3=WMA]. TR bar pertama = high − low
+// (ta.tr(true)), selanjutnya max(H−L, |H−C₋₁|, |L−C₋₁|).
+const TVI_ATR_COLOR = '#B71C1C';
+const TVI_MA_TYPES = ['RMA','SMA','EMA','WMA'];
+function tviWma(src, n){
+  const den = n*(n+1)/2;
+  return src.map((_,i)=>{ if(i < n-1) return null; let s = 0;
+    for(let j=0;j<n;j++){ const v = src[i-j]; if(v==null) return null; s += v*(n-j); } return s/den; });
+}
+function tviMa(type, src, n){
+  return type==='SMA' ? tviSma(src,n) : type==='EMA' ? tviEma(src,n) : type==='WMA' ? tviWma(src,n) : tviRma(src,n);
+}
+function tviTrueRange(dataList){
+  return dataList.map((k,i)=>{ if(i===0) return k.high - k.low; const pc = dataList[i-1].close;
+    return Math.max(k.high - k.low, Math.abs(k.high - pc), Math.abs(k.low - pc)); });
+}
+function tviAtr(dataList, n, type){ return tviMa(type||'RMA', tviTrueRange(dataList), n); }
+function tviRegisterAtr(){
+  klinecharts.registerIndicator({
+    name: 'ATR', shortName: 'ATR', precision: 5,
+    calcParams: [14, 0],
+    figures: [ { key:'atr', title:'ATR: ', type:'line', styles: tviSolid(TVI_ATR_COLOR), legColor: TVI_ATR_COLOR } ],
+    calc: (dataList, indicator) => {
+      const [n, t] = indicator.calcParams;
+      const a = tviAtr(dataList, Math.max(1, n|0), TVI_MA_TYPES[t] || 'RMA');
+      return dataList.map((_,i)=>({ atr: a[i]==null?undefined:a[i] }));
+    },
+  });
+}
+tviRegisterAtr();

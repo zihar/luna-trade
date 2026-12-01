@@ -88,4 +88,9 @@ function stoch(bars, n) {
   });
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch };
+/** True range ta.tr(true): bar pertama high − low. */
+function trueRange(bars) {
+  return bars.map((b, i) => (i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c))));
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange };

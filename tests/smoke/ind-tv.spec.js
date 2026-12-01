@@ -112,3 +112,20 @@ test('Stochastic = TradingView: %K 14 smoothing 1, %D 3, band 80/50/20', async (
   await expect(page.locator('#indList .ind-row[data-ind="STOCH"]')).toHaveCount(1);
   assertNoPageErrors(page);
 });
+
+test('ATR = TradingView: RMA(TrueRange, 14), smoothing bisa SMA', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'ATR');
+  const tr = ref.trueRange(bars);
+  expectSeries(result, 'atr', ref.rma(tr, 14), 10);
+  await expect(page.locator('.ind-leg[data-leg="ATR"] .ind-leg-params')).toHaveText('14 RMA');
+  // ganti smoothing → SMA
+  await page.evaluate(() => setIndParams('ATR', [14, 1]));
+  await expect.poll(() => page.evaluate(() => {
+    const ind = chart.getIndicatorByPaneId(activeInd.ATR, 'ATR');
+    return ind.calcParams[1] === 1 && ind.result.length === chart.getDataList().length;
+  })).toBe(true);
+  const r2 = await page.evaluate(() => chart.getIndicatorByPaneId(activeInd.ATR, 'ATR').result);
+  expectSeries(r2, 'atr', ref.sma(tr, 14), 10);
+  assertNoPageErrors(page);
+});
