@@ -71,10 +71,10 @@ function toggleFav(g,t){ const k=favKey(g,t), i=favTools.indexOf(k); if(i>=0) fa
   try{localStorage.setItem('br_fav_tools',JSON.stringify(favTools));}catch(_){} buildFavBar(); }
 // ---- keyboard shortcut drawing ala TradingView (Alt+huruf; Mac ⌥) ----
 const IS_MAC=/Mac|iPhone|iPad|iPod/.test((navigator.platform||'')+' '+(navigator.userAgent||''));
-function scLabel(sc){ return (IS_MAC?'⌥':'Alt+')+sc; }              // label hint/tooltip
-function catTitle(g,t){ return g.title+': '+t.title+(t.sc?' ('+scLabel(t.sc)+')':''); }
+function scLabel(sc,shift){ return IS_MAC ? (shift?'⇧':'')+'⌥'+sc : (shift?'Shift+':'')+'Alt+'+sc; }              // label hint/tooltip
+function catTitle(g,t){ return g.title+': '+t.title+(t.sc?' ('+scLabel(t.sc,t.scShift)+')':''); }
 // map dari e.code (fisik, OS/layout-independent) → {g,t}
-const SC_BY_CODE={}; DRAW_GROUPS.forEach(g=>g.tools.forEach(t=>{ if(t.sc) SC_BY_CODE['Key'+t.sc]={g,t}; }));
+const SC_BY_CODE={}; DRAW_GROUPS.forEach(g=>g.tools.forEach(t=>{ if(t.sc) SC_BY_CODE['Key'+t.sc+(t.scShift?'+S':'')]={g,t}; }));
 // instant=true → jalur SHORTCUT: H/V langsung drop di posisi cursor tanpa klik (lihat createDraw)
 function activateShortcut(hit){ const catBtn=_dt.querySelector('.dt-cat[data-cat="'+hit.g.key+'"]'); if(catBtn) pickTool(hit.g, hit.t, catBtn, true); }
 function pickTool(g, t, catBtn, instant){
@@ -94,7 +94,7 @@ function openFlyout(g, catBtn){
   let sec=null;
   g.tools.forEach(t=>{ if(t.sec && t.sec!==sec){ sec=t.sec; head(sec); }
     const it=document.createElement('div'); it.className='dt-item'+(t.name===cur?' active':'');
-    it.innerHTML=t.svg+'<span class="dt-nm">'+t.title+'</span>'+(t.sc?'<span class="dt-sc">'+scLabel(t.sc)+'</span>':'');
+    it.innerHTML=t.svg+'<span class="dt-nm">'+t.title+'</span>'+(t.sc?'<span class="dt-sc">'+scLabel(t.sc,t.scShift)+'</span>':'');
     it.onclick=(ev)=>{ ev.stopPropagation(); pickTool(g, t, catBtn); };
     if(!g.cursor){                                                 // bintang favorite (overlay saja, bukan cursor)
       const star=document.createElement('span'); star.className='dt-fav'+(isFav(g,t)?' on':'');

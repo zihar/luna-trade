@@ -410,7 +410,7 @@ function delHooks(){ return {
 // menjatuhkan garis di posisi terakhir di dalam chart, tanpa diminta & di tempat yg tak dilihat
 // user. Cek rect tetap dipertahankan sebagai lapis kedua (mis. chart menyusut setelah pointer
 // terakhir tercatat, sehingga koordinat lama jatuh di luar area plot yg baru).
-const INSTANT_DROP={horizontalStraightLine:1, verticalStraightLine:1};
+const INSTANT_DROP={horizontalStraightLine:1, horizontalRayLine:1, verticalStraightLine:1};   // ⌥H/⌥J/⌥V: TV menaruh langsung di kursor
 function instantDropPoint(name){
   if(!ptrOverChart) return null;
   const el=$('#chart'), r=el.getBoundingClientRect();

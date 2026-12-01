@@ -138,15 +138,16 @@ test.describe('favorites', () => {
 
 test.describe('shortcut Alt+huruf', () => {
   for (const spec of withShortcut()) {
-    test(`Alt+${spec.sc} meng-arm ${spec.name}`, async ({ page }) => {
+    const combo = `${spec.scShift ? 'Shift+' : ''}Alt+${spec.sc}`;
+    test(`${combo} meng-arm ${spec.name}`, async ({ page }) => {
       await gotoApp(page);
       const rect = await chartRect(page);
       // Pointer harus di atas chart: jalur instant-drop (H/V) mengambil posisi dari lastPtr
       // dan jatuh kembali ke mode gambar bila cursor di luar chart (index.html pra-Fase-2:3135).
       await page.mouse.move(rect.x + rect.width * 0.45, rect.y + rect.height * 0.45, { steps: 4 });
-      await page.keyboard.press(`Alt+${spec.sc}`);
+      await page.keyboard.press(combo);
 
-      if (spec.name === 'horizontalStraightLine' || spec.name === 'verticalStraightLine') {
+      if (['horizontalStraightLine', 'horizontalRayLine', 'verticalStraightLine'].includes(spec.name)) {
         // instant-drop: objek langsung jadi TANPA klik.
         await expect.poll(async () => (await overlays(page)).length, { timeout: 3000 }).toBe(1);
         expect((await overlays(page))[0].name).toBe(spec.name);
