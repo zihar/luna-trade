@@ -573,3 +573,64 @@ function tviRegisterDmi(){
   });
 }
 tviRegisterDmi();
+
+// --- Bollinger Bands (TV "Bollinger Bands") -----------------------------------------------
+// calcParams: [Length 20, StdDev 2]. Rumus sama dgn bawaan KLC (SMA ± k·σ populasi), yang
+// beda tampilan: Basis biru, Upper merah, Lower hijau, background antar band (TV).
+const TVI_BB = { basis:'#2962FF', up:'#F23645', dn:'#089981', fill:'rgba(33,150,243,0.05)' };
+function tviBoll(close, n, k){
+  const ma = tviSma(close, n);
+  return ma.map((m,i)=>{ if(m==null) return null; let s = 0;
+    for(let j=i-n+1;j<=i;j++){ const d = close[j]-m; s += d*d; }
+    const sd = Math.sqrt(s/n); return { mid:m, up:m+k*sd, dn:m-k*sd }; });
+}
+function tviRegisterBoll(){
+  klinecharts.registerIndicator({
+    name: 'BOLL', shortName: 'BB', series: 'price', shouldOhlc: true,
+    calcParams: [20, 2],
+    figures: [
+      { key:'mid', title:'Basis: ', type:'line', styles: tviSolid(TVI_BB.basis), legColor: TVI_BB.basis },
+      { key:'up',  title:'Upper: ', type:'line', styles: tviSolid(TVI_BB.up),    legColor: TVI_BB.up },
+      { key:'dn',  title:'Lower: ', type:'line', styles: tviSolid(TVI_BB.dn),    legColor: TVI_BB.dn },
+    ],
+    calc: (dataList, indicator) => {
+      const [n, k] = indicator.calcParams;
+      const b = tviBoll(dataList.map(x=>x.close), Math.max(1, n|0), +k);
+      return b.map(v=> v || {});
+    },
+    draw: ({ ctx, indicator, visibleRange, xAxis, yAxis }) => {
+      const res = indicator.result || []; const pts = [];
+      for(let i=visibleRange.from;i<visibleRange.to;i++){ const r = res[i]; if(r && r.up!=null) pts.push({ x:xAxis.convertToPixel(i), yu:yAxis.convertToPixel(r.up), yd:yAxis.convertToPixel(r.dn) }); }
+      if(pts.length > 1){ ctx.save(); ctx.fillStyle = TVI_BB.fill; ctx.beginPath();
+        pts.forEach((p,j)=> j ? ctx.lineTo(p.x,p.yu) : ctx.moveTo(p.x,p.yu));
+        for(let j=pts.length-1;j>=0;j--) ctx.lineTo(pts[j].x, pts[j].yd);
+        ctx.closePath(); ctx.fill(); ctx.restore(); }
+      return false;
+    },
+  });
+}
+tviRegisterBoll();
+
+// --- Volume (TV "Volume") -----------------------------------------------------------------
+// calcParams: [MA on 0|1, MA Length 20]. Batang hijau/merah 50% menurut close ≥ open (TV), MA
+// volume biru MATI secara default (bawaan KLC: 3 MA 5/10/20 selalu tampil).
+const TVI_VOL = { up:'rgba(38,166,154,0.5)', dn:'rgba(239,83,80,0.5)', ma:'#2962FF' };
+function tviRegisterVol(){
+  klinecharts.registerIndicator({
+    name: 'VOL', shortName: 'Vol', series: 'volume', precision: 0, shouldFormatBigNumber: true, minValue: 0,
+    calcParams: [0, 20],
+    figures: [
+      { key:'volume', title:'Volume: ', type:'bar', baseValue:0,
+        styles: ({ current }) => { const k = current.kLineData; const c = k && k.close >= k.open ? TVI_VOL.up : TVI_VOL.dn;
+          return { style:'fill', color:c, borderColor:c }; } },
+      { key:'ma', title:'MA: ', type:'line', styles: tviSolid(TVI_VOL.ma), legColor: TVI_VOL.ma },
+    ],
+    calc: (dataList, indicator) => {
+      const [on, n] = indicator.calcParams;
+      const v = dataList.map(k=> +k.volume || 0);
+      const ma = on ? tviSma(v, Math.max(1, n|0)) : [];
+      return dataList.map((_,i)=> ma[i]==null ? { volume:v[i] } : { volume:v[i], ma:ma[i] });
+    },
+  });
+}
+tviRegisterVol();

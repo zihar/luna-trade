@@ -184,3 +184,24 @@ test('DMI/ADX = TradingView: Wilder 14/14', async ({ page }) => {
   await expect(page.locator('.ind-leg[data-leg="DMI"] .ind-leg-vals span')).toHaveCount(3);
   assertNoPageErrors(page);
 });
+
+test('MA/EMA default 9, BB warna TV + nilai, Volume TV (MA mati, warna close≥open)', async ({ page }) => {
+  await gotoApp(page, {
+    beforeGoto: (p) =>
+      p.addInitScript(() => localStorage.setItem('br_indicators', JSON.stringify([{ name: 'VOL', calcParams: [5, 10, 20] }]))),
+  });
+  expect(await page.evaluate(() => [defParams('MA'), defParams('EMA')])).toEqual([[9], [9]]);
+  // VOL skema lama [5,10,20] → default TV [MA off, 20]
+  expect(await page.evaluate(() => effParams('VOL'))).toEqual([0, 20]);
+  let r = await addAndRead(page, 'VOL');
+  expect(r.result.every((x) => x.ma === undefined), 'MA volume mati default').toBe(true);
+  expect(r.result[r.result.length - 1].volume).toBe(r.bars[r.bars.length - 1].v);
+  await page.evaluate(() => setIndParams('VOL', [1, 20]));
+  await expect.poll(() => page.evaluate(() => chart.getIndicatorByPaneId(activeInd.VOL, 'VOL').result.some((x) => x.ma != null))).toBe(true);
+  r = await addAndRead(page, 'BOLL');
+  const b = ref.boll(r.bars.map((x) => x.c), 20, 2);
+  for (const k of ['mid', 'up', 'dn']) expectSeries(r.result, k, b.map((x) => x && x[k]), 9);
+  expect(await page.evaluate(() => chart.getIndicatorByPaneId('candle_pane', 'BOLL').figures.map((f) => f.legColor)))
+    .toEqual(['#2962FF', '#F23645', '#089981']);
+  assertNoPageErrors(page);
+});

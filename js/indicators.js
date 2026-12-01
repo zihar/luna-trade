@@ -3,11 +3,13 @@
 // candle; osilator (VOL/MACD/RSI) di sub-pane sendiri. Parameter (calcParams) bisa diedit
 // per-indikator via skema `params` di IND_DEFS + editor gear ⚙ (default = default library).
 const IND_DEFS=[
+  // default length 9 = TV "Moving Average Simple/Exponential" (list tetap bisa banyak periode).
   {name:'MA',   label:'MA — Moving Average',       desc:'Trend-following average', overlay:true,
-    params:{kind:'list', label:'Period', def:[5,10,30,60], min:1, max:400, step:1}},
+    params:{kind:'list', label:'Period', def:[9], min:1, max:400, step:1}},
   {name:'EMA',  label:'EMA — Exp. Moving Average', desc:'Weighted recent-price average', overlay:true,
-    params:{kind:'list', label:'Period', def:[6,12,20], min:1, max:400, step:1}},
-  {name:'BOLL', label:'BOLL — Bollinger Bands',    desc:'Volatility bands ±σ', overlay:true,
+    params:{kind:'list', label:'Period', def:[9], min:1, max:400, step:1}},
+  // BOLL & VOL versi TradingView (js/ind-tv.js): warna/fill TV; VOL ver 2 = skema [MA on, MA Length].
+  {name:'BOLL', short:'BB', label:'BB — Bollinger Bands', desc:'Volatility bands ±σ', overlay:true,
     params:{kind:'fixed', fields:[
       {label:'Period', def:20, min:1, max:400, step:1},
       {label:'StdDev', def:2,  min:0.1, max:10, step:0.1}]}},
@@ -38,8 +40,10 @@ const IND_DEFS=[
       {label:'Start',     def:0.02, min:0.001, max:1, step:0.01},
       {label:'Increment', def:0.02, min:0.001, max:1, step:0.01},
       {label:'Max Value', def:0.2,  min:0.01,  max:1, step:0.01}]}},
-  {name:'VOL',  label:'VOL — Volume',              desc:'Traded volume per bar', overlay:false,
-    params:{kind:'list', label:'Period', def:[5,10,20], min:1, max:400, step:1}},
+  {name:'VOL',  short:'Vol', label:'VOL — Volume', desc:'Tick volume per bar', overlay:false, ver:2, dec:0,
+    params:{kind:'controls', controls:[
+      {type:'bool',   label:'Volume MA', def:0},
+      {type:'number', label:'MA Length', def:20, min:1, max:400, step:1}]}},
   // MACD versi TradingView (js/ind-tv.js): histogram = MACD − Signal, 4 warna.
   {name:'MACD', label:'MACD — Moving Average Convergence Divergence', desc:'Momentum: EMA 12/26, signal 9', overlay:false, priceUnits:true,
     params:{kind:'fixed', fields:[
