@@ -11,6 +11,15 @@ const IND_DEFS=[
     params:{kind:'fixed', fields:[
       {label:'Period', def:20, min:1, max:400, step:1},
       {label:'StdDev', def:2,  min:0.1, max:10, step:0.1}]}},
+  // VWAP versi TradingView (js/ind-tv.js): anchor Session = hari dagang FX 17:00 NY.
+  {name:'VWAP', label:'VWAP — Volume Weighted Average Price', desc:'Anchored VWAP + std-dev bands', overlay:true,
+    params:{kind:'controls', controls:[
+      {type:'select', label:'Anchor Period', options:['Session','Week','Month','Quarter','Year'], def:0},
+      {type:'select', label:'Source', options:['close','hl2','hlc3','ohlc4'], def:2},
+      {type:'bool',   label:'Band #1', def:1}, {type:'number', label:'Band #1 Multiplier', def:1, min:0.1, max:10, step:0.1},
+      {type:'bool',   label:'Band #2', def:0}, {type:'number', label:'Band #2 Multiplier', def:2, min:0.1, max:10, step:0.1},
+      {type:'bool',   label:'Band #3', def:0}, {type:'number', label:'Band #3 Multiplier', def:3, min:0.1, max:10, step:0.1},
+    ]}},
   {name:'VOL',  label:'VOL — Volume',              desc:'Traded volume per bar', overlay:false,
     params:{kind:'list', label:'Period', def:[5,10,20], min:1, max:400, step:1}},
   // MACD versi TradingView (js/ind-tv.js): histogram = MACD − Signal, 4 warna.

@@ -16,7 +16,7 @@ async function addAndRead(page, name) {
   return page.evaluate((n) => {
     const ind = chart.getIndicatorByPaneId(activeInd[n], n);
     const dl = chart.getDataList();
-    return { result: ind.result, bars: dl.map((k) => ({ o: k.open, h: k.high, l: k.low, c: k.close, v: k.volume })) };
+    return { result: ind.result, bars: dl.map((k) => ({ t: k.timestamp, o: k.open, h: k.high, l: k.low, c: k.close, v: k.volume })) };
   }, name);
 }
 
@@ -78,4 +78,22 @@ test('sumbu osilator tak melipat nol (TV menulis 0.00024, bukan "0.0(3)24")', as
     return null;
   });
   expect(th).toBeGreaterThan(8);
+});
+
+test('VWAP = TradingView: anchor Session (17:00 NY), hlc3, Band #1 ×1 aktif', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'VWAP');
+  const want = ref.vwapSession(bars, ref.fxTradingDay, 1);
+  expectSeries(result, 'vwap', want.map((w) => w && w.vwap), 8);
+  expectSeries(result, 'up1', want.map((w) => w && w.up), 8);
+  expectSeries(result, 'dn1', want.map((w) => w && w.dn), 8);
+  // reset tepat di batas sesi: bar pertama hari dagang baru → VWAP = hlc3 bar itu sendiri.
+  const i = bars.findIndex((b, j) => j > 0 && ref.fxTradingDay(b.t) !== ref.fxTradingDay(bars[j - 1].t));
+  expect(i, 'fixture melintasi 17:00 NY').toBeGreaterThan(0);
+  expect(result[i].vwap).toBeCloseTo((bars[i].h + bars[i].l + bars[i].c) / 3, 9);
+  // band #2/#3 mati default → tak ada nilai
+  expect(result[result.length - 1].up2).toBeUndefined();
+  // VWAP overlay di pane candle
+  expect(await page.evaluate(() => activeInd.VWAP)).toBe('candle_pane');
+  assertNoPageErrors(page);
 });

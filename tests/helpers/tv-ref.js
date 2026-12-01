@@ -56,4 +56,26 @@ function macd(close, fast, slow, sig) {
   return { macd: m, signal: sg, hist: m.map((v, i) => (v == null || sg[i] == null ? null : v - sg[i])) };
 }
 
-module.exports = { rma, sma, ema, rsi, macd };
+/**
+ * VWAP anchor Session (hari dagang FX mulai 17:00 New York), source hlc3, stdev band.
+ * `dayKey(ts)` diberikan pemanggil (pakai Intl di Node) supaya rujukan tak memakai kode produksi.
+ */
+function vwapSession(bars, dayKey, mult) {
+  let key = null, sv = 0, sx = 0, sx2 = 0;
+  return bars.map((b) => {
+    const k = dayKey(b.t);
+    if (k !== key) { key = k; sv = sx = sx2 = 0; }
+    const x = (b.h + b.l + b.c) / 3;
+    sv += b.v; sx += b.v * x; sx2 += b.v * x * x;
+    if (!sv) return null;
+    const m = sx / sv, sd = Math.sqrt(Math.max(sx2 / sv - m * m, 0));
+    return { vwap: m, up: m + mult * sd, dn: m - mult * sd };
+  });
+}
+
+/** Tanggal hari dagang FX: tanggal New York dari (t + 7 jam). */
+function fxTradingDay(ts) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ts + 7 * 3600000));
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay };
