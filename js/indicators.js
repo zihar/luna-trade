@@ -2,17 +2,24 @@
 // Indikator bawaan KLineCharts di chart UTAMA. Overlay (MA/EMA/BOLL) numpang di pane
 // candle; osilator (VOL/MACD/RSI) di sub-pane sendiri. Parameter (calcParams) bisa diedit
 // per-indikator via skema `params` di IND_DEFS + editor gear ⚙ (default = default library).
+// `params.extra`: input tambahan ala TV (Source, tipe MA, offset, …) — TIDAK masuk calcParams (param
+// tersimpan lama tetap sah), disimpan di indOpts[name].inputs {id: nilai} & dibawa ke chart sebagai
+// extendData.inputs (dibaca tviIn di js/ind-tv.js). `leg:true` = tampil di legend bila bukan default.
+const IND_SRC=['open','high','low','close','hl2','hlc3','ohlc4','hlcc4'];   // = TVI_SRC_ALL
+const indSrcIn=(def)=>({id:'src', type:'select', label:'Source', options:IND_SRC, def, leg:true});
+const indOffIn={id:'offset', type:'number', label:'Offset', def:0, min:-500, max:500, step:1};
 const IND_DEFS=[
   // default length 9 = TV "Moving Average Simple/Exponential" (list tetap bisa banyak periode).
   {name:'MA',   label:'MA — Moving Average',       desc:'Trend-following average', overlay:true,
-    params:{kind:'list', label:'Period', def:[9], min:1, max:400, step:1}},
+    params:{kind:'list', label:'Period', def:[9], min:1, max:400, step:1, extra:[indSrcIn(3), indOffIn]}},
   {name:'EMA',  label:'EMA — Exp. Moving Average', desc:'Weighted recent-price average', overlay:true,
-    params:{kind:'list', label:'Period', def:[9], min:1, max:400, step:1}},
+    params:{kind:'list', label:'Period', def:[9], min:1, max:400, step:1, extra:[indSrcIn(3), indOffIn]}},
   // BOLL & VOL versi TradingView (js/ind-tv.js): warna/fill TV; VOL ver 2 = skema [MA on, MA Length].
   {name:'BOLL', short:'BB', label:'BB — Bollinger Bands', desc:'Volatility bands ±σ', overlay:true,
     params:{kind:'fixed', fields:[
       {label:'Period', def:20, min:1, max:400, step:1},
-      {label:'StdDev', def:2,  min:0.1, max:10, step:0.1}]}},
+      {label:'StdDev', def:2,  min:0.1, max:10, step:0.1}],
+      extra:[{id:'maType', type:'select', label:'Basis MA Type', options:['SMA','EMA','SMMA (RMA)','WMA'], def:0, leg:true}, indSrcIn(3), indOffIn]}},
   // VWAP versi TradingView (js/ind-tv.js): anchor Session = hari dagang FX 17:00 NY.
   {name:'VWAP', label:'VWAP — Volume Weighted Average Price', desc:'Anchored VWAP + std-dev bands', overlay:true,
     params:{kind:'controls', controls:[
@@ -21,7 +28,9 @@ const IND_DEFS=[
       {type:'bool',   label:'Band #1', def:1}, {type:'number', label:'Band #1 Multiplier', def:1, min:0.1, max:10, step:0.1},
       {type:'bool',   label:'Band #2', def:0}, {type:'number', label:'Band #2 Multiplier', def:2, min:0.1, max:10, step:0.1},
       {type:'bool',   label:'Band #3', def:0}, {type:'number', label:'Band #3 Multiplier', def:3, min:0.1, max:10, step:0.1},
-    ]}},
+    ], extra:[
+      {id:'bandMode', type:'select', label:'Bands Calculation Mode', options:['Standard Deviation','Percentage'], def:0},
+      {id:'hide1d', type:'bool', label:'Hide VWAP on 1D or Above', def:1}]}},
   // Supertrend versi TradingView (js/ind-tv.js).
   {name:'SUPERTREND', short:'Supertrend', label:'Supertrend', desc:'ATR trend-following stop', overlay:true,
     params:{kind:'fixed', fields:[
@@ -43,18 +52,23 @@ const IND_DEFS=[
   {name:'VOL',  short:'Vol', label:'VOL — Volume', desc:'Tick volume per bar', overlay:false, ver:2, dec:0,
     params:{kind:'controls', controls:[
       {type:'bool',   label:'Volume MA', def:0},
-      {type:'number', label:'MA Length', def:20, min:1, max:400, step:1}]}},
+      {type:'number', label:'MA Length', def:20, min:1, max:400, step:1}],
+      extra:[{id:'prevClose', type:'bool', label:'Color based on previous close', def:0}]}},
   // MACD versi TradingView (js/ind-tv.js): histogram = MACD − Signal, 4 warna.
   {name:'MACD', label:'MACD — Moving Average Convergence Divergence', desc:'Momentum: EMA 12/26, signal 9', overlay:false, priceUnits:true,
     params:{kind:'fixed', fields:[
       {label:'Fast Length',      def:12, min:1, max:400, step:1},
       {label:'Slow Length',      def:26, min:1, max:400, step:1},
-      {label:'Signal Smoothing', def:9,  min:1, max:400, step:1}]}},
+      {label:'Signal Smoothing', def:9,  min:1, max:400, step:1}],
+      extra:[indSrcIn(3),
+        {id:'oscType', type:'select', label:'Oscillator MA Type', options:['EMA','SMA'], def:0, leg:true},
+        {id:'sigType', type:'select', label:'Signal Line MA Type', options:['EMA','SMA'], def:0, leg:true}]}},
   // ver 2: RSI versi TradingView (js/ind-tv.js) — param [Length, MA Length], bukan list 3 periode.
   {name:'RSI',  label:'RSI — Relative Strength Index', desc:'Momentum oscillator 0–100 (Wilder)', overlay:false, ver:2,
     params:{kind:'fixed', fields:[
       {label:'Length',    def:14, min:1, max:400, step:1},
-      {label:'MA Length', def:14, min:1, max:400, step:1}]}},
+      {label:'MA Length', def:14, min:1, max:400, step:1}],
+      extra:[indSrcIn(3), {id:'maType', type:'select', label:'MA Type', options:['SMA','EMA','SMMA (RMA)','WMA'], def:0, leg:true}]}},
   // Stochastic versi TradingView (js/ind-tv.js).
   {name:'STOCH', short:'Stoch', label:'Stochastic', desc:'Momentum %K/%D, bands 80/20', overlay:false,
     params:{kind:'fixed', fields:[
@@ -68,7 +82,7 @@ const IND_DEFS=[
       {type:'select', label:'Smoothing', options:['RMA','SMA','EMA','WMA'], def:0}]}},
   // CCI / Williams %R / OBV versi TradingView (js/ind-tv.js) — menimpa bawaan KLineCharts.
   {name:'CCI', label:'CCI — Commodity Channel Index', desc:'Deviation from mean, bands ±100', overlay:false,
-    params:{kind:'fixed', fields:[{label:'Length', def:20, min:1, max:400, step:1}]}},
+    params:{kind:'fixed', fields:[{label:'Length', def:20, min:1, max:400, step:1}], extra:[indSrcIn(5)]}},
   {name:'WR', short:'%R', label:'Williams %R', desc:'Williams Percent Range, bands −20/−80', overlay:false,
     params:{kind:'fixed', fields:[{label:'Length', def:14, min:1, max:400, step:1}]}},
   {name:'OBV', label:'OBV — On Balance Volume', desc:'Cumulative signed volume', overlay:false, dec:0},
@@ -90,7 +104,19 @@ const indParams={};   // name -> calcParams[] efektif (kosong/absen = pakai defa
 // name -> {style:{<figureKey|~fill>:{hidden,color,width,colors}}} — tab Style editor (ala TV).
 // Dibawa ke chart sebagai extendData (dibaca lapisan Style di js/ind-tv.js).
 const indOpts={};
-function indExt(name){ const o=indOpts[name]||{}; return { style: Object.assign({}, o.style||{}) }; }   // objek BARU → KLC anggap berubah
+function indExt(name){ const o=indOpts[name]||{}; return { style: Object.assign({}, o.style||{}), inputs: Object.assign({}, o.inputs||{}) }; }   // objek BARU → KLC anggap berubah
+function indExtraDefs(name){ const d=indDef(name); return (d&&d.params&&d.params.extra)||[]; }
+function indInput(name,id){ const o=indOpts[name]; const v=o&&o.inputs&&o.inputs[id]; if(v!=null) return v;
+  const c=indExtraDefs(name).find(x=>x.id===id); return c?c.def:null; }
+// nilai = default → key dihapus (yang tersimpan hanya yang diubah).
+function setIndInput(name,id,v){
+  const c=indExtraDefs(name).find(x=>x.id===id); if(!c) return;
+  const o=indOpts[name]||(indOpts[name]={}); const inp=o.inputs||(o.inputs={});
+  if(v===c.def) delete inp[id]; else inp[id]=v;
+  if(!Object.keys(inp).length) delete o.inputs;
+  applyIndOpts(name);
+  try{ renderIndLegends(); }catch(e){}   // teks param legend (Source/tipe MA) ikut berubah
+}
 function indStyleOf(name,key){ const o=indOpts[name]; return (o&&o.style&&o.style[key])||null; }
 function indDef(name){ return IND_DEFS.find(d=>d.name===name); }
 function defParams(name){ const d=indDef(name); if(!d||!d.params) return null;
@@ -169,12 +195,14 @@ function ensureIndLegendWrap(){
 function indLegPaneId(name){ return activeInd[name]; }   // 'candle_pane' utk overlay; id sub-pane utk osilator
 function legParamsText(name){ const p=effParams(name); const d=indDef(name);
   if(!p||!p.length) return '';
+  // input tambahan (leg:true) yang diubah dari default ikut tampil ("RSI 14 14 hlc3 EMA").
+  const ex=indExtraDefs(name).filter(c=>c.leg).map(c=>{ const v=indInput(name,c.id); return v===c.def ? null : c.type==='select' ? c.options[v] : v; }).filter(x=>x!=null);
   if(d.params && d.params.kind==='controls'){
     // default: params non-numerik (QT) tak ditampilkan. legParams:true → tampil ala TV ("ATR 14 RMA").
     if(!d.legParams) return '';
-    return d.params.controls.map((c,i)=> c.type==='select' ? c.options[p[i]] : c.type==='bool' ? null : p[i]).filter(x=>x!=null).join(' ');
+    return d.params.controls.map((c,i)=> c.type==='select' ? c.options[p[i]] : c.type==='bool' ? null : p[i]).filter(x=>x!=null).concat(ex).join(' ');
   }
-  return p.join(' '); }
+  return p.concat(ex).join(' '); }
 function renderIndLegends(){
   const wrap=ensureIndLegendWrap(); if(!wrap) return;
   const names=Object.keys(activeInd);
@@ -331,6 +359,7 @@ function renderIndStyle(def){
     let ctl='';
     if(f.tviColors) ctl=f.tviColors.map(c=>col(f.key,'colors.'+c.k,(s.colors&&s.colors[c.k])||c.color,L+': '+c.label)).join('');
     else if(f.tviColor) ctl=col(f.key,'color',s.color||f.tviColor,L+' color')+(f.type==='bar'?'':wid(f.key,s.width));
+    if(f.tviLevel!=null) ctl=`<input type="number" class="ie-sty ie-sty-v" data-k="${f.key}" data-p="value" step="any" value="${s.value!=null?s.value:f.tviLevel}" aria-label="${L} value">`+ctl;   // hline TV: nilai di tab Style
     return row(chk(f.key,!s.hidden,L),ctl);
   }).join('');
   const fills=((typeof TVI_FILLS!=='undefined' && TVI_FILLS[name])||[]).map(f=>{
@@ -343,12 +372,38 @@ function renderIndStyle(def){
     const key=el.dataset.k, prop=el.dataset.p;
     if(prop==='hidden'){ el.onchange=()=>setIndStyle(name,key,{hidden:!el.checked}); return; }
     if(prop==='width'){ el.onchange=()=>setIndStyle(name,key,{width:+el.value>1?+el.value:null}); return; }
+    if(prop==='value'){ let deb=null; el.oninput=()=>{ clearTimeout(deb); deb=setTimeout(()=>{
+      if(name!==indEditorName) return; const v=parseFloat(el.value); if(!isFinite(v)) return;
+      const f=ieFigures(name).find(x=>x.key===key); setIndStyle(name,key,{value: f && v===f.tviLevel ? null : v});
+    },150); }; return; }
     // color picker memancarkan 'input' terus-menerus saat digeser → satukan per frame (calc ulang KLC).
     el.oninput=()=>{
       pend = prop.startsWith('colors.') ? {colors:{[prop.slice(7)]:el.value}} : {color:el.value};
       if(raf) return;
       raf=requestAnimationFrame(()=>{ raf=0; if(name===indEditorName && pend) setIndStyle(name,key,pend); pend=null; });
     };
+  });
+}
+// input tambahan (params.extra) di bawah param utama tab Inputs.
+function ieExtraHtml(name){
+  return indExtraDefs(name).map(c=>{
+    const v=indInput(name,c.id);
+    if(c.type==='select') return `<div class="pp-lbl">${c.label}</div><div class="pp-row"><select class="ie-extra" data-id="${c.id}">${c.options.map((o,oi)=>`<option value="${oi}"${oi===v?' selected':''}>${o}</option>`).join('')}</select></div>`;
+    if(c.type==='bool') return `<div class="pp-row ie-boolrow"><label><input type="checkbox" class="ie-extra" data-id="${c.id}"${v?' checked':''}> ${c.label}</label></div>`;
+    return `<div class="pp-lbl">${c.label}</div><div class="pp-row"><input type="number" class="ie-extra" data-id="${c.id}" min="${c.min}" max="${c.max}" step="${c.step||1}" value="${v}"></div>`;
+  }).join('');
+}
+function ieWireExtras(name){
+  indEditorEl.querySelectorAll('.ie-extra').forEach(el=>{
+    const c=indExtraDefs(name).find(x=>x.id===el.dataset.id); if(!c) return;
+    if(c.type==='select'){ el.onchange=()=>setIndInput(name,c.id,+el.value); return; }
+    if(c.type==='bool'){ el.onchange=()=>setIndInput(name,c.id,el.checked?1:0); return; }
+    let deb=null;
+    el.oninput=()=>{ clearTimeout(deb); deb=setTimeout(()=>{
+      if(name!==indEditorName) return;
+      const val=parseFloat(el.value); if(!isFinite(val)) return;
+      setIndInput(name,c.id,Math.min(c.max,Math.max(c.min,val)));
+    },150); };
   });
 }
 function renderIndEditor(){
@@ -368,7 +423,7 @@ function renderIndEditor(){
       }
       return `<div class="pp-lbl">${c.label}</div><div class="pp-row"><input type="number" class="ie-ctrl" data-i="${i}" min="${c.min}" max="${c.max}" step="${c.step||1}" value="${v}"></div>`;
     }).join('');
-    ieShell(def,rows);
+    ieShell(def,rows+ieExtraHtml(name)); ieWireExtras(name);
     indEditorEl.querySelectorAll('.ie-ctrl').forEach(el=>{
       const i=+el.dataset.i, c=p.controls[i];
       if(c.type==='select'){
@@ -393,7 +448,7 @@ function renderIndEditor(){
     const rows=cp.map((v,i)=>`<div class="pp-row ie-listrow"><input type="number" class="ie-num" data-i="${i}" min="${p.min}" max="${p.max}" step="${p.step||1}" value="${v}"><button class="ie-x" data-i="${i}" title="Remove"${cp.length<=1?' disabled':''}>×</button></div>`).join('');
     body=`<div class="pp-lbl">${p.label}</div>${rows}<div class="pp-row"><button class="ie-add">+ Add</button></div>`;
   }
-  ieShell(def,body);
+  ieShell(def,body+ieExtraHtml(name)); ieWireExtras(name);
   const readNums=()=>[...indEditorEl.querySelectorAll('.ie-num')].map(inp=>parseFloat(inp.value));
   const clampField=(i,val)=>{ const f=(p.kind==='fixed')?p.fields[i]:p; return Math.min(f.max,Math.max(f.min,val)); };
   // basis array TERKINI dari input DOM (bukan closure cp yg basi setelah edit) → +Add/remove tak buang edit.

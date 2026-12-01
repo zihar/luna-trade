@@ -84,6 +84,32 @@ function tviFill(ind, key){
   if(!f || !tviShown(ind, key)) return null;
   return tviRgba(tviCol(ind, key, f.color), f.alpha);
 }
+// --- input tambahan (tab Inputs, js/indicators.js IND_DEFS[].params.extra) ---------------
+// Dibawa lewat extendData.inputs {id: nilai}; absen = default TV (didefinisikan di pemanggil).
+function tviIn(ind, id, def){ const e = ind && ind.extendData, i = e && e.inputs; return (i && i[id] != null) ? i[id] : def; }
+// sumber harga TV (urutan = opsi select "Source" di IND_DEFS).
+const TVI_SRC_ALL = ['open','high','low','close','hl2','hlc3','ohlc4','hlcc4'];
+function tviSrcAt(k, src){
+  switch(src){
+    case 'open': return k.open; case 'high': return k.high; case 'low': return k.low;
+    case 'hl2': return (k.high+k.low)/2; case 'hlc3': return (k.high+k.low+k.close)/3;
+    case 'ohlc4': return (k.open+k.high+k.low+k.close)/4; case 'hlcc4': return (k.high+k.low+2*k.close)/4;
+    default: return k.close;
+  }
+}
+function tviSrcSeries(dataList, ind, defIdx){ const src = TVI_SRC_ALL[tviIn(ind, 'src', defIdx)] || 'close'; return dataList.map(k=>tviSrcAt(k, src)); }
+// offset plot ke kanan (+n) / kiri (−n) bar, seperti `offset` di plot() Pine.
+function tviShift(arr, n){ n = n|0; if(!n) return arr; return arr.map((_,i)=>{ const j = i - n; return j>=0 && j<arr.length ? arr[j] : null; }); }
+// garis band (hline TV): nilai bisa diubah di tab Style (style[key].value).
+function tviLvl(ind, key, def){ const s = tviSty(ind, key); return (s && s.value != null && isFinite(+s.value)) ? +s.value : def; }
+function tviBands(up, mid, dn){
+  return [
+    { key:'_up',  title:'Upper Band',  type:'line', styles: tviDash(TVI_BAND), tviLevel: up },
+    { key:'_mid', title:'Middle Band', type:'line', styles: tviDash('rgba(120,123,134,0.5)'), tviLevel: mid },
+    { key:'_dn',  title:'Lower Band',  type:'line', styles: tviDash(TVI_BAND), tviLevel: dn },
+  ];
+}
+function tviBandRow(ind, up, mid, dn){ return { _up: tviLvl(ind,'_up',up), _mid: tviLvl(ind,'_mid',mid), _dn: tviLvl(ind,'_dn',dn) }; }
 function tviWrapFig(fig){
   if(!fig || fig.tviWrapped) return fig;
   const orig = fig.styles;
@@ -127,6 +153,7 @@ function tviFillBand(ctx, bounding, yAxis, hi, lo, color){
 // calcParams: [RSI length, MA length]. TV: Wilder 14, "RSI-based MA" SMA 14, hline 70/50/30
 // + background 30..70.
 const TVI_RSI_COLOR = '#7E57C2', TVI_RSI_MA_COLOR = '#F7C51B';
+const TVI_RSI_MA_TYPES = ['SMA','EMA','RMA','WMA'];   // TV: SMA, EMA, SMMA (RMA), WMA
 function tviRegisterRsi(){
   tviRegister({
     name: 'RSI', shortName: 'RSI', precision: 2,
@@ -134,19 +161,17 @@ function tviRegisterRsi(){
     figures: [
       { key:'rsi',   title:'RSI: ', type:'line', styles: tviSolid(TVI_RSI_COLOR),    legColor: TVI_RSI_COLOR },
       { key:'rsiMa', title:'MA: ',  type:'line', styles: tviSolid(TVI_RSI_MA_COLOR), legColor: TVI_RSI_MA_COLOR },
-      { key:'_up',  title:'Upper Band', type:'line', styles: tviDash(TVI_BAND) },
-      { key:'_mid', title:'Middle Band', type:'line', styles: tviDash('rgba(120,123,134,0.5)') },
-      { key:'_dn',  title:'Lower Band', type:'line', styles: tviDash(TVI_BAND) },
+      ...tviBands(70, 50, 30),
     ],
     calc: (dataList, indicator) => {
       const [len, maLen] = indicator.calcParams;
-      const rsi = tviRsi(dataList.map(k=>k.close), Math.max(1, len|0));
-      const ma  = tviSma(rsi, Math.max(1, maLen|0));
-      return dataList.map((_,i)=>({ rsi: rsi[i]==null?undefined:rsi[i], rsiMa: ma[i]==null?undefined:ma[i],
-        _up:70, _mid:50, _dn:30 }));
+      const rsi = tviRsi(tviSrcSeries(dataList, indicator, 3), Math.max(1, len|0));
+      const ma  = tviMa(TVI_RSI_MA_TYPES[tviIn(indicator, 'maType', 0)] || 'SMA', rsi, Math.max(1, maLen|0));
+      const b = tviBandRow(indicator, 70, 50, 30);
+      return dataList.map((_,i)=>({ rsi: rsi[i]==null?undefined:rsi[i], rsiMa: ma[i]==null?undefined:ma[i], ...b }));
     },
     draw: ({ ctx, bounding, yAxis, indicator }) => {
-      tviFillBand(ctx, bounding, yAxis, 70, 30, tviFill(indicator, '~bg'));
+      tviFillBand(ctx, bounding, yAxis, tviLvl(indicator,'_up',70), tviLvl(indicator,'_dn',30), tviFill(indicator, '~bg'));
       return false;   // false → figure bawaan (garis) tetap digambar di atas fill
     },
   });
@@ -157,6 +182,7 @@ tviRegisterRsi();
 // calcParams: [Fast 12, Slow 26, Signal 9], EMA semua. Histogram = MACD − Signal (bawaan KLC
 // memakai 2×), 4 warna ala TV: di atas nol menguat/melemah, di bawah nol melemah/menguat.
 const TVI_MACD_COLOR = '#2962FF', TVI_SIGNAL_COLOR = '#FF6D00';
+const TVI_MACD_MA_TYPES = ['EMA','SMA'];
 const TVI_HIST = { upGrow:'#26A69A', upFall:'#B2DFDB', dnGrow:'#FFCDD2', dnFall:'#FF5252' };
 const TVI_HIST_LABELS = { upGrow:'Above zero, rising', upFall:'Above zero, falling', dnGrow:'Below zero, rising', dnFall:'Below zero, falling' };
 // ind (opsional) → warna override tab Style (style.hist.colors).
@@ -165,10 +191,10 @@ function tviHistColor(cur, prev, ind){
     return cur >= 0 ? (rising ? 'upGrow' : 'upFall') : (rising ? 'dnGrow' : 'dnFall'); })();
   return ind ? tviBarCol(ind, 'hist', k, TVI_HIST[k]) : TVI_HIST[k];
 }
-function tviMacd(close, fast, slow, sig){
-  const f = tviEma(close, fast), s = tviEma(close, slow);
+function tviMacd(close, fast, slow, sig, oscType, sigType){
+  const f = tviMa(oscType||'EMA', close, fast), s = tviMa(oscType||'EMA', close, slow);
   const macd = f.map((v,i)=> v==null||s[i]==null ? null : v - s[i]);
-  const signal = tviEma(macd, sig);
+  const signal = tviMa(sigType||'EMA', macd, sig);
   const hist = macd.map((v,i)=> v==null||signal[i]==null ? null : v - signal[i]);
   return { macd, signal, hist };
 }
@@ -188,7 +214,8 @@ function tviRegisterMacd(){
     ],
     calc: (dataList, indicator) => {
       const [fast, slow, sig] = indicator.calcParams.map(v=>Math.max(1, v|0));
-      const m = tviMacd(dataList.map(k=>k.close), fast, slow, sig);
+      const m = tviMacd(tviSrcSeries(dataList, indicator, 3), fast, slow, sig,
+        TVI_MACD_MA_TYPES[tviIn(indicator, 'oscType', 0)], TVI_MACD_MA_TYPES[tviIn(indicator, 'sigType', 0)]);
       const u = v => v==null ? undefined : v;
       return dataList.map((_,i)=>({ macd:u(m.macd[i]), signal:u(m.signal[i]), hist:u(m.hist[i]) }));
     },
@@ -252,12 +279,13 @@ function tviRegisterVwap(){
       const cp = indicator.calcParams;
       const anchor = TVI_VWAP_ANCHORS[cp[0]] || 'Session', src = TVI_SOURCES[cp[1]] || 'hlc3';
       // TV "Hide VWAP on 1D or Above" (default aktif) — VWAP intraday tak bermakna di TF harian+.
-      if(anchor==='Session' && tfSeconds(currentTF) >= 86400) return dataList.map(()=>({}));
+      if(tviIn(indicator, 'hide1d', 1) && tfSeconds(currentTF) >= 86400) return dataList.map(()=>({}));
+      const pct = tviIn(indicator, 'bandMode', 0) === 1;   // TV "Bands Calculation Mode": Standard Deviation | Percentage
       const { vwap, sd } = tviVwap(dataList, anchor, src);
       return dataList.map((_,i)=>{
         const m = vwap[i]; if(m==null) return {};
         const r = { vwap: m };
-        for(let b=0;b<3;b++){ if(!cp[2+b*2]) continue; const k = cp[3+b*2] * sd[i]; r['up'+(b+1)] = m + k; r['dn'+(b+1)] = m - k; }
+        for(let b=0;b<3;b++){ if(!cp[2+b*2]) continue; const k = cp[3+b*2] * (pct ? m * 0.01 : sd[i]); r['up'+(b+1)] = m + k; r['dn'+(b+1)] = m - k; }
         return r;
       });
     },
@@ -309,17 +337,15 @@ function tviRegisterStoch(){
     figures: [
       { key:'k', title:'%K: ', type:'line', styles: tviSolid(TVI_STOCH_K), legColor: TVI_STOCH_K },
       { key:'d', title:'%D: ', type:'line', styles: tviSolid(TVI_STOCH_D), legColor: TVI_STOCH_D },
-      { key:'_up',  title:'Upper Band', type:'line', styles: tviDash(TVI_BAND) },
-      { key:'_mid', title:'Middle Band', type:'line', styles: tviDash('rgba(120,123,134,0.5)') },
-      { key:'_dn',  title:'Lower Band', type:'line', styles: tviDash(TVI_BAND) },
+      ...tviBands(80, 50, 20),
     ],
     calc: (dataList, indicator) => {
       const [n, sk, sd] = indicator.calcParams.map(v=>Math.max(1, v|0));
-      const k = tviSma(tviStoch(dataList, n), sk), d = tviSma(k, sd);
-      return dataList.map((_,i)=>({ k: k[i]==null?undefined:k[i], d: d[i]==null?undefined:d[i], _up:80, _mid:50, _dn:20 }));
+      const k = tviSma(tviStoch(dataList, n), sk), d = tviSma(k, sd), b = tviBandRow(indicator, 80, 50, 20);
+      return dataList.map((_,i)=>({ k: k[i]==null?undefined:k[i], d: d[i]==null?undefined:d[i], ...b }));
     },
     draw: ({ ctx, bounding, yAxis, indicator }) => {
-      tviFillBand(ctx, bounding, yAxis, 80, 20, tviFill(indicator, '~bg'));
+      tviFillBand(ctx, bounding, yAxis, tviLvl(indicator,'_up',80), tviLvl(indicator,'_dn',20), tviFill(indicator, '~bg'));
       return false;
     },
   });
@@ -546,8 +572,8 @@ tviRegisterSar();
 // --- CCI (TV "Commodity Channel Index") ---------------------------------------------------
 // calcParams: [Length 20]. src hlc3, (src − sma)/(0.015·ta.dev). hline +100/0/−100 + background.
 const TVI_CCI_COLOR = '#2962FF';
-function tviCci(dl, n){
-  const src = dl.map(k=>(k.high+k.low+k.close)/3), ma = tviSma(src, n);
+function tviCci(dl, n, srcArr){
+  const src = srcArr || dl.map(k=>(k.high+k.low+k.close)/3), ma = tviSma(src, n);
   return src.map((v,i)=>{ const m = ma[i]; if(m==null) return null; let dev = 0;
     for(let j=i-n+1;j<=i;j++) dev += Math.abs(src[j] - m); dev /= n;
     return dev === 0 ? null : (v - m) / (0.015 * dev); });
@@ -558,15 +584,13 @@ function tviRegisterCci(){
     calcParams: [20],
     figures: [
       { key:'cci', title:'CCI: ', type:'line', styles: tviSolid(TVI_CCI_COLOR), legColor: TVI_CCI_COLOR },
-      { key:'_up',  title:'Upper Band', type:'line', styles: tviDash(TVI_BAND) },
-      { key:'_mid', title:'Middle Band', type:'line', styles: tviDash('rgba(120,123,134,0.5)') },
-      { key:'_dn',  title:'Lower Band', type:'line', styles: tviDash(TVI_BAND) },
+      ...tviBands(100, 0, -100),
     ],
     calc: (dataList, indicator) => {
-      const c = tviCci(dataList, Math.max(1, indicator.calcParams[0]|0));
-      return dataList.map((_,i)=>({ cci: c[i]==null?undefined:c[i], _up:100, _mid:0, _dn:-100 }));
+      const c = tviCci(dataList, Math.max(1, indicator.calcParams[0]|0), tviSrcSeries(dataList, indicator, 5)), b = tviBandRow(indicator, 100, 0, -100);
+      return dataList.map((_,i)=>({ cci: c[i]==null?undefined:c[i], ...b }));
     },
-    draw: ({ ctx, bounding, yAxis, indicator }) => { tviFillBand(ctx, bounding, yAxis, 100, -100, tviFill(indicator, '~bg')); return false; },
+    draw: ({ ctx, bounding, yAxis, indicator }) => { tviFillBand(ctx, bounding, yAxis, tviLvl(indicator,'_up',100), tviLvl(indicator,'_dn',-100), tviFill(indicator, '~bg')); return false; },
   });
 }
 tviRegisterCci();
@@ -585,15 +609,14 @@ function tviRegisterWr(){
     calcParams: [14],
     figures: [
       { key:'wr', title:'%R: ', type:'line', styles: tviSolid(TVI_WR_COLOR), legColor: TVI_WR_COLOR },
-      { key:'_up',  title:'Upper Band', type:'line', styles: tviDash(TVI_BAND) },
-      { key:'_mid', title:'Middle Band', type:'line', styles: tviDash('rgba(120,123,134,0.5)') },
-      { key:'_dn',  title:'Lower Band', type:'line', styles: tviDash(TVI_BAND) },
+      ...tviBands(-20, -50, -80),
     ],
     calc: (dataList, indicator) => {
       const w = tviWr(dataList, Math.max(1, indicator.calcParams[0]|0));
-      return dataList.map((_,i)=>({ wr: w[i]==null?undefined:w[i], _up:-20, _mid:-50, _dn:-80 }));
+      const b = tviBandRow(indicator, -20, -50, -80);
+      return dataList.map((_,i)=>({ wr: w[i]==null?undefined:w[i], ...b }));
     },
-    draw: ({ ctx, bounding, yAxis, indicator }) => { tviFillBand(ctx, bounding, yAxis, -20, -80, tviFill(indicator, '~bg')); return false; },
+    draw: ({ ctx, bounding, yAxis, indicator }) => { tviFillBand(ctx, bounding, yAxis, tviLvl(indicator,'_up',-20), tviLvl(indicator,'_dn',-80), tviFill(indicator, '~bg')); return false; },
   });
 }
 tviRegisterWr();
@@ -655,12 +678,14 @@ tviRegisterDmi();
 // calcParams: [Length 20, StdDev 2]. Rumus sama dgn bawaan KLC (SMA ± k·σ populasi), yang
 // beda tampilan: Basis biru, Upper merah, Lower hijau, background antar band (TV).
 const TVI_BB = { basis:'#2962FF', up:'#F23645', dn:'#089981', fill:'rgba(33,150,243,0.05)' };
-function tviBoll(close, n, k){
-  const ma = tviSma(close, n);
-  return ma.map((m,i)=>{ if(m==null) return null; let s = 0;
-    for(let j=i-n+1;j<=i;j++){ const d = close[j]-m; s += d*d; }
+// basis = MA pilihan (TV "Basis MA Type"), deviasi = ta.stdev(src, n) (selalu terhadap SMA).
+function tviBoll(close, n, k, type){
+  const sma = tviSma(close, n), ma = (type && type!=='SMA') ? tviMa(type, close, n) : sma;
+  return ma.map((m,i)=>{ const a = sma[i]; if(m==null || a==null) return null; let s = 0;
+    for(let j=i-n+1;j<=i;j++){ const d = close[j]-a; s += d*d; }
     const sd = Math.sqrt(s/n); return { mid:m, up:m+k*sd, dn:m-k*sd }; });
 }
+const TVI_BB_MA_TYPES = ['SMA','EMA','RMA','WMA'];
 function tviRegisterBoll(){
   tviRegister({
     name: 'BOLL', shortName: 'BB', series: 'price', shouldOhlc: true,
@@ -672,8 +697,9 @@ function tviRegisterBoll(){
     ],
     calc: (dataList, indicator) => {
       const [n, k] = indicator.calcParams;
-      const b = tviBoll(dataList.map(x=>x.close), Math.max(1, n|0), +k);
-      return b.map(v=> v || {});
+      const b = tviBoll(tviSrcSeries(dataList, indicator, 3), Math.max(1, n|0), +k, TVI_BB_MA_TYPES[tviIn(indicator, 'maType', 0)]);
+      const off = tviIn(indicator, 'offset', 0)|0;
+      return tviShift(b, off).map(v=> v || {});
     },
     draw: ({ ctx, indicator, visibleRange, xAxis, yAxis }) => {
       const res = indicator.result || []; const pts = [];
@@ -700,7 +726,9 @@ function tviRegisterVol(){
     figures: [
       { key:'volume', title:'Volume: ', type:'bar', baseValue:0,
         tviColors: [{ k:'up', label:'Growing', color:TVI_VOL.up }, { k:'dn', label:'Falling', color:TVI_VOL.dn }],
-        styles: ({ current }, ind) => { const k = current.kLineData, up = k && k.close >= k.open;
+        styles: ({ prev, current }, ind) => { const k = current.kLineData, pk = prev && prev.kLineData;
+          // TV "Color based on previous close": naik bila close ≥ close bar sebelumnya (default: close ≥ open).
+          const up = k && (tviIn(ind, 'prevClose', 0) && pk ? k.close >= pk.close : k.close >= k.open);
           const c = tviRgba(tviBarCol(ind, 'volume', up?'up':'dn', up?TVI_VOL.up:TVI_VOL.dn), 0.5);
           return { style:'fill', color:c, borderColor:c }; } },
       { key:'ma', title:'MA: ', type:'line', styles: tviSolid(TVI_VOL.ma), legColor: TVI_VOL.ma },
@@ -730,8 +758,8 @@ function tviRegisterMaLike(name, fn){
     figures: figs([9]),
     regenerateFigures: cp => figs(cp),
     calc: (dataList, indicator) => {
-      const close = dataList.map(k=>k.close);
-      const lines = indicator.calcParams.map(n=>fn(close, Math.max(1, n|0)));
+      const src = tviSrcSeries(dataList, indicator, 3), off = tviIn(indicator, 'offset', 0)|0;
+      const lines = indicator.calcParams.map(n=>tviShift(fn(src, Math.max(1, n|0)), off));
       return dataList.map((_,i)=>{ const r = {}; lines.forEach((a,j)=>{ if(a[i]!=null) r[pre+(j+1)] = a[i]; }); return r; });
     },
   });
