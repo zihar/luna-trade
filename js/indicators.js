@@ -25,6 +25,13 @@ const IND_DEFS=[
     params:{kind:'fixed', fields:[
       {label:'ATR Length', def:10, min:1, max:400, step:1},
       {label:'Factor',     def:3,  min:0.1, max:50, step:0.1}]}},
+  // Ichimoku Cloud versi TradingView (js/ind-tv.js).
+  {name:'ICHIMOKU', short:'Ichimoku', label:'Ichimoku Cloud', desc:'Conversion/Base, cloud projected ahead', overlay:true,
+    params:{kind:'fixed', fields:[
+      {label:'Conversion Line Length', def:9,  min:1, max:400, step:1},
+      {label:'Base Line Length',       def:26, min:1, max:400, step:1},
+      {label:'Leading Span B Length',  def:52, min:1, max:400, step:1},
+      {label:'Lagging Span',           def:26, min:1, max:400, step:1}]}},
   {name:'VOL',  label:'VOL — Volume',              desc:'Traded volume per bar', overlay:false,
     params:{kind:'list', label:'Period', def:[5,10,20], min:1, max:400, step:1}},
   // MACD versi TradingView (js/ind-tv.js): histogram = MACD − Signal, 4 warna.
