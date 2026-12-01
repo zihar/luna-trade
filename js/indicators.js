@@ -32,6 +32,12 @@ const IND_DEFS=[
       {label:'Base Line Length',       def:26, min:1, max:400, step:1},
       {label:'Leading Span B Length',  def:52, min:1, max:400, step:1},
       {label:'Lagging Span',           def:26, min:1, max:400, step:1}]}},
+  // Parabolic SAR versi TradingView (js/ind-tv.js) — tanda silang.
+  {name:'SAR', short:'ParabolicSAR', label:'Parabolic SAR', desc:'Stop and reverse trailing points', overlay:true,
+    params:{kind:'fixed', fields:[
+      {label:'Start',     def:0.02, min:0.001, max:1, step:0.01},
+      {label:'Increment', def:0.02, min:0.001, max:1, step:0.01},
+      {label:'Max Value', def:0.2,  min:0.01,  max:1, step:0.01}]}},
   {name:'VOL',  label:'VOL — Volume',              desc:'Traded volume per bar', overlay:false,
     params:{kind:'list', label:'Period', def:[5,10,20], min:1, max:400, step:1}},
   // MACD versi TradingView (js/ind-tv.js): histogram = MACD − Signal, 4 warna.
@@ -56,6 +62,12 @@ const IND_DEFS=[
     params:{kind:'controls', controls:[
       {type:'number', label:'Length', def:14, min:1, max:400, step:1},
       {type:'select', label:'Smoothing', options:['RMA','SMA','EMA','WMA'], def:0}]}},
+  // CCI / Williams %R / OBV versi TradingView (js/ind-tv.js) — menimpa bawaan KLineCharts.
+  {name:'CCI', label:'CCI — Commodity Channel Index', desc:'Deviation from mean, bands ±100', overlay:false,
+    params:{kind:'fixed', fields:[{label:'Length', def:20, min:1, max:400, step:1}]}},
+  {name:'WR', short:'%R', label:'Williams %R', desc:'Williams Percent Range, bands −20/−80', overlay:false,
+    params:{kind:'fixed', fields:[{label:'Length', def:14, min:1, max:400, step:1}]}},
+  {name:'OBV', label:'OBV — On Balance Volume', desc:'Cumulative signed volume', overlay:false, dec:0},
   {name:'QT', label:'QT Fractal — Quarterly Theory', desc:'Quarterly Theory fractal', overlay:true,
     params:{kind:'controls', controls:[
       {type:'select', label:'Level', options:['Auto (by TF)','Session','Daily','Weekly','Monthly'], def:0},
@@ -143,7 +155,7 @@ function renderIndLegends(){
         `<span class="ind-leg-vals"></span>`+
         `<span class="ind-leg-btns">`+
           `<button class="ind-leg-btn leg-eye" data-leg-act="eye" title="${hid?'Show':'Hide'}" aria-label="${hid?'Show':'Hide'}">${hid?EYEOFF_SVG:EYE_SVG}</button>`+
-          `<button class="ind-leg-btn leg-gear" data-leg-act="gear" title="Settings" aria-label="Settings">${GEAR_SVG}</button>`+
+          (d&&d.params ? `<button class="ind-leg-btn leg-gear" data-leg-act="gear" title="Settings" aria-label="Settings">${GEAR_SVG}</button>` : '')+   // tanpa param (OBV) → tanpa gear
           `<button class="ind-leg-btn leg-rm" data-leg-act="rm" title="Remove" aria-label="Remove">${XMARK_SVG}</button>`+
         `</span>`+
       `</div>`+
@@ -184,7 +196,7 @@ function lastBarIndex(){ try{ const dl=chart.getDataList(); return dl.length?dl.
 function indLineColors(){ try{ const s=chart.getStyles(); const l=s&&s.indicator&&s.indicator.lines;
   return Array.isArray(l)? l.map(x=>x&&x.color).filter(Boolean) : []; }catch(e){ return []; } }
 function fmtIndNum(name,v){ if(v==null||!isFinite(v)) return null;
-  const d=indDef(name); const dec=(d&&(d.overlay||d.priceUnits))?decimalsFor(inst):2; return (+v).toFixed(dec); }   // priceUnits: osilator bersatuan harga (MACD/ATR)
+  const d=indDef(name); const dec=(d&&d.dec!=null)?d.dec:(d&&(d.overlay||d.priceUnits))?decimalsFor(inst):2; return (+v).toFixed(dec); }   // priceUnits: osilator bersatuan harga (MACD/ATR)
 function updateIndLegendValues(di){
   const wrap=indLegendWrap; if(!wrap) return;
   if(di==null) di=lastBarIndex(); if(di==null) return;

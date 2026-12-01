@@ -413,3 +413,127 @@ function tviRegisterIchimoku(){
   });
 }
 tviRegisterIchimoku();
+
+// --- Parabolic SAR (TV "Parabolic SAR") ---------------------------------------------------
+// calcParams: [start 0.02, increment 0.02, max 0.2]. Port pine_sar (referensi ta.sar di manual
+// Pine). Tampil sebagai tanda silang (plot.style_cross) biru — figure bertipe 'cross' tak
+// dikenal KLineCharts sehingga tak digambar bawaan; silang digambar di draw.
+const TVI_SAR_COLOR = '#2962FF';
+function tviSar(dl, start, inc, max){
+  const out = new Array(dl.length).fill(null);
+  let res = null, mm = null, acc = null, below = null;
+  for(let i=1;i<dl.length;i++){
+    const k = dl[i]; let first = false;
+    if(i === 1){
+      if(k.close > dl[0].close){ below = true; mm = k.high; res = dl[0].low; }
+      else { below = false; mm = k.low; res = dl[0].high; }
+      first = true; acc = start;
+    }
+    res = res + acc * (mm - res);
+    if(below){ if(res > k.low){ first = true; below = false; res = Math.max(k.high, mm); mm = k.low; acc = start; } }
+    else if(res < k.high){ first = true; below = true; res = Math.min(k.low, mm); mm = k.high; acc = start; }
+    if(!first){
+      if(below){ if(k.high > mm){ mm = k.high; acc = Math.min(acc + inc, max); } }
+      else if(k.low < mm){ mm = k.low; acc = Math.min(acc + inc, max); }
+    }
+    if(below){ res = Math.min(res, dl[i-1].low); if(i > 1) res = Math.min(res, dl[i-2].low); }
+    else { res = Math.max(res, dl[i-1].high); if(i > 1) res = Math.max(res, dl[i-2].high); }
+    out[i] = res;
+  }
+  return out;
+}
+function tviRegisterSar(){
+  klinecharts.registerIndicator({
+    name: 'SAR', shortName: 'ParabolicSAR', series: 'price', shouldOhlc: true,
+    calcParams: [0.02, 0.02, 0.2],
+    figures: [ { key:'sar', title:'SAR: ', type:'cross', legColor: TVI_SAR_COLOR } ],
+    calc: (dataList, indicator) => {
+      const [a, b, c] = indicator.calcParams.map(Number);
+      const s = tviSar(dataList, a, b, c);
+      return dataList.map((_,i)=>({ sar: s[i]==null?undefined:s[i] }));
+    },
+    draw: ({ ctx, indicator, visibleRange, barSpace, xAxis, yAxis }) => {
+      const res = indicator.result || [];
+      const h = Math.max(2, Math.min(4, (barSpace && barSpace.halfGapBar) || 3));
+      ctx.save(); ctx.strokeStyle = TVI_SAR_COLOR; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.beginPath();
+      for(let i=visibleRange.from;i<visibleRange.to;i++){ const r = res[i]; if(!r || r.sar==null) continue;
+        const x = xAxis.convertToPixel(i), y = yAxis.convertToPixel(r.sar);
+        ctx.moveTo(x-h, y); ctx.lineTo(x+h, y); ctx.moveTo(x, y-h); ctx.lineTo(x, y+h); }
+      ctx.stroke(); ctx.restore();
+      return false;
+    },
+  });
+}
+tviRegisterSar();
+
+// --- CCI (TV "Commodity Channel Index") ---------------------------------------------------
+// calcParams: [Length 20]. src hlc3, (src − sma)/(0.015·ta.dev). hline +100/0/−100 + background.
+const TVI_CCI_COLOR = '#2962FF';
+function tviCci(dl, n){
+  const src = dl.map(k=>(k.high+k.low+k.close)/3), ma = tviSma(src, n);
+  return src.map((v,i)=>{ const m = ma[i]; if(m==null) return null; let dev = 0;
+    for(let j=i-n+1;j<=i;j++) dev += Math.abs(src[j] - m); dev /= n;
+    return dev === 0 ? null : (v - m) / (0.015 * dev); });
+}
+function tviRegisterCci(){
+  klinecharts.registerIndicator({
+    name: 'CCI', shortName: 'CCI', precision: 2,
+    calcParams: [20],
+    figures: [
+      { key:'cci', title:'CCI: ', type:'line', styles: tviSolid(TVI_CCI_COLOR), legColor: TVI_CCI_COLOR },
+      { key:'_up',  type:'line', styles: tviDash(TVI_BAND) },
+      { key:'_mid', type:'line', styles: tviDash('rgba(120,123,134,0.5)') },
+      { key:'_dn',  type:'line', styles: tviDash(TVI_BAND) },
+    ],
+    calc: (dataList, indicator) => {
+      const c = tviCci(dataList, Math.max(1, indicator.calcParams[0]|0));
+      return dataList.map((_,i)=>({ cci: c[i]==null?undefined:c[i], _up:100, _mid:0, _dn:-100 }));
+    },
+    draw: ({ ctx, bounding, yAxis }) => { tviFillBand(ctx, bounding, yAxis, 100, -100, 'rgba(33,150,243,0.08)'); return false; },
+  });
+}
+tviRegisterCci();
+
+// --- Williams %R (TV "Williams Percent Range") ---------------------------------------------
+// calcParams: [Length 14]. 100·(close − highest)/(highest − lowest) → −100..0; hline −20/−50/−80.
+const TVI_WR_COLOR = '#7E57C2';
+function tviWr(dl, n){
+  return dl.map((k,i)=>{ if(i < n-1) return null; let hh=-Infinity, ll=Infinity;
+    for(let j=i-n+1;j<=i;j++){ const b=dl[j]; if(b.high>hh) hh=b.high; if(b.low<ll) ll=b.low; }
+    return hh===ll ? null : 100 * (k.close - hh) / (hh - ll); });
+}
+function tviRegisterWr(){
+  klinecharts.registerIndicator({
+    name: 'WR', shortName: '%R', precision: 2,
+    calcParams: [14],
+    figures: [
+      { key:'wr', title:'%R: ', type:'line', styles: tviSolid(TVI_WR_COLOR), legColor: TVI_WR_COLOR },
+      { key:'_up',  type:'line', styles: tviDash(TVI_BAND) },
+      { key:'_mid', type:'line', styles: tviDash('rgba(120,123,134,0.5)') },
+      { key:'_dn',  type:'line', styles: tviDash(TVI_BAND) },
+    ],
+    calc: (dataList, indicator) => {
+      const w = tviWr(dataList, Math.max(1, indicator.calcParams[0]|0));
+      return dataList.map((_,i)=>({ wr: w[i]==null?undefined:w[i], _up:-20, _mid:-50, _dn:-80 }));
+    },
+    draw: ({ ctx, bounding, yAxis }) => { tviFillBand(ctx, bounding, yAxis, -20, -80, 'rgba(126,87,194,0.08)'); return false; },
+  });
+}
+tviRegisterWr();
+
+// --- OBV (TV "On Balance Volume") ---------------------------------------------------------
+// ta.obv = ta.cum(sign(change(close))·volume); bar pertama (change na) = 0.
+const TVI_OBV_COLOR = '#2962FF';
+function tviObv(dl){
+  let acc = 0;
+  return dl.map((k,i)=>{ if(i > 0) acc += Math.sign(k.close - dl[i-1].close) * (+k.volume || 0); return acc; });
+}
+function tviRegisterObv(){
+  klinecharts.registerIndicator({
+    name: 'OBV', shortName: 'OBV', precision: 0, shouldFormatBigNumber: true,
+    calcParams: [],
+    figures: [ { key:'obv', title:'OBV: ', type:'line', styles: tviSolid(TVI_OBV_COLOR), legColor: TVI_OBV_COLOR } ],
+    calc: (dataList) => tviObv(dataList).map(v=>({ obv: v })),
+  });
+}
+tviRegisterObv();

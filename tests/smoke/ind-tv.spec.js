@@ -155,3 +155,21 @@ test('Ichimoku = TradingView: 9/26/52/26, lead +25 bar, lagging −25, cloud dip
   lead.b.forEach((v, j) => expect(v).toBeCloseTo(w.futB[j], 9));
   assertNoPageErrors(page);
 });
+
+test('Parabolic SAR / CCI / Williams %R / OBV = TradingView', async ({ page }) => {
+  await gotoApp(page);
+  let r = await addAndRead(page, 'SAR');
+  expectSeries(r.result, 'sar', ref.sar(r.bars, 0.02, 0.02, 0.2), 9);
+  expect(await page.evaluate(() => activeInd.SAR)).toBe('candle_pane');
+  r = await addAndRead(page, 'CCI');
+  expectSeries(r.result, 'cci', ref.cci(r.bars, 20), 6);
+  r = await addAndRead(page, 'WR');
+  expectSeries(r.result, 'wr', ref.wr(r.bars, 14), 6);
+  expect(r.result.every((x) => x.wr == null || (x.wr <= 0 && x.wr >= -100)), '%R di −100..0').toBe(true);
+  r = await addAndRead(page, 'OBV');
+  expectSeries(r.result, 'obv', ref.obv(r.bars), 6);
+  // OBV tanpa param → tanpa tombol gear; nilai legend tanpa desimal
+  await expect(page.locator('.ind-leg[data-leg="OBV"] .leg-gear')).toHaveCount(0);
+  await expect(page.locator('.ind-leg[data-leg="OBV"] .ind-leg-vals span').first()).not.toHaveText(/\./);
+  assertNoPageErrors(page);
+});
