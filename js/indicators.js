@@ -33,6 +33,12 @@ const IND_DEFS=[
     params:{kind:'fixed', fields:[
       {label:'Length',    def:14, min:1, max:400, step:1},
       {label:'MA Length', def:14, min:1, max:400, step:1}]}},
+  // Stochastic versi TradingView (js/ind-tv.js).
+  {name:'STOCH', short:'Stoch', label:'Stochastic', desc:'Momentum %K/%D, bands 80/20', overlay:false,
+    params:{kind:'fixed', fields:[
+      {label:'%K Length',    def:14, min:1, max:400, step:1},
+      {label:'%K Smoothing', def:1,  min:1, max:400, step:1},
+      {label:'%D Smoothing', def:3,  min:1, max:400, step:1}]}},
   {name:'QT', label:'QT Fractal — Quarterly Theory', desc:'Quarterly Theory fractal', overlay:true,
     params:{kind:'controls', controls:[
       {type:'select', label:'Level', options:['Auto (by TF)','Session','Daily','Weekly','Monthly'], def:0},
@@ -111,7 +117,7 @@ function renderIndLegends(){
     const d=indDef(name); const hid=!!hiddenInd[name];
     return `<div class="ind-leg${hid?' hidden':''}" data-leg="${name}">`+
       `<div class="ind-leg-head">`+
-        `<span class="ind-leg-name">${d?d.name:name}</span>`+
+        `<span class="ind-leg-name">${d?(d.short||d.name):name}</span>`+   // short: nama legend ala TV (mis. Stoch)
         `<span class="ind-leg-params">${legParamsText(name)}</span>`+
         `<span class="ind-leg-vals"></span>`+
         `<span class="ind-leg-btns">`+
