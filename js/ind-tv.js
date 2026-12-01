@@ -218,3 +218,39 @@ function tviRegisterVwap(){
   });
 }
 tviRegisterVwap();
+
+// --- Stochastic (TV "Stochastic") ---------------------------------------------------------
+// calcParams: [%K Length 14, %K Smoothing 1, %D Smoothing 3]. hline 80/50/20 + background.
+// ta.stoch = 100·(close − lowest(low,n)) / (highest(high,n) − lowest(low,n)); range 0 → na.
+const TVI_STOCH_K = '#2962FF', TVI_STOCH_D = '#FF6D00';
+function tviStoch(dataList, n){
+  return dataList.map((k,i)=>{
+    if(i < n-1) return null;
+    let hh = -Infinity, ll = Infinity;
+    for(let j=i-n+1;j<=i;j++){ const b = dataList[j]; if(b.high>hh) hh=b.high; if(b.low<ll) ll=b.low; }
+    return hh===ll ? null : 100 * (k.close - ll) / (hh - ll);
+  });
+}
+function tviRegisterStoch(){
+  klinecharts.registerIndicator({
+    name: 'STOCH', shortName: 'Stoch', precision: 2,
+    calcParams: [14, 1, 3],
+    figures: [
+      { key:'k', title:'%K: ', type:'line', styles: tviSolid(TVI_STOCH_K), legColor: TVI_STOCH_K },
+      { key:'d', title:'%D: ', type:'line', styles: tviSolid(TVI_STOCH_D), legColor: TVI_STOCH_D },
+      { key:'_up',  type:'line', styles: tviDash(TVI_BAND) },
+      { key:'_mid', type:'line', styles: tviDash('rgba(120,123,134,0.5)') },
+      { key:'_dn',  type:'line', styles: tviDash(TVI_BAND) },
+    ],
+    calc: (dataList, indicator) => {
+      const [n, sk, sd] = indicator.calcParams.map(v=>Math.max(1, v|0));
+      const k = tviSma(tviStoch(dataList, n), sk), d = tviSma(k, sd);
+      return dataList.map((_,i)=>({ k: k[i]==null?undefined:k[i], d: d[i]==null?undefined:d[i], _up:80, _mid:50, _dn:20 }));
+    },
+    draw: ({ ctx, bounding, yAxis }) => {
+      tviFillBand(ctx, bounding, yAxis, 80, 20, 'rgba(33,150,243,0.08)');
+      return false;
+    },
+  });
+}
+tviRegisterStoch();

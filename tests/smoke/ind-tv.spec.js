@@ -97,3 +97,18 @@ test('VWAP = TradingView: anchor Session (17:00 NY), hlc3, Band #1 ×1 aktif', a
   expect(await page.evaluate(() => activeInd.VWAP)).toBe('candle_pane');
   assertNoPageErrors(page);
 });
+
+test('Stochastic = TradingView: %K 14 smoothing 1, %D 3, band 80/50/20', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'STOCH');
+  const k = ref.sma(ref.stoch(bars, 14), 1);
+  expectSeries(result, 'k', k);
+  expectSeries(result, 'd', ref.sma(k, 3));
+  expect(result[result.length - 1]._up).toBe(80);
+  expect(result[result.length - 1]._dn).toBe(20);
+  // muncul di picker dgn pencarian "stoch"
+  await page.locator('#indBtn').click();
+  await page.locator('#indSearch').fill('stoch');
+  await expect(page.locator('#indList .ind-row[data-ind="STOCH"]')).toHaveCount(1);
+  assertNoPageErrors(page);
+});

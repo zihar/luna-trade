@@ -78,4 +78,14 @@ function fxTradingDay(ts) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(ts + 7 * 3600000));
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay };
+/** ta.stoch naif atas bar {h,l,c}. */
+function stoch(bars, n) {
+  return bars.map((b, i) => {
+    if (i < n - 1) return null;
+    const w = bars.slice(i - n + 1, i + 1);
+    const hh = Math.max(...w.map((x) => x.h)), ll = Math.min(...w.map((x) => x.l));
+    return hh === ll ? null : (100 * (b.c - ll)) / (hh - ll);
+  });
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch };
