@@ -25,6 +25,21 @@ function sma(src, n) {
   });
 }
 
+/** ta.ema naif: seed SMA n nilai valid pertama, alpha 2/(n+1). */
+function ema(src, n) {
+  const out = src.map(() => null);
+  const a = 2 / (n + 1);
+  let prev = null, seen = [];
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] == null) continue;
+    if (prev == null) {
+      seen.push(src[i]);
+      if (seen.length === n) { prev = seen.reduce((x, y) => x + y, 0) / n; out[i] = prev; }
+    } else { prev = a * src[i] + (1 - a) * prev; out[i] = prev; }
+  }
+  return out;
+}
+
 /** ta.rsi(close, n) — Wilder. */
 function rsi(close, n) {
   const up = close.map((c, i) => (i === 0 ? null : Math.max(c - close[i - 1], 0)));
@@ -33,4 +48,12 @@ function rsi(close, n) {
   return u.map((x, i) => (x == null ? null : d[i] === 0 ? 100 : x === 0 ? 0 : 100 - 100 / (1 + x / d[i])));
 }
 
-module.exports = { rma, sma, rsi };
+/** MACD TV: ema(fast)−ema(slow), signal ema, hist = macd − signal (tanpa ×2). */
+function macd(close, fast, slow, sig) {
+  const f = ema(close, fast), s = ema(close, slow);
+  const m = f.map((v, i) => (v == null || s[i] == null ? null : v - s[i]));
+  const sg = ema(m, sig);
+  return { macd: m, signal: sg, hist: m.map((v, i) => (v == null || sg[i] == null ? null : v - sg[i])) };
+}
+
+module.exports = { rma, sma, ema, rsi, macd };

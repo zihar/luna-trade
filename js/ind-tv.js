@@ -85,3 +85,43 @@ function tviRegisterRsi(){
   });
 }
 tviRegisterRsi();
+
+// --- MACD (TV "Moving Average Convergence Divergence") ------------------------------------
+// calcParams: [Fast 12, Slow 26, Signal 9], EMA semua. Histogram = MACD − Signal (bawaan KLC
+// memakai 2×), 4 warna ala TV: di atas nol menguat/melemah, di bawah nol melemah/menguat.
+const TVI_MACD_COLOR = '#2962FF', TVI_SIGNAL_COLOR = '#FF6D00';
+const TVI_HIST = { upGrow:'#26A69A', upFall:'#B2DFDB', dnGrow:'#FFCDD2', dnFall:'#FF5252' };
+function tviHistColor(cur, prev){
+  if(cur==null) return TVI_HIST.upGrow;
+  const rising = prev!=null && prev < cur;
+  return cur >= 0 ? (rising ? TVI_HIST.upGrow : TVI_HIST.upFall) : (rising ? TVI_HIST.dnGrow : TVI_HIST.dnFall);
+}
+function tviMacd(close, fast, slow, sig){
+  const f = tviEma(close, fast), s = tviEma(close, slow);
+  const macd = f.map((v,i)=> v==null||s[i]==null ? null : v - s[i]);
+  const signal = tviEma(macd, sig);
+  const hist = macd.map((v,i)=> v==null||signal[i]==null ? null : v - signal[i]);
+  return { macd, signal, hist };
+}
+function tviRegisterMacd(){
+  klinecharts.registerIndicator({
+    name: 'MACD', shortName: 'MACD', precision: 5,
+    calcParams: [12, 26, 9],
+    figures: [
+      { key:'hist', title:'Histogram: ', type:'bar', baseValue:0,
+        styles: ({ prev, current }) => {
+          const c = tviHistColor(current.indicatorData && current.indicatorData.hist, prev.indicatorData && prev.indicatorData.hist);
+          return { style:'fill', color:c, borderColor:c };
+        } },
+      { key:'macd',   title:'MACD: ',   type:'line', styles: tviSolid(TVI_MACD_COLOR),   legColor: TVI_MACD_COLOR },
+      { key:'signal', title:'Signal: ', type:'line', styles: tviSolid(TVI_SIGNAL_COLOR), legColor: TVI_SIGNAL_COLOR },
+    ],
+    calc: (dataList, indicator) => {
+      const [fast, slow, sig] = indicator.calcParams.map(v=>Math.max(1, v|0));
+      const m = tviMacd(dataList.map(k=>k.close), fast, slow, sig);
+      const u = v => v==null ? undefined : v;
+      return dataList.map((_,i)=>({ macd:u(m.macd[i]), signal:u(m.signal[i]), hist:u(m.hist[i]) }));
+    },
+  });
+}
+tviRegisterMacd();
