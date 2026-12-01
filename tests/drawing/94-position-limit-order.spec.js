@@ -18,7 +18,7 @@ async function menuLabels(page, obj, rect) {
 for (const name of ['longPosition', 'shortPosition']) {
   test(`${name}: Create limit order… mengisi panel order (Bar Replay), tak mengirim`, async ({ page }) => {
     await gotoApp(page);
-    await page.keyboard.press('ArrowRight');
+    await page.evaluate(() => step(1));   // masuk Bar Replay (tak ada hotkey masuk replay, ala TV)
     await page.waitForFunction(() => replayMode === true);
     const { obj, rect } = await drawTool(page, name);
     const o = (await overlays(page))[0];

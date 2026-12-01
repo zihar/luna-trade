@@ -23,7 +23,7 @@ async function setupPlay(page, tf = 'H1') {
   // H1 → forming bar disusun dari sub-bar M1 yang di-fetch on-demand (jalur yang dulu memblokir).
   await page.evaluate((t) => switchTF(t), tf);
   await page.waitForFunction((t) => currentTF === t && tfData[t] && tfData[t].length > 200, tf);
-  await page.keyboard.press('ArrowRight');
+  await page.evaluate(() => step(1));   // masuk Bar Replay (tak ada hotkey masuk replay, ala TV)
   await page.waitForFunction(() => replayMode === true);
   // Mundurkan cursor jauh dari ujung data supaya Play tak langsung pause karena kehabisan bar.
   await page.evaluate(() => {

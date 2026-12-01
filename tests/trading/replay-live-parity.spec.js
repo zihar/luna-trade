@@ -6,9 +6,10 @@
 const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
 
-/** Masuk Bar Replay lewat jalur UI nyata: ArrowRight → step(1) (js/keyboard.js). */
+/** Masuk Bar Replay lewat step(1) — sama dgn tombol Next pill. Tak ada hotkey MASUK replay (ala TV:
+ *  ←/→ = geser chart; Shift+→/← hanya aktif di dalam replay, js/keyboard.js). */
 async function enterReplay(page) {
-  await page.keyboard.press('ArrowRight');
+  await page.evaluate(() => step(1));
   await page.waitForFunction(() => typeof replayMode !== 'undefined' && replayMode === true);
 }
 
@@ -85,7 +86,7 @@ test('pemicu SL memakai bid untuk long (bukan low mid)', async ({ page }) => {
   });
   expect(hit.sl).toBeCloseTo(hit.low - hit.half, 10);
 
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
   await page.waitForFunction(() => trades.length === 0, null, { timeout: 5000 });
 
   const j = await page.evaluate(() => journal[journal.length - 1]);
@@ -203,8 +204,8 @@ test('grace: Prev lalu Next tak mengeksekusi SL dari harga PRA-entry', async ({ 
       tp: null, risk: 1, units: 1000, trail: 0, instrument: inst, time: T, fillFrom: T });
   });
 
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(300);
 
   expect(await page.evaluate(() => trades.length), 'posisi ter-stop-out oleh harga pra-entry').toBe(1);
@@ -219,7 +220,7 @@ test('grace: pending yang terisi tak langsung ter-stop-out di sub-bar pengisinya
 
   // Cursor fixture mendarat di bar TERAKHIR, jadi tak ada "bar berikutnya" untuk diisi — mundur
   // satu bar dulu supaya Next punya bar yang belum terungkap.
-  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
   await page.waitForTimeout(300);
 
   // Pending limit di dalam rentang bar berikutnya, dengan SL yang JUGA di dalam rentang bar itu.
@@ -236,7 +237,7 @@ test('grace: pending yang terisi tak langsung ter-stop-out di sub-bar pengisinya
   });
   expect(setup.entry).toBeGreaterThan(0);
 
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(400);
 
   expect(await page.evaluate(() => trades.length), 'pending harus terisi').toBe(1);
