@@ -5,13 +5,14 @@
 # dan hanya workflow ini (atau rollback manual) yang memindahkannya. Efeknya dua:
 #   - beberapa PR bisa dibatch jadi satu go-live;
 #   - `main` boleh merah sebentar tanpa sampai ke pengguna — itulah yang membuat PR cukup diverifikasi
-#     smoke saja (lihat ci.yml & docs/superpowers/specs/2026-07-29-release-gate-manual-deploy-design.md).
+#     tes terdampak di laptop saja (lihat docs/superpowers/specs/2026-07-29-release-gate-manual-deploy-design.md).
 #
 # Gerbangnya: check wajib pada SHA `main` harus `success`. Bisa dipaksa lewat input `force`, tapi
 # pemaksaannya tercatat di step summary — bukan bypass diam-diam.
 #
-# Sejak 2026-12-01 check wajib itu DIJALANKAN DI SINI (job `go` + suite e2e PENUH 3 shard + `E2E gate`),
-# bukan di tiap push ke main — suite penuh cukup sekali per go-live. Nama job sengaja SAMA dengan
+# Sejak 2026-12-01 check wajib itu DIJALANKAN DI SINI (job `go` + suite e2e PENUH 3 shard + `E2E gate`).
+# Ini SATU-SATUNYA workflow GitHub Actions repo ini: PR & push ke main tak menjalankan CI (hemat menit
+# Actions akun GitHub Free) — tes PR jalan di laptop (`npm run test:affected`). ci.yml dihapus. Nama job sengaja SAMA dengan
 # scripts/required-checks.txt: check-run job workflow_dispatch menempel di `github.sha` (= SHA main
 # saat tombol ditekan), jadi langkah "Periksa check wajib" di bawah membacanya apa adanya. Semua job
 # checkout `github.sha` → yang diuji = yang dirilis walau main bergerak selagi workflow jalan.
@@ -53,7 +54,9 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
-  # Suite e2e PENUH dibagi 3 runner (alasan pembagian: komentar job e2e di ci.yml).
+  # Suite e2e PENUH dibagi 3 runner, bukan diperkecil cakupannya: 2 worker per runner sudah menjenuhkan
+  # kedua core-nya (efisiensi paralel terukur 99%), jadi memperpendek wall-clock = menambah MESIN.
+  # `--project=hermetic`: project `live` butuh server Go di :8765 yang tak dinyalakan di sini.
   e2e:
     name: E2E hermetik ${{ matrix.shard }}/3
     if: github.ref == 'refs/heads/main'

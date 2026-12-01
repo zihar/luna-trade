@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 const { ALWAYS, FULL, SKIP, AREAS } = require('../areas');
-const { select, allSpecs, globRe } = require('../../scripts/test-affected');
+const { select, allSpecs, globRe, checksFor } = require('../../scripts/test-affected');
 
 const ROOT = path.resolve(__dirname, '../..');
 const m = (f, globs) => globs.some((g) => globRe(g).test(f));
@@ -43,4 +43,12 @@ test('pemilihan: indikator → spec indikator + penjaga; inti → penuh; Go/docs
   expect(select(['js/fitur-baru-belum-dipetakan.js']).mode).toBe('all');
   expect(select(['tests/smoke/toast.spec.js']).specs).toContain('tests/smoke/toast.spec.js');
   expect(SKIP.length).toBeGreaterThan(0);
+});
+
+test('peta tes berubah → penjaga peta jalan; Go/rilis → pemeriksaan non-e2e', () => {
+  expect(select(['tests/areas.js']).specs).toContain('tests/smoke/test-areas.spec.js');
+  expect(select(['scripts/test-affected.js']).specs).toContain('tests/smoke/test-areas.spec.js');
+  expect(checksFor(['api.go']).map((c) => c[0])).toEqual(['go']);
+  expect(checksFor(['.github/workflows/release.yml']).map((c) => c[0])).toEqual(['penjaga rilis']);
+  expect(checksFor(['js/ind-tv.js'])).toEqual([]);
 });

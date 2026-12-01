@@ -2,7 +2,7 @@
 # Uji langkah "Periksa check wajib" di .github/workflows/release.yml.
 #
 # Jalankan dari akar repo:  ruby scripts/tests/release-gate.rb
-# CI menjalankannya di job "Gerbang rilis — uji penjaga" (.github/workflows/ci.yml).
+# Dijalankan `npm run test:affected` bila .github/, scripts/ atau deploy/ berubah (PR tak ber-CI sejak 2026-12-01).
 # Blok run:-nya DIEKSTRAK dari YAML (bukan diketik ulang), hanya panggilan `gh api` yang ditukar
 # dengan fixture — jadi yang diuji adalah kode yang benar-benar dikirim.
 require 'yaml'
