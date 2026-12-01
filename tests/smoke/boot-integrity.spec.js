@@ -151,6 +151,8 @@ const SENTINEL = {
   'draw-style-modal.js': 'PALETTE',
   'chart-settings.js': 'CHART_DEFAULT',
   'draw-alert.js': 'ALERTABLE_LINE',
+  // Indikator versi TradingView (menimpa bawaan KLineCharts) — modul domain baru.
+  'ind-tv.js': 'tviRsi',
   'indicators.js': 'IND_DEFS',
   'context-menu.js': 'ctxMenu',
   // Menu konteks objek gambar (klik kanan objek jadi, ala TV) — modul domain baru.
