@@ -87,6 +87,11 @@ const IND_DEFS=[
 ];
 const activeInd={};   // name -> paneId ('candle_pane' utk overlay, id sub-pane utk osilator)
 const indParams={};   // name -> calcParams[] efektif (kosong/absen = pakai default skema)
+// name -> {style:{<figureKey|~fill>:{hidden,color,width,colors}}} — tab Style editor (ala TV).
+// Dibawa ke chart sebagai extendData (dibaca lapisan Style di js/ind-tv.js).
+const indOpts={};
+function indExt(name){ const o=indOpts[name]||{}; return { style: Object.assign({}, o.style||{}) }; }   // objek BARU → KLC anggap berubah
+function indStyleOf(name,key){ const o=indOpts[name]; return (o&&o.style&&o.style[key])||null; }
 function indDef(name){ return IND_DEFS.find(d=>d.name===name); }
 function defParams(name){ const d=indDef(name); if(!d||!d.params) return null;
   if(d.params.kind==='controls') return d.params.controls.map(c=>c.def);
@@ -96,15 +101,16 @@ function effParams(name){ const p=indParams[name]; return (p&&p.length) ? p.slic
 // lama [6,12,24] sebelum versi TV) tak bermakna di skema baru → dibuang ke default.
 function indVer(name){ const d=indDef(name); return (d&&d.ver)||1; }
 function persistInd(){ try{ localStorage.setItem('br_indicators',
-  JSON.stringify(Object.keys(activeInd).map(n=>({name:n, ver:indVer(n), calcParams:indParams[n]||null, hidden:!!hiddenInd[n]})))); }catch(e){} }
+  JSON.stringify(Object.keys(activeInd).map(n=>({name:n, ver:indVer(n), calcParams:indParams[n]||null, hidden:!!hiddenInd[n], opts:indOpts[n]||null})))); }catch(e){} }
 function savedInd(){ try{ const a=JSON.parse(localStorage.getItem('br_indicators')||'[]'); if(!Array.isArray(a)) return [];
-  return a.map(el=> typeof el==='string' ? {name:el, calcParams:null, hidden:false}
-    : {name:el.name, calcParams:((el.ver||1)===indVer(el.name) && el.calcParams)||null, hidden:!!el.hidden}).filter(x=>x&&x.name); }catch(e){ return []; } }
+  return a.map(el=>{ if(typeof el==='string') return {name:el, calcParams:null, hidden:false, opts:null};
+    const same=(el.ver||1)===indVer(el.name);   // skema lain → param & style (key figure bisa beda) ke default
+    return {name:el.name, calcParams:(same && el.calcParams)||null, hidden:!!el.hidden, opts:(same && el.opts && typeof el.opts==='object') ? el.opts : null}; }).filter(x=>x&&x.name); }catch(e){ return []; } }
 function addInd(name){
   const def=indDef(name); if(!def||activeInd[name]) return;
   try{
     const cp=effParams(name);
-    const val = cp ? {name, calcParams:cp} : name;
+    const val = cp ? {name, calcParams:cp, extendData:indExt(name)} : {name, extendData:indExt(name)};
     const pid = def.overlay ? chart.createIndicator(val, true, {id:'candle_pane'}) : chart.createIndicator(val);
     activeInd[name] = def.overlay ? 'candle_pane' : pid;   // overlay: paneId candle konstan; sub-pane: id dinamis
     if(cp) indParams[name]=cp.slice();
@@ -115,6 +121,23 @@ function setIndParams(name, calcParams){
   indParams[name]=calcParams.slice();
   try{ chart.overrideIndicator({name, calcParams}, activeInd[name]); }catch(e){}
   persistInd();
+}
+// patch Style satu figure/fill. Nilai null/'' = kembali ke default (key dihapus) supaya tersimpan
+// hanya yang memang diubah.
+function setIndStyle(name, key, patch){
+  const o=indOpts[name]||(indOpts[name]={}); const st=o.style||(o.style={});
+  const cur=Object.assign({}, st[key]||{});
+  Object.keys(patch).forEach(k=>{ const v=patch[k];
+    if(v==null || v===false || v==='') delete cur[k];
+    else if(k==='colors'){ const c=Object.assign({}, cur.colors||{}, v); Object.keys(c).forEach(ck=>{ if(!c[ck]) delete c[ck]; }); if(Object.keys(c).length) cur.colors=c; else delete cur.colors; }
+    else cur[k]=v; });
+  if(Object.keys(cur).length) st[key]=cur; else delete st[key];
+  applyIndOpts(name);
+}
+function applyIndOpts(name){
+  if(activeInd[name]!=null){ try{ chart.overrideIndicator({name, extendData:indExt(name)}, activeInd[name]); }catch(e){} }
+  persistInd();
+  [0,60,250].forEach(ms=>setTimeout(()=>{ try{ updateIndLegendValues(null); }catch(e){} }, ms));   // calc ulang async
 }
 function removeInd(name){
   const pid=activeInd[name]; if(pid==null) return;
@@ -164,7 +187,7 @@ function renderIndLegends(){
         `<span class="ind-leg-vals"></span>`+
         `<span class="ind-leg-btns">`+
           `<button class="ind-leg-btn leg-eye" data-leg-act="eye" title="${hid?'Show':'Hide'}" aria-label="${hid?'Show':'Hide'}">${hid?EYEOFF_SVG:EYE_SVG}</button>`+
-          (d&&d.params ? `<button class="ind-leg-btn leg-gear" data-leg-act="gear" title="Settings" aria-label="Settings">${GEAR_SVG}</button>` : '')+   // tanpa param (OBV) → tanpa gear
+          `<button class="ind-leg-btn leg-gear" data-leg-act="gear" title="Settings" aria-label="Settings">${GEAR_SVG}</button>`+   // tanpa param (OBV) tetap ada: tab Style
           `<button class="ind-leg-btn leg-rm" data-leg-act="rm" title="Remove" aria-label="Remove">${XMARK_SVG}</button>`+
         `</span>`+
       `</div>`+
@@ -222,7 +245,8 @@ function updateIndLegendValues(di){
           if(!fig || fig.key==null || String(fig.key)[0]==='_') return;   // '_' = garis bantu (band) → tanpa nilai
           const raw=row[fig.key]; const num=fmtIndNum(name, raw);
           const isLine=(fig.type==null || fig.type==='line');
-          const col=fig.legColor || (isLine ? (colors[li%Math.max(1,colors.length)]||'var(--muted)') : 'var(--muted)');
+          const ov=indStyleOf(name, fig.key);
+          const col=(ov&&ov.color) || fig.legColor || (isLine ? (colors[li%Math.max(1,colors.length)]||'var(--muted)') : 'var(--muted)');
           if(isLine) li++;
           if(num!=null) html+=`<span style="color:${col}">${num}</span>`;
         });
@@ -257,9 +281,10 @@ try{ chart.subscribeAction('onScroll', ()=>{ try{ positionIndLegends(); updateIn
 try{ chart.subscribeAction('onZoom',   ()=>{ try{ positionIndLegends(); updateIndLegendValues(null); }catch(e){} }); }catch(e){}
 // editor parameter per-indikator: modal gaya .dmodal (scrim "live" = tanpa blur/gelap supaya efek ke chart terlihat).
 // Buka via gear ⚙ di legend on-chart. indEditorEl = panel .dmodal di dalam scrim indEditorScrim.
-let indEditorEl=null, indEditorScrim=null, indEditorName=null;
-function openIndEditor(name){
-  const def=indDef(name); if(!def||!def.params) return;
+let indEditorEl=null, indEditorScrim=null, indEditorName=null, indEditorTab='inputs';
+function openIndEditor(name, tab){
+  const def=indDef(name); if(!def) return;
+  indEditorTab = tab || (def.params ? 'inputs' : 'style');   // tanpa param (OBV) → langsung Style
   if(!activeInd[name]){ addInd(name); persistInd(); renderIndModalState(); updateIndBadge(); }
   if(!indEditorEl){
     indEditorScrim=document.createElement('div'); indEditorScrim.className='dmodal-scrim live';
@@ -271,15 +296,64 @@ function openIndEditor(name){
   indEditorScrim.classList.add('show');
 }
 function closeIndEditor(){ if(indEditorScrim) indEditorScrim.classList.remove('show'); indEditorName=null; }
-// kerangka modal: header (judul+✕) + body + footer (Reset kiri, Close kanan); handler Reset/Close dipasang di sini.
+// kerangka modal: header (judul+✕) + tab (Inputs/Style, ala TV) + body + footer (Reset kiri, Close kanan);
+// handler Reset/Close/tab dipasang di sini. Reset = "Defaults" TV: param + style kembali ke bawaan.
 function ieShell(def,body){
+  const name=indEditorName;
   indEditorEl.setAttribute('aria-label',def.label+' settings');
+  const tabs=[def.params?['inputs','Inputs']:null, ['style','Style']].filter(Boolean);
   indEditorEl.innerHTML=`<div class="dm-head"><span class="dm-title">${def.label}</span><button class="dm-x" title="Close" aria-label="Close">✕</button></div>`
+    +`<div class="dm-tabs">${tabs.map(([k,l])=>`<button class="dm-tab${k===indEditorTab?' on':''}" data-ie-tab="${k}">${l}</button>`).join('')}</div>`
     +`<div class="dm-body">${body}</div><div class="dm-foot"><button class="dm-ghost ie-reset">Reset to default</button><button class="dm-close">Close</button></div>`;
   indEditorEl.querySelector('.dm-x').onclick=indEditorEl.querySelector('.dm-close').onclick=closeIndEditor;
+  indEditorEl.querySelectorAll('[data-ie-tab]').forEach(b=>b.onclick=()=>{ indEditorTab=b.dataset.ieTab; renderIndEditor(); });
+  indEditorEl.querySelector('.ie-reset').onclick=()=>{
+    if(def.params) setIndParams(name, defParams(name));
+    delete indOpts[name]; applyIndOpts(name); renderIndEditor();
+  };
+}
+// ===== tab Style: per plot (figure) centang tampil + warna + tebal; per fill/background centang + warna =====
+function ieHex(c){
+  if(/^#[0-9a-f]{6}$/i.test(c||'')) return c;
+  const m=/rgba?\((\d+),\s*(\d+),\s*(\d+)/i.exec(c||''); if(!m) return '#787b86';
+  return '#'+[m[1],m[2],m[3]].map(x=>(+x).toString(16).padStart(2,'0')).join('');
+}
+function ieFigures(name){ try{ const ind=chart.getIndicatorByPaneId(activeInd[name], name); return ((ind&&ind.figures)||[]).filter(f=>f&&f.key!=null); }catch(e){ return []; } }
+function renderIndStyle(def){
+  const name=indEditorName;
+  const lbl=f=>String(f.title||f.key).replace(/:\s*$/,'');
+  const chk=(key,on,label)=>`<label class="ie-sty-name"><input type="checkbox" class="ie-sty" data-k="${key}" data-p="hidden"${on?' checked':''}> ${label}</label>`;
+  const col=(key,p,v,title)=>`<input type="color" class="fp-color ie-sty" data-k="${key}" data-p="${p}" value="${ieHex(v)}" title="${title}" aria-label="${title}">`;
+  const wid=(key,v)=>`<select class="ie-sty ie-sty-w" data-k="${key}" data-p="width" aria-label="Line width">${[1,2,3,4].map(w=>`<option value="${w}"${w===(+v||1)?' selected':''}>${w}px</option>`).join('')}</select>`;
+  const row=(a,b)=>`<div class="ie-sty-row">${a}<span class="ie-sty-ctl">${b}</span></div>`;
+  const plots=ieFigures(name).map(f=>{
+    const s=indStyleOf(name,f.key)||{}, L=lbl(f);
+    let ctl='';
+    if(f.tviColors) ctl=f.tviColors.map(c=>col(f.key,'colors.'+c.k,(s.colors&&s.colors[c.k])||c.color,L+': '+c.label)).join('');
+    else if(f.tviColor) ctl=col(f.key,'color',s.color||f.tviColor,L+' color')+(f.type==='bar'?'':wid(f.key,s.width));
+    return row(chk(f.key,!s.hidden,L),ctl);
+  }).join('');
+  const fills=((typeof TVI_FILLS!=='undefined' && TVI_FILLS[name])||[]).map(f=>{
+    const s=indStyleOf(name,f.key)||{};
+    return row(chk(f.key,!s.hidden,f.title), col(f.key,'color',s.color||f.color,f.title+' color'));
+  }).join('');
+  ieShell(def, (plots||fills) ? `<div class="ie-sty-list">${plots}${fills}</div>` : `<div class="ind-empty">No style options</div>`);
+  let raf=0, pend=null;
+  indEditorEl.querySelectorAll('.ie-sty').forEach(el=>{
+    const key=el.dataset.k, prop=el.dataset.p;
+    if(prop==='hidden'){ el.onchange=()=>setIndStyle(name,key,{hidden:!el.checked}); return; }
+    if(prop==='width'){ el.onchange=()=>setIndStyle(name,key,{width:+el.value>1?+el.value:null}); return; }
+    // color picker memancarkan 'input' terus-menerus saat digeser → satukan per frame (calc ulang KLC).
+    el.oninput=()=>{
+      pend = prop.startsWith('colors.') ? {colors:{[prop.slice(7)]:el.value}} : {color:el.value};
+      if(raf) return;
+      raf=requestAnimationFrame(()=>{ raf=0; if(name===indEditorName && pend) setIndStyle(name,key,pend); pend=null; });
+    };
+  });
 }
 function renderIndEditor(){
   const name=indEditorName, def=indDef(name), p=def.params; const cp=(effParams(name)||[]).slice();
+  if(indEditorTab==='style' || !p){ renderIndStyle(def); return; }
   if(p.kind==='controls'){
     // skema heterogen (select/number/bool) → kelas .ie-ctrl (BUKAN .ie-num) supaya tak kesedot
     // handler numerik generik di bawah (yg asumsikan array numerik homogen utk MA/EMA/dst).
@@ -310,7 +384,6 @@ function renderIndEditor(){
         },150); };
       }
     });
-    indEditorEl.querySelector('.ie-reset').onclick=()=>{ setIndParams(name, defParams(name)); renderIndEditor(); };
     return;
   }
   let body='';
@@ -338,7 +411,6 @@ function renderIndEditor(){
     indEditorEl.querySelectorAll('.ie-x').forEach(x=>x.onclick=()=>{ const arr=curArr(); if(arr.length<=1) return; arr.splice(+x.dataset.i,1); setIndParams(name,arr); renderIndEditor(); });
     const add=indEditorEl.querySelector('.ie-add'); if(add) add.onclick=()=>{ const arr=curArr(); arr.push(arr[arr.length-1]||p.def[0]||14); setIndParams(name,arr); renderIndEditor(); };
   }
-  indEditorEl.querySelector('.ie-reset').onclick=()=>{ setIndParams(name, defParams(name)); renderIndEditor(); };
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && indEditorScrim&&indEditorScrim.classList.contains('show')) closeIndEditor(); });
 // ===== modal Indicators (search + kategori) — pengganti dropdown ƒx lama =====
@@ -375,7 +447,7 @@ function renderIndModalState(){
     track('indicator',{name, on: !!activeInd[name]});
   });
 }
-savedInd().forEach(s=>{ if(s.calcParams) indParams[s.name]=s.calcParams.slice(); addInd(s.name);
+savedInd().forEach(s=>{ if(s.calcParams) indParams[s.name]=s.calcParams.slice(); if(s.opts) indOpts[s.name]=s.opts; addInd(s.name);
   if(s.hidden && activeInd[s.name]){ hiddenInd[s.name]=true; try{ chart.overrideIndicator({name:s.name, visible:false}, activeInd[s.name]); }catch(e){} } });
 updateIndBadge(); try{ renderIndLegends(); }catch(e){}   // pulihkan indikator tersimpan (termasuk status hidden)
 (function(){
