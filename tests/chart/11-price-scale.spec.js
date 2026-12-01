@@ -193,13 +193,18 @@ test('wheel di sumbu osilator men-skala osilator, bukan pane candle', async ({ p
 
   const oscRange = () => page.evaluate(() => chart.getDrawPaneById('pane_macd').getAxisComponent().getRange().range);
 
-  const candle0 = await priceSpan(page);
   const osc0 = await oscRange();
 
   await wheelAt(page, { x: rect.x + (pw + rect.width) / 2, y: rect.y + osc.top + osc.h / 2 }, -100);
 
   expect(await oscRange()).toBeLessThan(osc0 * 0.99); // osilator ikut
-  expect(Math.abs((await priceSpan(page)) / candle0 - 1)).toBeLessThan(0.005); // candle tidak
+  // candle TIDAK di-skala manual: sumbunya tetap auto (setRange mematikan auto-calc), osilator tidak.
+  // Bukan membandingkan rentang candle: label osilator yang melebar boleh menumbuhkan lebar sumbu
+  // (grow-only) → area plot menyempit → bar tampak berubah → autoscale candle bergeser sah. Di font
+  // Linux CI itu terukur 0,86%; di macOS 0.
+  const auto = await page.evaluate(() => ['candle_pane', 'pane_macd']
+    .map((id) => chart.getDrawPaneById(id).getAxisComponent().getAutoCalcTickFlag()));
+  expect(auto).toEqual([true, false]);
 
   assertNoPageErrors(page);
 });
