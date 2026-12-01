@@ -345,3 +345,71 @@ function tviRegisterSupertrend(){
   });
 }
 tviRegisterSupertrend();
+
+// --- Ichimoku Cloud (TV "Ichimoku Cloud") -------------------------------------------------
+// calcParams: [Conversion 9, Base 26, Lagging Span 2 52, Displacement 26].
+// donchian(n) = rata-rata highest/lowest n. Leading Span A/B digeser +(disp−1) bar ke depan
+// (proyeksi melewati bar terakhir digambar manual di draw), Lagging Span = close digeser
+// −(disp−1). Cloud hijau bila A > B, merah bila sebaliknya (fill 10% seperti TV).
+const TVI_ICHI = { conv:'#2962FF', base:'#B71C1C', lag:'#43A047', a:'#A5D6A7', b:'#EF9A9A',
+  upFill:'rgba(67,160,71,0.10)', dnFill:'rgba(244,67,54,0.10)' };
+function tviDonchian(dataList, n){
+  return dataList.map((_,i)=>{ if(i < n-1) return null; let hh=-Infinity, ll=Infinity;
+    for(let j=i-n+1;j<=i;j++){ const b=dataList[j]; if(b.high>hh) hh=b.high; if(b.low<ll) ll=b.low; }
+    return (hh+ll)/2; });
+}
+function tviIchimoku(dataList, c, b, s){
+  const conv = tviDonchian(dataList, c), base = tviDonchian(dataList, b), spanB = tviDonchian(dataList, s);
+  const spanA = conv.map((v,i)=> v==null||base[i]==null ? null : (v+base[i])/2);
+  return { conv, base, spanA, spanB };
+}
+function tviRegisterIchimoku(){
+  const u = v => v==null ? undefined : v;
+  klinecharts.registerIndicator({
+    name: 'ICHIMOKU', shortName: 'Ichimoku', series: 'price', shouldOhlc: true,
+    calcParams: [9, 26, 52, 26],
+    figures: [
+      { key:'conv',  title:'Conversion: ',     type:'line', styles: tviSolid(TVI_ICHI.conv), legColor: TVI_ICHI.conv },
+      { key:'base',  title:'Base: ',           type:'line', styles: tviSolid(TVI_ICHI.base), legColor: TVI_ICHI.base },
+      { key:'lag',   title:'Lagging Span: ',   type:'line', styles: tviSolid(TVI_ICHI.lag),  legColor: TVI_ICHI.lag },
+      { key:'spanA', title:'Leading Span A: ', type:'line', styles: tviSolid(TVI_ICHI.a),    legColor: TVI_ICHI.a },
+      { key:'spanB', title:'Leading Span B: ', type:'line', styles: tviSolid(TVI_ICHI.b),    legColor: TVI_ICHI.b },
+    ],
+    calc: (dataList, indicator) => {
+      const [c, b, s, d] = indicator.calcParams.map(v=>Math.max(1, v|0));
+      const r = tviIchimoku(dataList, c, b, s), off = d - 1, N = dataList.length;
+      // nilai lead mentah utk proyeksi masa depan (index N..N+off-1) dipakai draw.
+      indicator.tviLead = { off, a: r.spanA.slice(Math.max(0, N-off)), b: r.spanB.slice(Math.max(0, N-off)) };
+      return dataList.map((_,i)=>({
+        conv: u(r.conv[i]), base: u(r.base[i]),
+        lag: i+off < N ? dataList[i+off].close : undefined,
+        spanA: i-off >= 0 ? u(r.spanA[i-off]) : undefined,
+        spanB: i-off >= 0 ? u(r.spanB[i-off]) : undefined,
+      }));
+    },
+    draw: ({ ctx, indicator, visibleRange, xAxis, yAxis }) => {
+      const res = indicator.result || [], N = res.length, lead = indicator.tviLead;
+      // gabung seri A/B: bagian dalam data (result) + proyeksi masa depan.
+      const pts = [];
+      for(let i=visibleRange.from;i<Math.min(visibleRange.to, N);i++){ const r=res[i]; pts.push({ i, a:r&&r.spanA, b:r&&r.spanB }); }
+      if(lead && visibleRange.to >= N - 1) for(let j=0;j<lead.a.length;j++) pts.push({ i:N+j, a:lead.a[j], b:lead.b[j], fut:true });
+      const P = pts.filter(p=>p.a!=null && p.b!=null).map(p=>({ ...p, x:xAxis.convertToPixel(p.i), ya:yAxis.convertToPixel(p.a), yb:yAxis.convertToPixel(p.b) }));
+      ctx.save();
+      // cloud: per pasangan bar berurutan, warna menurut A>B di titik kiri (fill TV per-bar).
+      for(let k=1;k<P.length;k++){
+        const p=P[k-1], q=P[k]; if(q.i !== p.i+1) continue;
+        ctx.fillStyle = p.a > p.b ? TVI_ICHI.upFill : TVI_ICHI.dnFill;
+        ctx.beginPath(); ctx.moveTo(p.x,p.ya); ctx.lineTo(q.x,q.ya); ctx.lineTo(q.x,q.yb); ctx.lineTo(p.x,p.yb); ctx.closePath(); ctx.fill();
+      }
+      // garis A/B di area proyeksi (bagian dalam data sudah digambar figure bawaan).
+      const line = (key, color) => { ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.beginPath(); let on=false;
+        for(let k=0;k<P.length;k++){ const p=P[k]; if(!p.fut && !(P[k+1] && P[k+1].fut)) continue;
+          const y = key==='a' ? p.ya : p.yb; if(on) ctx.lineTo(p.x,y); else { ctx.moveTo(p.x,y); on=true; } }
+        ctx.stroke(); };
+      line('a', TVI_ICHI.a); line('b', TVI_ICHI.b);
+      ctx.restore();
+      return false;
+    },
+  });
+}
+tviRegisterIchimoku();

@@ -120,4 +120,23 @@ function supertrend(bars, factor, n) {
   return { st, dir };
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend };
+/** Ichimoku TV: donchian = avg(highest, lowest); lead digeser +(disp−1), lagging −(disp−1). */
+function ichimoku(bars, c, b, s, disp) {
+  const don = (n) => bars.map((_, i) => {
+    if (i < n - 1) return null;
+    const w = bars.slice(i - n + 1, i + 1);
+    return (Math.max(...w.map((x) => x.h)) + Math.min(...w.map((x) => x.l))) / 2;
+  });
+  const conv = don(c), base = don(b), lb = don(s);
+  const la = conv.map((v, i) => (v == null || base[i] == null ? null : (v + base[i]) / 2));
+  const off = disp - 1;
+  return {
+    conv, base,
+    lag: bars.map((_, i) => (i + off < bars.length ? bars[i + off].c : null)),
+    spanA: bars.map((_, i) => (i - off >= 0 ? la[i - off] : null)),
+    spanB: bars.map((_, i) => (i - off >= 0 ? lb[i - off] : null)),
+    futA: la.slice(-off), futB: lb.slice(-off),
+  };
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku };

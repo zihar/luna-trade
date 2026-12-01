@@ -141,3 +141,17 @@ test('Supertrend = TradingView: ATR 10 (RMA), factor 3, hijau saat naik / merah 
   expect(new Set(w.dir.filter((d) => d != null)).size, 'fixture punya dua arah tren').toBe(2);
   assertNoPageErrors(page);
 });
+
+test('Ichimoku = TradingView: 9/26/52/26, lead +25 bar, lagging −25, cloud diproyeksikan', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'ICHIMOKU');
+  const w = ref.ichimoku(bars, 9, 26, 52, 26);
+  for (const k of ['conv', 'base', 'lag', 'spanA', 'spanB']) expectSeries(result, k, w[k], 9);
+  // proyeksi 25 bar ke depan = lead mentah 25 bar terakhir
+  const lead = await page.evaluate(() => chart.getIndicatorByPaneId(activeInd.ICHIMOKU, 'ICHIMOKU').tviLead);
+  expect(lead.off).toBe(25);
+  expect(lead.a.length).toBe(25);
+  lead.a.forEach((v, j) => expect(v).toBeCloseTo(w.futA[j], 9));
+  lead.b.forEach((v, j) => expect(v).toBeCloseTo(w.futB[j], 9));
+  assertNoPageErrors(page);
+});
