@@ -55,9 +55,13 @@ function saveDraws(){ if(suppressDrawSave) return;
 function scheduleSaveDraws(){ if(suppressDrawSave) return; clearTimeout(drawSaveTimer); drawSaveTimer=setTimeout(saveDraws,350); }
 // Sumbernya kini SERVER (js/draw-sync.js); localStorage hanya jalur penyelamat saat request gagal.
 // Fungsinya jadi async — pemanggilnya (loadInit) menunggunya bersama fetch candles.
-async function restoreDraws(){
+// `stillCurrent` (opsional, dari loadInit): false sesudah GET → muat lain sudah mengambil alih
+// kanvas, jadi hasil GET ini (milik instrumen/muat lama) tak boleh dibangun di sana.
+async function restoreDraws(stillCurrent){
   const instrument=inst;
-  buildDrawsFromArray(await loadDrawsFor(instrument));
+  const arr=await loadDrawsFor(instrument);
+  if(instrument!==inst || (stillCurrent && !stillCurrent())) return;
+  buildDrawsFromArray(arr);
   // Kanvas hasil bangun ulang bisa berbeda byte dgn JSON server (normalisasi, gambar rusak yang
   // dilewati). Catat bentuk kanvas INI sbg "sudah sinkron" supaya tab yang sekadar disembunyikan
   // tak mem-POST-nya — itu yang memicu 409 di tab kedua (js/draw-sync.js, drawSynced). Hanya bila

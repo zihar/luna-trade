@@ -119,14 +119,24 @@ async function loadInit(latest){
   setReplayUI(false);   // Load → kembali ke realtime (keluar mode replay bila aktif)
   startLive();          // live = default
   try{ clearMeasure(); }catch(_){}   // ganti instrumen → hasil ukur instrumen lama dibuang (js/measure.js)
+  // Ekor ini `await` (dorongan + GET gambar) → muat yang LEBIH BARU bisa mulai di tengahnya (pindah
+  // pair lalu balik sebelum gambar pair tujuan tiba; di produksi jendelanya detik krn request API
+  // bisa antre ±3,4 dtk, docs/bug-backlog.md B2). Muat basi itu tak boleh menyentuh apa pun lagi:
+  // dulu ia membangun gambar EUR di kanvas XAU, melepas suppressDrawSave selagi muat XAU belum
+  // selesai (simpan apa pun di jendela itu menimpa baris XAU di server dgn gambar EUR), dan menyapu
+  // alert XAU thd kanvas yg salah. Kanvas, suppressDrawSave & sapuan alert MILIK muat terbaru.
+  const current=()=>gen===loadInit._gen;
   try{
     try{ await pendingPush; }catch(_){}   // dorongan lokal mendarat DULU → GET di bawah ikut memuatnya
-    await restoreDraws();   // sumbernya server → async; menunggunya sebelum melepas suppressDrawSave
+    if(current()) await restoreDraws(current);   // sumbernya server → async; menunggunya sebelum melepas suppressDrawSave
   }finally{
     // WAJIB jalan walau restoreDraws melempar: suppressDrawSave tak boleh nyangkut true —
     // itu berarti penyimpanan gambar mati diam2 utk sisa sesi (lihat review Task 3, ronde 1).
-    suppressDrawSave=false; clearTimeout(drawSaveTimer);
+    // Muat basi TIDAK melepasnya: muat terbaru yg menahannya & pasti melepasnya sendiri (di sini
+    // atau di cabang gagal-muat di atas), jadi ia tak bisa nyangkut.
+    if(current()){ suppressDrawSave=false; clearTimeout(drawSaveTimer); }
   }
+  if(!current()) return;
   try{ resetDrawHistory(); }catch(e){}   // history undo/redo bersifat per-instrumen → reset
   try{ sweepAlertsForMissingDrawings(); }catch(_){}   // objek yang hilang di tempat lain → alertnya ikut
 }
