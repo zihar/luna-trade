@@ -20,6 +20,11 @@ const IND_DEFS=[
       {type:'bool',   label:'Band #2', def:0}, {type:'number', label:'Band #2 Multiplier', def:2, min:0.1, max:10, step:0.1},
       {type:'bool',   label:'Band #3', def:0}, {type:'number', label:'Band #3 Multiplier', def:3, min:0.1, max:10, step:0.1},
     ]}},
+  // Supertrend versi TradingView (js/ind-tv.js).
+  {name:'SUPERTREND', short:'Supertrend', label:'Supertrend', desc:'ATR trend-following stop', overlay:true,
+    params:{kind:'fixed', fields:[
+      {label:'ATR Length', def:10, min:1, max:400, step:1},
+      {label:'Factor',     def:3,  min:0.1, max:50, step:0.1}]}},
   {name:'VOL',  label:'VOL — Volume',              desc:'Traded volume per bar', overlay:false,
     params:{kind:'list', label:'Period', def:[5,10,20], min:1, max:400, step:1}},
   // MACD versi TradingView (js/ind-tv.js): histogram = MACD − Signal, 4 warna.

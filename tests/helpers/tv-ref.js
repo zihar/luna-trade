@@ -93,4 +93,31 @@ function trueRange(bars) {
   return bars.map((b, i) => (i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c))));
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange };
+/**
+ * ta.supertrend(factor, atrLen) — terjemahan baris-per-baris dari referensi Pine v5:
+ *   lowerBand := lowerBand > prevLower or close[1] < prevLower ? lowerBand : prevLower
+ *   upperBand := upperBand < prevUpper or close[1] > prevUpper ? upperBand : prevUpper
+ *   direction := na(atr[1]) ? 1 : prevST == prevUpper ? (close > upper ? -1 : 1) : (close < lower ? 1 : -1)
+ */
+function supertrend(bars, factor, n) {
+  const atr = rma(trueRange(bars), n);
+  const lower = [], upper = [], st = [], dir = [];
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    if (atr[i] == null) { lower.push(null); upper.push(null); st.push(null); dir.push(null); continue; }
+    const src = (b.h + b.l) / 2;
+    const pL = lower[i - 1] == null ? 0 : lower[i - 1], pU = upper[i - 1] == null ? 0 : upper[i - 1];
+    const c1 = i > 0 ? bars[i - 1].c : null;
+    let lo = src - factor * atr[i], up = src + factor * atr[i];
+    lo = lo > pL || c1 < pL ? lo : pL;
+    up = up < pU || c1 > pU ? up : pU;
+    let d;
+    if (i === 0 || atr[i - 1] == null) d = 1;
+    else if (st[i - 1] === pU) d = b.c > up ? -1 : 1;
+    else d = b.c < lo ? 1 : -1;
+    lower.push(lo); upper.push(up); dir.push(d); st.push(d === -1 ? lo : up);
+  }
+  return { st, dir };
+}
+
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend };
