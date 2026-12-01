@@ -196,7 +196,11 @@ function delHooks(){ return {
       const i=e.figureIndex;
       if(o.name==='ellipse' && pts.length===4){
         // 4 handle di kurva (TV): geometri ellipse dijaga, bukan satu titik lepas (js/overlays-custom.js)
-        const np=ellipseDragPoints(o.points, i, ex, ey, ellipseLockOn(o.name) && (i===0||i===1)); if(!np) return true;
+        // Hitung dari geometri AWAL seret (dragBase), bukan titik saat ini: anchorPx membulatkan ke
+        // piksel, jadi menghitung ulang tinggi tiap mousemove menumpuk error (terukur 96→98,4px
+        // di macOS, >3px di runner Linux → Release merah 2026-12-01).
+        const base=(dragBase && dragBase.pts && dragBase.pts.length===4) ? dragBase.pts : o.points;
+        const np=ellipseDragPoints(base, i, ex, ey, ellipseLockOn(o.name) && (i===0||i===1)); if(!np) return true;
         for(let k=0;k<4;k++) pts[k]=np[k];
       } else if(BOX_TOOLS[o.name]){
         // rect/fib3 mendaftarkan performEventPressedMove (boxPressedMove) yg menulis ulang 8 titik

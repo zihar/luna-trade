@@ -77,7 +77,7 @@ test('ellipse: seret P1 memutar sumbu (tinggi tetap); seret P2 hanya mengubah ti
   const g1 = geo(px);
   expect(Math.hypot(px[0].x - (await toPixels(page, o.points))[0].x, 0), 'P0 diam').toBeLessThanOrEqual(1.5);
   expect(Math.abs(g1.ang - g0.ang), 'sumbu berputar').toBeGreaterThan(0.2);
-  expect(Math.abs(g1.b - g0.b), 'tinggi dipertahankan').toBeLessThanOrEqual(3);
+  expect(Math.abs(g1.b - g0.b), 'tinggi dipertahankan (dihitung dari geometri awal seret, tak menumpuk)').toBeLessThanOrEqual(1.5);
   expect(g1.perp).toBeLessThanOrEqual(1.5);
 
   // P2 → ditarik menjauh + digeser sejajar sumbu: hanya tinggi berubah, P0/P1 diam
