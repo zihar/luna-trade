@@ -45,10 +45,29 @@ function panChartBars(n){
   try{ const bs=chart.getBarSpace(); const w=(bs&&typeof bs==='object')?bs.bar:bs;
     if(w>0) chart.scrollByDistance(-n*w); }catch(_){}
 }
+function visibleBarCount(){ try{ const r=chart.getVisibleRange(); return Math.max(1, r.realTo-r.realFrom); }catch(_){ return 1; } }
+// dir<0 → bar pertama yang termuat di tepi kiri; dir>0 → kembali ke bar terbaru (tepi kanan).
+function jumpChartEdge(dir){
+  try{
+    if(dir>0){ chart.scrollToRealTime(); return; }
+    const r=chart.getVisibleRange(); if(r && r.realFrom>0) panChartBars(-r.realFrom);
+  }catch(_){}
+}
 window.addEventListener('keydown',e=>{
   if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
   // shortcut drawing ala TradingView — Alt+huruf (Mac ⌥). Pakai e.code (fisik) agar OS/layout-independent.
   if(e.altKey && !e.ctrlKey && !e.metaKey){ const hit=SC_BY_CODE[e.code]; if(hit){ e.preventDefault(); activateShortcut(hit); return; } }
+  // Navigasi ala TV (diukur 2026-12-01): ⌥←/⌥→ geser ~30% lebar tampak; ⌥⇧←/⌥⇧→ ke bar pertama
+  // yang termuat / bar terbaru.
+  if(e.altKey && !e.ctrlKey && !e.metaKey && (e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    e.preventDefault(); const dir=e.key==='ArrowRight'?1:-1;
+    if(e.shiftKey) jumpChartEdge(dir); else panChartBars(dir*Math.max(1, Math.round(visibleBarCount()*0.3)));
+    return;
+  }
+  // ⌘↑/⌘↓ (Ctrl di Windows) = zoom in/out ~×1,25 per tekan, ala TV.
+  if((e.ctrlKey||e.metaKey) && !e.altKey && !e.shiftKey && (e.key==='ArrowUp'||e.key==='ArrowDown')){
+    e.preventDefault(); try{ chart.zoomAtCoordinate(e.key==='ArrowUp'?1.25:0.8); }catch(_){} return;
+  }
   // undo/redo objek gambar — Ctrl/⌘+Z, redo = Ctrl/⌘+Shift+Z atau Ctrl/⌘+Y
   if(e.ctrlKey||e.metaKey){
     const k=e.key.toLowerCase();

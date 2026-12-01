@@ -12,6 +12,9 @@
 const SHORTCUT_SECTIONS = [
   { title: 'Chart', rows: [
     ['Move chart 1 bar', [['←'], ['→']]],
+    ['Move chart further', [['Alt', '←'], ['Alt', '→']]],
+    ['Go to first / last bar', [['Alt', 'Shift', '←'], ['Alt', 'Shift', '→']]],
+    ['Zoom in / out', [['Mod', '↑'], ['Mod', '↓']]],
     ['Change interval', [['1–9']]],
     ['Symbol search', [['A–Z'], ['/']]],
     ['Zoom price scale', [['Shift', 'Wheel']]],
