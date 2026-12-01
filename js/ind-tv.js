@@ -286,3 +286,62 @@ function tviRegisterAtr(){
   });
 }
 tviRegisterAtr();
+
+// --- Supertrend (TV "Supertrend") ---------------------------------------------------------
+// calcParams: [ATR Length 10, Factor 3]. Port langsung ta.supertrend (src hl2, ATR = RMA TR).
+// direction −1 = naik (garis hijau di bawah harga), +1 = turun (merah di atas). Garis putus di
+// titik balik (plot.style_linebr) + fill tipis ke tengah body candle ((open+close)/2).
+const TVI_ST_UP = '#4CAF50', TVI_ST_DN = '#FF5252';
+function tviSupertrend(dataList, n, factor){
+  const atr = tviAtr(dataList, n, 'RMA');
+  const st = [], dir = []; let pLo = 0, pUp = 0;
+  for(let i=0;i<dataList.length;i++){
+    const k = dataList[i], a = atr[i];
+    if(a==null){ st.push(null); dir.push(null); pLo = pUp = 0; continue; }
+    const src = (k.high + k.low) / 2, pc = i ? dataList[i-1].close : k.close;
+    let lo = src - factor*a, up = src + factor*a;
+    lo = (lo > pLo || pc < pLo) ? lo : pLo;
+    up = (up < pUp || pc > pUp) ? up : pUp;
+    let d;
+    if(i===0 || atr[i-1]==null) d = 1;
+    else if(st[i-1] === pUp) d = k.close > up ? -1 : 1;
+    else d = k.close < lo ? 1 : -1;
+    st.push(d === -1 ? lo : up); dir.push(d); pLo = lo; pUp = up;
+  }
+  return { st, dir };
+}
+function tviRegisterSupertrend(){
+  const fillSide = (ctx, res, dl, key, from, to, xAxis, yAxis, color) => {
+    ctx.fillStyle = color; let seg = [];
+    const flush = () => { if(seg.length > 1){ ctx.beginPath();
+      seg.forEach((p,j)=> j ? ctx.lineTo(p.x,p.y1) : ctx.moveTo(p.x,p.y1));
+      for(let j=seg.length-1;j>=0;j--) ctx.lineTo(seg[j].x, seg[j].y2);
+      ctx.closePath(); ctx.fill(); } seg = []; };
+    for(let i=from;i<to;i++){ const r = res[i], k = dl[i];
+      if(!r || r[key]==null || !k){ flush(); continue; }
+      seg.push({ x:xAxis.convertToPixel(i), y1:yAxis.convertToPixel(r[key]), y2:yAxis.convertToPixel((k.open+k.close)/2) }); }
+    flush();
+  };
+  klinecharts.registerIndicator({
+    name: 'SUPERTREND', shortName: 'Supertrend', series: 'price', shouldOhlc: true,
+    calcParams: [10, 3],
+    figures: [
+      { key:'up', title:'Up Trend: ',   type:'line', styles: tviSolid(TVI_ST_UP), legColor: TVI_ST_UP },
+      { key:'dn', title:'Down Trend: ', type:'line', styles: tviSolid(TVI_ST_DN), legColor: TVI_ST_DN },
+    ],
+    calc: (dataList, indicator) => {
+      const [n, f] = indicator.calcParams;
+      const { st, dir } = tviSupertrend(dataList, Math.max(1, n|0), +f || 3);
+      return dataList.map((_,i)=> st[i]==null ? {} : dir[i] < 0 ? { up: st[i], dir: -1 } : { dn: st[i], dir: 1 });
+    },
+    draw: ({ ctx, kLineDataList, indicator, visibleRange, xAxis, yAxis }) => {
+      const res = indicator.result || [];
+      ctx.save();
+      fillSide(ctx, res, kLineDataList, 'up', visibleRange.from, visibleRange.to, xAxis, yAxis, 'rgba(76,175,80,0.10)');
+      fillSide(ctx, res, kLineDataList, 'dn', visibleRange.from, visibleRange.to, xAxis, yAxis, 'rgba(255,82,82,0.10)');
+      ctx.restore();
+      return false;
+    },
+  });
+}
+tviRegisterSupertrend();

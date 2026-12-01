@@ -129,3 +129,15 @@ test('ATR = TradingView: RMA(TrueRange, 14), smoothing bisa SMA', async ({ page 
   expectSeries(r2, 'atr', ref.sma(tr, 14), 10);
   assertNoPageErrors(page);
 });
+
+test('Supertrend = TradingView: ATR 10 (RMA), factor 3, hijau saat naik / merah saat turun', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'SUPERTREND');
+  const w = ref.supertrend(bars, 3, 10);
+  expectSeries(result, 'up', w.st.map((v, i) => (w.dir[i] === -1 ? v : null)), 9);
+  expectSeries(result, 'dn', w.st.map((v, i) => (w.dir[i] === 1 ? v : null)), 9);
+  // tiap bar hanya satu sisi (linebr) & arah sama dgn rujukan
+  result.forEach((r, i) => { if (w.dir[i] != null) expect(r.dir, `dir[${i}]`).toBe(w.dir[i]); });
+  expect(new Set(w.dir.filter((d) => d != null)).size, 'fixture punya dua arah tren').toBe(2);
+  assertNoPageErrors(page);
+});
