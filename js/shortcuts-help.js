@@ -15,6 +15,8 @@ const SHORTCUT_SECTIONS = [
     ['Move chart further', [['Alt', '←'], ['Alt', '→']]],
     ['Go to first / last bar', [['Alt', 'Shift', '←'], ['Alt', 'Shift', '→']]],
     ['Zoom in / out', [['Mod', '↑'], ['Mod', '↓']]],
+    ['Reset chart view', [['Alt', 'R']]],
+    ['Add alert', [['Alt', 'A']]],
     ['Change interval', [['1–9']]],
     ['Symbol search', [['A–Z'], ['/']]],
     ['Zoom price scale', [['Shift', 'Wheel']]],
@@ -65,7 +67,7 @@ function scRowHTML(label, combos){
 }
 function shortcutSections(){
   const tools=[];
-  DRAW_GROUPS.forEach(g=>g.tools.forEach(t=>{ if(t.sc) tools.push([t.title, [['Alt', t.sc]]]); }));
+  DRAW_GROUPS.forEach(g=>g.tools.forEach(t=>{ if(t.sc) tools.push([t.title, [t.scShift ? ['Shift', 'Alt', t.sc] : ['Alt', t.sc]]]); }));
   const out=SHORTCUT_SECTIONS.slice();
   out.splice(2, 0, { title: 'Drawing tools', rows: tools });
   return out;

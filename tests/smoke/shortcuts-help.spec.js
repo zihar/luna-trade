@@ -14,13 +14,13 @@ test('Shortcut cheat-sheet: ? membuka, isi dari DRAW_GROUPS, hotkey lain ditelan
 
   // semua tool ber-`sc` ikut tampil dgn label sesuai OS (satu sumber dgn DRAW_GROUPS)
   const tools = await page.evaluate(() => {
-    const out = []; DRAW_GROUPS.forEach(g => g.tools.forEach(t => { if (t.sc) out.push({ title: t.title, sc: t.sc }); }));
-    return { out, alt: IS_MAC ? '⌥' : 'Alt' };
+    const out = []; DRAW_GROUPS.forEach(g => g.tools.forEach(t => { if (t.sc) out.push({ title: t.title, sc: t.sc, shift: !!t.scShift }); }));
+    return { out, alt: IS_MAC ? '⌥' : 'Alt', shift: IS_MAC ? '⇧' : 'Shift' };
   });
   expect(tools.out.length).toBeGreaterThan(5);
   for (const t of tools.out) {
     const row = dlg.locator('.kbs-row', { has: page.locator('.kbs-lbl', { hasText: new RegExp('^' + t.title + '$') }) });
-    await expect(row.locator('kbd')).toHaveText([tools.alt, t.sc]);
+    await expect(row.locator('kbd')).toHaveText(t.shift ? [tools.shift, tools.alt, t.sc] : [tools.alt, t.sc]);
   }
 
   // selama terbuka: huruf tak membuka symbol search

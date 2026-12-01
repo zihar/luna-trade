@@ -53,10 +53,19 @@ function jumpChartEdge(dir){
     const r=chart.getVisibleRange(); if(r && r.realFrom>0) panChartBars(-r.realFrom);
   }catch(_){}
 }
+function altAddAlert(){
+  const o=selectedId!=null ? chart.getOverlayById(selectedId) : null;
+  if(o && OBJ_MENU_ALERT.has(o.name) && ALERTABLE.has(o.name)){ openObjSettings(o, innerWidth/2, innerHeight/3, 'alert'); return; }
+  openAlertDialog();
+}
 window.addEventListener('keydown',e=>{
   if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
   // shortcut drawing ala TradingView — Alt+huruf (Mac ⌥). Pakai e.code (fisik) agar OS/layout-independent.
-  if(e.altKey && !e.ctrlKey && !e.metaKey){ const hit=SC_BY_CODE[e.code]; if(hit){ e.preventDefault(); activateShortcut(hit); return; } }
+  if(e.altKey && !e.ctrlKey && !e.metaKey){ const hit=SC_BY_CODE[e.code+(e.shiftKey?'+S':'')]; if(hit){ e.preventDefault(); activateShortcut(hit); return; }
+    // ⌥R = reset chart view, ⌥A = add alert (objek terpilih yang punya alert → tab Alert-nya; selain itu
+    // alert harga simbol) — sama dgn TV. Rectangle pindah ke ⌥⇧R (TV).
+    if(!e.shiftKey && e.code==='KeyR'){ e.preventDefault(); resetChartView(); return; }
+    if(!e.shiftKey && e.code==='KeyA'){ e.preventDefault(); altAddAlert(); return; } }
   // Navigasi ala TV (diukur 2026-12-01): ⌥←/⌥→ geser ~30% lebar tampak; ⌥⇧←/⌥⇧→ ke bar pertama
   // yang termuat / bar terbaru.
   if(e.altKey && !e.ctrlKey && !e.metaKey && (e.key==='ArrowLeft'||e.key==='ArrowRight')){
