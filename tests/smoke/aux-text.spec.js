@@ -18,10 +18,11 @@ test.describe('teks pelengkap (Fib, penanda panah)', () => {
     expect(app).toEqual([...AUX].sort());
   });
 
+  // Pengecualian: tool ber-modal dgn `text: null` (Cross Line — dialog TV-nya Style/Coordinates/Visibility).
   test('semua tool ber-modal punya tab Text; Style kecuali objek text', async ({ page }) => {
     await gotoApp(page);
     const app = await page.evaluate(() => ({ text: [...DM_TEXT_OBJS].sort() }));
-    const modal = TOOL_SPEC.filter((t) => t.settings === 'modal').map((t) => t.name).sort();
+    const modal = TOOL_SPEC.filter((t) => t.settings === 'modal' && t.text !== null).map((t) => t.name).sort();
     expect(app.text).toEqual(modal);
   });
 

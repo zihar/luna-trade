@@ -270,7 +270,7 @@ function snapTimeToBar(t){
 function anchorFromPx(name, x, v){
   const xa = subBar(name) ? barAnchorFromPx(x) : xAnchorFromPx(x); if(!xa) return null;
   const np=Object.assign({value:v}, xa);
-  if(name==='verticalStraightLine' && np.timestamp!=null) np.timestamp=snapTimeToBar(np.timestamp);
+  if(SNAP_TIME_TOOLS[name] && np.timestamp!=null) np.timestamp=snapTimeToBar(np.timestamp);
   return np;
 }
 
