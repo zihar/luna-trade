@@ -34,3 +34,16 @@ test('judul tab mengikuti tick simbol aktif & ganti pair', async ({ page }) => {
   await expect(page).toHaveTitle(/^XAUUSD 2,654\.3\d* ▲ \+0\.45% · Luna Trade$/);
   assertNoPageErrors(page);
 });
+
+// SEO: tanpa harga (belum login / Googlebot → bootApp tak jalan, tak ada quote & SSE) judul ASLI
+// index.html dipertahankan — bukan "EURUSD · Luna Trade" yang membuang kata kunci deskriptif.
+test('tanpa harga → judul asli halaman dipertahankan', async ({ page }) => {
+  await gotoApp(page);
+  const r = await page.evaluate(() => {
+    delete liveTicks[inst]; delete quoteCache[inst];
+    return { text: docTitleText(), base: DOC_TITLE_BASE };
+  });
+  expect(r.base).toBe('Luna Trade — Forex Charting, Replay & Paper Trading');
+  expect(r.text).toBe(r.base);
+  assertNoPageErrors(page);
+});

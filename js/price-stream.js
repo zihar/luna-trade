@@ -20,14 +20,16 @@ function queuePriceRender(){
 // sama dgn header (#hdrLast): mid tick live, fallback quote terakhir. Dipanggil dari onmessage
 // (jalan juga saat tab di latar, beda dgn rAF) + interval 1 dtk sbg jaring ganti pair saat pasar
 // tutup (tak ada tick) — ganti pair punya banyak jalur (selectSymbol, multi-chart, <select>).
-const DOC_TITLE_APP='Luna Trade';
+// Tanpa harga (belum login = juga Googlebot, atau quote belum datang) → judul ASLI index.html
+// dipertahankan, supaya judul yang dirender crawler tetap deskriptif (SEO), bukan "EURUSD · Luna Trade".
+const DOC_TITLE_APP='Luna Trade', DOC_TITLE_BASE=document.title;
 function docTitleText(){
-  if(!inst) return DOC_TITLE_APP;
+  if(!inst) return DOC_TITLE_BASE;
   const sym=dispSym(inst), lt=liveTicks[inst], q=quoteCache[inst];
   let px=null;
   if(lt && isFinite(lt.bid) && isFinite(lt.ask)) px=(lt.bid+lt.ask)/2;
   else if(q && isFinite(q.last)) px=q.last;
-  if(px==null) return sym+' · '+DOC_TITLE_APP;
+  if(px==null) return DOC_TITLE_BASE;
   let s=sym+' '+fmtPx(px);
   if(q && isFinite(q.chg)) s+=q.chg>=0 ? ' ▲ +'+q.chg.toFixed(2)+'%' : ' ▼ '+q.chg.toFixed(2)+'%';
   return s+' · '+DOC_TITLE_APP;
