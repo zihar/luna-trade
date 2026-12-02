@@ -68,6 +68,7 @@ const TVI_FILLS = {
   RSI:   [{ key:'~bg', title:'Background', color:'#7E57C2', alpha:0.08 }],
   STOCH: [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.08 }],
   STOCHRSI: [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.08 }],
+  MFI:   [{ key:'~bg', title:'Background', color:'#7E57C2', alpha:0.10 }],
   CCI:   [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.08 }],
   WR:    [{ key:'~bg', title:'Background', color:'#7E57C2', alpha:0.08 }],
   BOLL:  [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
@@ -389,6 +390,40 @@ function tviRegisterStochRsi(){
   });
 }
 tviRegisterStochRsi();
+
+// --- Money Flow Index (TV "Money Flow Index") ---------------------------------------------
+// calcParams: [Length 14]; source hlc3 (bisa diganti). ta.mfi: upper = Σ vol·src saat src naik,
+// lower = Σ vol·src saat src turun (n bar); mfi = 100 − 100/(1 + upper/lower). Perubahan bar
+// pertama = na → nilai pertama di bar ke-n. hline 80/50/20 + background ungu.
+const TVI_MFI_COLOR = '#7E57C2';
+function tviMfi(src, vol, n){
+  const up = src.map((v,i)=> i===0||v==null||src[i-1]==null ? null : (v > src[i-1] ? (vol[i]||0)*v : 0));
+  const dn = src.map((v,i)=> i===0||v==null||src[i-1]==null ? null : (v < src[i-1] ? (vol[i]||0)*v : 0));
+  return src.map((_,i)=>{ if(i < n) return null; let u = 0, d = 0;
+    for(let j=i-n+1;j<=i;j++){ if(up[j]==null) return null; u += up[j]; d += dn[j]; }
+    if(d === 0) return u === 0 ? null : 100;
+    return 100 - 100 / (1 + u / d); });
+}
+function tviRegisterMfi(){
+  tviRegister({
+    name: 'MFI', shortName: 'MFI', precision: 2,
+    calcParams: [14],
+    figures: [
+      { key:'mfi', title:'MF: ', type:'line', styles: tviSolid(TVI_MFI_COLOR), legColor: TVI_MFI_COLOR },
+      ...tviBands(80, 50, 20),
+    ],
+    calc: (dataList, indicator) => {
+      const n = Math.max(1, indicator.calcParams[0]|0);
+      const m = tviMfi(tviSrcSeries(dataList, indicator, 5), dataList.map(k=> +k.volume || 0), n), b = tviBandRow(indicator, 80, 50, 20);
+      return dataList.map((_,i)=>({ mfi: m[i]==null?undefined:m[i], ...b }));
+    },
+    draw: ({ ctx, bounding, yAxis, indicator }) => {
+      tviFillBand(ctx, bounding, yAxis, tviLvl(indicator,'_up',80), tviLvl(indicator,'_dn',20), tviFill(indicator, '~bg'));
+      return false;
+    },
+  });
+}
+tviRegisterMfi();
 
 // --- ATR (TV "Average True Range") --------------------------------------------------------
 // calcParams: [Length 14, Smoothing 0=RMA 1=SMA 2=EMA 3=WMA]. TR bar pertama = high − low

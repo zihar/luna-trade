@@ -95,6 +95,9 @@ const IND_DEFS=[
       {label:'RSI Length',        def:14, min:1, max:400, step:1},
       {label:'Stochastic Length', def:14, min:1, max:400, step:1}],
       extra:[indSrcIn(3)]}},
+  // Money Flow Index versi TradingView (js/ind-tv.js) — volume = tick volume OANDA.
+  {name:'MFI', label:'MFI — Money Flow Index', desc:'Volume-weighted RSI, bands 80/20', overlay:false,
+    params:{kind:'fixed', fields:[{label:'Length', def:14, min:1, max:400, step:1}], extra:[indSrcIn(5)]}},
   // ATR versi TradingView (js/ind-tv.js).
   {name:'ATR', label:'ATR — Average True Range', desc:'Volatility: smoothed true range', overlay:false, priceUnits:true, legParams:true,
     params:{kind:'controls', controls:[

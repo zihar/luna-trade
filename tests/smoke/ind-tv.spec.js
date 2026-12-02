@@ -264,3 +264,13 @@ test('Donchian Channels = TradingView: highest/lowest 20, basis = rata-rata, off
   expectSeries(r2, 'up', bars.map((_, i) => (i >= 2 && dc[i - 2] ? dc[i - 2].up : null)), 10);
   assertNoPageErrors(page);
 });
+
+test('Money Flow Index = TradingView: hlc3, length 14, band 80/50/20', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'MFI');
+  expectSeries(result, 'mfi', ref.mfi(bars, 14), 8);
+  expect(result[result.length - 1]._up).toBe(80);
+  expect(result[result.length - 1]._dn).toBe(20);
+  await expect(page.locator('.ind-leg[data-leg="MFI"]')).toBeVisible();
+  assertNoPageErrors(page);
+});

@@ -109,6 +109,21 @@ function donchian(bars, n) {
   });
 }
 
+/** ta.mfi(hlc3, n): Σ vol·src naik / Σ vol·src turun atas n bar; bar pertama (tanpa change) = na. */
+function mfi(bars, n) {
+  const src = bars.map((b) => (b.h + b.l + b.c) / 3);
+  return bars.map((_, i) => {
+    if (i < n) return null;
+    let u = 0, d = 0;
+    for (let j = i - n + 1; j <= i; j++) {
+      const ch = src[j] - src[j - 1];
+      if (ch > 0) u += bars[j].v * src[j]; else if (ch < 0) d += bars[j].v * src[j];
+    }
+    if (d === 0) return u === 0 ? null : 100;
+    return 100 - 100 / (1 + u / d);
+  });
+}
+
 /** True range ta.tr(true): bar pertama high − low. */
 function trueRange(bars) {
   return bars.map((b, i) => (i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c))));
@@ -241,4 +256,4 @@ function boll(close, n, k) {
   });
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, donchian, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, donchian, mfi, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
