@@ -7,6 +7,7 @@ const DRAW_DEFAULT = {
   text:{color:'',size:13,style:'solid',textAlign:'left',textValign:'top'},
   horizontalStraightLine:{color:'#4a71ff',size:1,style:'dotted',textAlign:'right',textValign:'top'},  // default dotted, warna bisa diganti
   verticalStraightLine:{color:'#4a71ff',size:1,style:'dotted',textAlign:'right',textValign:'bottom'},   // bawah: atas pane ditempati legenda OHLC
+  crossLine:{color:'#4a71ff',size:1,style:'solid'},   // TV: solid, tanpa teks
   // Long/Short Position: warna & transparansi zona Profit (tgt) & Stop terpisah, per objek.
   // + tab Style ala TV: Lines (garis Entry), Text (warna/ukuran pill), Compact stats, Always show stats, Price labels.
   longPosition:{tgtColor:'#089981',tgtAlpha:12,stopColor:'#f23645',stopAlpha:12,
@@ -35,7 +36,7 @@ const DRAW_DEFAULT = {
   callout:{color:'#4a71ff',size:1,style:'solid',textAlign:'left',textValign:'top',fillColor:'#4a71ff',fillAlpha:10},
 };
 // garis bawaan klinecharts (horizontal/vertical) — pakai styles.line, bukan createPointFigures
-const BUILTIN_LINE={horizontalStraightLine:1, verticalStraightLine:1,
+const BUILTIN_LINE={horizontalStraightLine:1, verticalStraightLine:1, crossLine:1,
   straightLine:1, rayLine:1, horizontalRayLine:1, priceLine:1,
   parallelStraightLine:1, priceChannelLine:1, fibonacciLine:1};
 // Tag tanggal DEFAULT klinecharts di sumbu X (polos, tanpa pill) ditekan utk SEMUA overlay.

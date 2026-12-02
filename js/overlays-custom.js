@@ -290,6 +290,35 @@ klinecharts.registerOverlay({
   }
 });
 
+// Cross Line (TV, ⌥C): garis horizontal + vertikal selebar pane lewat SATU titik. Waktu di-snap ke
+// candle (BAR_ANCHOR, spt Vertical Line), harga bebas. Tag harga di sumbu Y + pill tanggal di sumbu X.
+// Tanpa teks & tanpa alert (TV: dialog Style/Coordinates/Visibility, menu tanpa "Add alert").
+klinecharts.registerOverlay({
+  name:'crossLine', totalStep:2, needDefaultPointFigure:true,
+  needDefaultXAxisFigure:false, needDefaultYAxisFigure:false,
+  createPointFigures:({coordinates,bounding})=>{ const c=coordinates[0]; if(!c) return [];
+    const clear={style:'fill',color:'rgba(0,0,0,0)',borderColor:'rgba(0,0,0,0)'};
+    return [
+      // grab-zone transparan ±6px di kedua garis (hit-test garis bawaan cuma ±2px)
+      {type:'rect', attrs:{x:0,y:c.y-6,width:bounding.width,height:12}, styles:clear},
+      {type:'rect', attrs:{x:c.x-6,y:0,width:12,height:bounding.height}, styles:clear},
+      {type:'line', attrs:{coordinates:[{x:0,y:c.y},{x:bounding.width,y:c.y}]}},
+      {type:'line', attrs:{coordinates:[{x:c.x,y:0},{x:c.x,y:bounding.height}]}} ]; },
+  createXAxisFigures:({overlay,coordinates})=>{
+    const c=coordinates[0], p=overlay.points[0], ts=tsOf(p); if(!c||!p||ts==null) return [];
+    return [xDateFig(c.x, ts, overlay)];
+  },
+  createYAxisFigures:({overlay,coordinates,bounding,yAxis})=>{
+    const c=coordinates[0], p=overlay.points[0]; if(!c||!p||p.value==null) return [];
+    const fromZero = yAxis&&yAxis.isFromZero&&yAxis.isFromZero();
+    return [{type:'text', ignoreEvent:true,
+      attrs:{x:fromZero?0:bounding.width, y:c.y, text:fmtPx(p.value), align:fromZero?'left':'right', baseline:'middle'},
+      styles:{color:'#fff', backgroundColor:axisTagColor(overlay), borderColor:'rgba(0,0,0,0)',
+        size:10, family:AXIS_FONT, weight:'bold', borderRadius:4,
+        paddingLeft:6, paddingRight:6, paddingTop:3, paddingBottom:3}}];
+  }
+});
+
 // Garis BAWAAN klinecharts (ray/extended/horizontal ray/price line) didaftarkan ulang dgn nama
 // yang sama: template aslinya dibungkus, ditambah teks (lineTextFigs) di ruas yang tampak = figure
 // 'line' pertama hasil template asli. Geometri, drag (performEvent*) & label harga priceLine tetap

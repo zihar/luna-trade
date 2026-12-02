@@ -279,7 +279,7 @@ function delHooks(){ return {
     try{ if(o&&o.points){
       const rect=$('#chart').getBoundingClientRect();
       const toPt=(pc)=>{ const np = pc.timestamp!=null?{timestamp:pc.timestamp,value:pc.value}:{dataIndex:pc.dataIndex,value:pc.value};
-        if(o.name==='verticalStraightLine' && np.timestamp!=null) np.timestamp=snapTimeToBar(np.timestamp); return np; };
+        if(SNAP_TIME_TOOLS[o.name] && np.timestamp!=null) np.timestamp=snapTimeToBar(np.timestamp); return np; };
       // Refine ke presisi sub-bar HANYA bila klik ↔ titik klinecharts SELARAS: jumlah sama &
       // tiap titik berdekatan secara pixel di X. Saat klik cepat, pendingClicks bisa desync (klik
       // ekstra dianggap noise / push ter-skip) → pemetaan by-index memasang klik yg salah &
@@ -414,7 +414,7 @@ function delHooks(){ return {
 // menjatuhkan garis di posisi terakhir di dalam chart, tanpa diminta & di tempat yg tak dilihat
 // user. Cek rect tetap dipertahankan sebagai lapis kedua (mis. chart menyusut setelah pointer
 // terakhir tercatat, sehingga koordinat lama jatuh di luar area plot yg baru).
-const INSTANT_DROP={horizontalStraightLine:1, horizontalRayLine:1, verticalStraightLine:1};   // ⌥H/⌥J/⌥V: TV menaruh langsung di kursor
+const INSTANT_DROP={horizontalStraightLine:1, horizontalRayLine:1, verticalStraightLine:1, crossLine:1};   // ⌥H/⌥J/⌥V/⌥C: TV menaruh langsung di kursor
 function instantDropPoint(name){
   if(!ptrOverChart) return null;
   const el=$('#chart'), r=el.getBoundingClientRect();

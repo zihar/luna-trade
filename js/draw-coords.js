@@ -22,6 +22,7 @@ const COORD_SPEC={
   horizontalStraightLine:'price', priceLine:'price',   // sumbu X tak bermakna
   verticalStraightLine:'bar',                          // sumbu Y tak bermakna
   horizontalRayLine:'hray',                            // satu harga + nomor bar (lama: dua)
+  crossLine:'hray',                                    // satu titik: Price + Bar (bar dibulatkan, BAR_ANCHOR)
   rect:'box', fib3:'box',                              // 2 sudut, turunan dari 8 titik (writeBox)
 };
 // longPosition/shortPosition sengaja TIDAK di sini: tab-nya sendiri ("Levels": TP & SL saja,

@@ -49,6 +49,8 @@ const TOOL_SPEC = [
   // (klik ke-2 = penentu arah, Y diabaikan) tetap dirender — lihat tests/drawing/92-hray-one-click.
   { name: 'horizontalRayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Ray', sc: 'J', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'hray', persist: true, builtin: true },
   { name: 'verticalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Vertical Line', clicks: 1, pointsAfter: 1, anchor: 'bar', anchorWhy: 'penanda waktu = waktu candle yang diklik (index.html pra-Fase-2:590)', text: 'line', settings: 'modal', coords: 'bar', persist: true, sc: 'V' },
+  // Cross Line (TV ⌥C): 1 klik, waktu = candle (BAR_ANCHOR spt Vertical Line), tanpa teks & alert.
+  { name: 'crossLine', group: 'trend', groupTitle: 'Trend tools', title: 'Cross Line', clicks: 1, pointsAfter: 1, anchor: 'bar', anchorWhy: 'garis vertikalnya = waktu candle yang diklik (sama dgn Vertical Line)', text: null, settings: 'modal', coords: 'hray', persist: true, sc: 'C' },
   { name: 'priceLine', group: 'trend', groupTitle: 'Trend tools', title: 'Price Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'price', persist: true, builtin: true },
 
   // ---- Channels ----

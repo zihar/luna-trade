@@ -144,6 +144,8 @@ let pendingClicks=[];
 //   verticalStraightLine — penanda waktu harus = waktu candle yg diklik (snapTimeToBar)
 //   long/shortPosition   — entry harus mendarat di center candle terpilih (expandPosition)
 // Pasangan tabel ini di sisi test: kolom `anchor` pada TOOL_SPEC (tests/helpers/spec.js).
-const BAR_ANCHOR={verticalStraightLine:1, longPosition:1, shortPosition:1};
+const BAR_ANCHOR={verticalStraightLine:1, crossLine:1, longPosition:1, shortPosition:1};
+// tool yang waktunya = waktu SEBUAH candle (snapTimeToBar) — garis vertikal & silang
+const SNAP_TIME_TOOLS={verticalStraightLine:1, crossLine:1};
 const subBar=(name)=>!BAR_ANCHOR[name];
 

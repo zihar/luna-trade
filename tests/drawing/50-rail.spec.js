@@ -147,7 +147,7 @@ test.describe('shortcut Alt+huruf', () => {
       await page.mouse.move(rect.x + rect.width * 0.45, rect.y + rect.height * 0.45, { steps: 4 });
       await page.keyboard.press(combo);
 
-      if (['horizontalStraightLine', 'horizontalRayLine', 'verticalStraightLine'].includes(spec.name)) {
+      if (['horizontalStraightLine', 'horizontalRayLine', 'verticalStraightLine', 'crossLine'].includes(spec.name)) {
         // instant-drop: objek langsung jadi TANPA klik.
         await expect.poll(async () => (await overlays(page)).length, { timeout: 3000 }).toBe(1);
         expect((await overlays(page))[0].name).toBe(spec.name);
