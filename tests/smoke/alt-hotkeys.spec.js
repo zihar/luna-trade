@@ -50,3 +50,19 @@ test('⌥A pada trend line terpilih membuka tab Alert objek itu', async ({ page 
   await expect(page.locator('#alertModal')).not.toHaveClass(/show/);
   assertNoPageErrors(page);
 });
+
+test('⌘⌥H (Ctrl+Alt+H) menyembunyikan & menampilkan lagi semua drawing', async ({ page }) => {
+  const { drawTool } = require('../helpers/draw');
+  await gotoApp(page);
+  const { obj } = await drawTool(page, 'trendline');
+  const vis = () => page.evaluate((id) => chart.getOverlayById(id).visible, obj.id);
+  expect(await vis()).toBe(true);
+  await page.keyboard.press('ControlOrMeta+Alt+H');
+  await expect(page.locator('#hideDrawBtn')).toHaveClass(/armed/);
+  expect(await page.evaluate(() => drawsHidden)).toBe(true);
+  expect(await vis()).toBe(false);
+  await page.keyboard.press('ControlOrMeta+Alt+H');
+  await expect(page.locator('#hideDrawBtn')).not.toHaveClass(/armed/);
+  expect(await vis()).toBe(true);
+  assertNoPageErrors(page);
+});

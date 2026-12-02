@@ -34,6 +34,7 @@ const SHORTCUT_SECTIONS = [
     ['Copy / Paste', [['Mod', 'C'], ['Mod', 'V']]],
     ['Delete selected', [['Delete'], ['Backspace']]],
     ['Move selected (1 bar / 1 tick)', [['←'], ['→'], ['↑'], ['↓']]],
+    ['Hide / Show all drawings', [['Mod', 'Alt', 'H']]],
     ['Cancel / Deselect', [['Esc']]],
     ['Add to selection', [['Mod', 'Click']]],
     ['Box select', [['Mod', 'Drag empty area']]],

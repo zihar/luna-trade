@@ -60,6 +60,8 @@ function altAddAlert(){
 }
 window.addEventListener('keydown',e=>{
   if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  // ⌘⌥H (Ctrl+Alt+H) = Hide/Show all drawings, ala TV — sama dgn tombol mata di rail (js/draw-rail.js).
+  if((e.ctrlKey||e.metaKey) && e.altKey && !e.shiftKey && e.code==='KeyH'){ e.preventDefault(); _hd.click(); return; }
   // shortcut drawing ala TradingView — Alt+huruf (Mac ⌥). Pakai e.code (fisik) agar OS/layout-independent.
   if(e.altKey && !e.ctrlKey && !e.metaKey){ const hit=SC_BY_CODE[e.code+(e.shiftKey?'+S':'')]; if(hit){ e.preventDefault(); activateShortcut(hit); return; }
     // ⌥R = reset chart view, ⌥A = add alert (objek terpilih yang punya alert → tab Alert-nya; selain itu
