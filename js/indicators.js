@@ -75,6 +75,14 @@ const IND_DEFS=[
       {label:'%K Length',    def:14, min:1, max:400, step:1},
       {label:'%K Smoothing', def:1,  min:1, max:400, step:1},
       {label:'%D Smoothing', def:3,  min:1, max:400, step:1}]}},
+  // Stochastic RSI versi TradingView (js/ind-tv.js).
+  {name:'STOCHRSI', short:'Stoch RSI', label:'Stochastic RSI', desc:'Stochastic of RSI, bands 80/20', overlay:false,
+    params:{kind:'fixed', fields:[
+      {label:'K',                 def:3,  min:1, max:400, step:1},
+      {label:'D',                 def:3,  min:1, max:400, step:1},
+      {label:'RSI Length',        def:14, min:1, max:400, step:1},
+      {label:'Stochastic Length', def:14, min:1, max:400, step:1}],
+      extra:[indSrcIn(3)]}},
   // ATR versi TradingView (js/ind-tv.js).
   {name:'ATR', label:'ATR — Average True Range', desc:'Volatility: smoothed true range', overlay:false, priceUnits:true, legParams:true,
     params:{kind:'controls', controls:[

@@ -88,6 +88,17 @@ function stoch(bars, n) {
   });
 }
 
+/** ta.stoch(x, x, x, n) atas satu seri (Stoch RSI): na bila ada na di jendela. */
+function stochOf(src, n) {
+  return src.map((v, i) => {
+    if (i < n - 1 || v == null) return null;
+    const w = src.slice(i - n + 1, i + 1);
+    if (w.some((x) => x == null)) return null;
+    const hh = Math.max(...w), ll = Math.min(...w);
+    return hh === ll ? null : (100 * (v - ll)) / (hh - ll);
+  });
+}
+
 /** True range ta.tr(true): bar pertama high − low. */
 function trueRange(bars) {
   return bars.map((b, i) => (i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c))));
@@ -220,4 +231,4 @@ function boll(close, n, k) {
   });
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
