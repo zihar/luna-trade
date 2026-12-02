@@ -53,6 +53,12 @@ function jumpChartEdge(dir){
     const r=chart.getVisibleRange(); if(r && r.realFrom>0) panChartBars(-r.realFrom);
   }catch(_){}
 }
+function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }catch(_){}
+}
 function altAddAlert(){
   const o=selectedId!=null ? chart.getOverlayById(selectedId) : null;
   if(o && OBJ_MENU_ALERT.has(o.name) && ALERTABLE.has(o.name)){ openObjSettings(o, innerWidth/2, innerHeight/3, 'alert'); return; }
@@ -106,6 +112,8 @@ window.addEventListener('keydown',e=>{
   // Ctrl/⌘ + huruf/digit = shortcut browser (⌘R refresh, ⌘L address bar, dst) → jangan intersepsi.
   if(!e.ctrlKey && !e.metaKey){
     if(e.key==='?'){ e.preventDefault(); openShortcutsHelp(); return; }   // cheat-sheet (js/shortcuts-help.js)
+    // Shift+F = fullscreen on/off, ala TV (huruf lain tetap symbol search).
+    if(e.shiftKey && !e.altKey && e.code==='KeyF'){ e.preventDefault(); toggleFullscreen(); return; }
     if(e.key>='0' && e.key<='9'){ e.preventDefault(); openIntervalDialog(e.key); return; }
     if(!e.altKey && (e.key==='/' || /^[a-zA-Z]$/.test(e.key))){
       e.preventDefault();
