@@ -161,6 +161,7 @@
     <button class="railbtn" id="toggleNews" title="News panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H4z"/><path d="M17 8h3v9a2 2 0 0 1-2 2h-1"/><path d="M7 8h7M7 11h7M7 14h5"/></svg></button>
     <button class="railbtn" id="railAlerts" title="Alerts panel" aria-label="Alerts panel" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9.5V13l2.4 1.6"/><path d="M5 3 2.2 5.6"/><path d="m19 3 2.8 2.6"/></svg></button>
     <button class="railbtn" id="railObjTree" title="Object tree" aria-label="Object tree" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="6" height="5" rx="1"/><rect x="13" y="10" width="8" height="4.5" rx="1"/><rect x="13" y="16.5" width="8" height="4.5" rx="1"/><path d="M6 8.5v10h7M6 12.2h7"/></svg></button>
+    <button class="railbtn" id="railDataWin" title="Data window" aria-label="Data window" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9h17M9 9v11"/></svg></button>
     <div class="raildiv"></div>
     <div class="drawtools" id="drawtools"></div>
     <div class="railspacer"></div>
@@ -202,6 +203,10 @@
   <div id="alertsPane" role="region" aria-label="Alerts">
     <div class="ap-head">Alerts<span class="grow"></span><button class="al-add" id="alertAddBtn" title="Create alert">+</button><button class="ap-x" id="alertsClose" title="Close">✕</button></div>
     <div class="ap-body"><div id="alertList"></div></div>
+  </div>
+  <div id="dataWinPane" role="region" aria-label="Data window">
+    <div class="ap-head">Data Window<span class="grow"></span><button class="ap-x" id="dataWinClose" title="Close">✕</button></div>
+    <div class="ap-body" id="dataWinBody"></div>
   </div>
   <div id="objTreePane" role="region" aria-label="Object tree">
     <div class="ap-head">Object Tree<span class="ot-count" id="objTreeCount"></span><span class="grow"></span><button class="ap-x ot-hbtn" id="objTreeGroup" title="Select 2 or more drawings to group them" aria-label="Group selected drawings" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></button><button class="ap-x" id="objTreeClose" title="Close">✕</button></div>
@@ -466,6 +471,7 @@
 <script src="/js/draw-catalog.js"></script>
 <script src="/js/draw-rail.js"></script>
 <script src="/js/draw-object-tree.js"></script>
+<script src="/js/data-window.js"></script>
 <script src="/js/draw-multi-select.js"></script>
 <script src="/js/draw-groups.js"></script>
 <script src="/js/draw-zorder.js"></script>

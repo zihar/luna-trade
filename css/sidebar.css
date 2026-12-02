@@ -67,10 +67,10 @@
                         color:var(--txt);font-size:16px;line-height:1;cursor:pointer }
   #alertsPane .al-add:hover{ background:var(--btn-hover) }
   /* tombol close panel Alerts: ghost (samar) di sebelah +, terang saat hover */
-  #alertsPane .ap-x, #objTreePane .ap-x{ width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;
+  #alertsPane .ap-x, #objTreePane .ap-x, #dataWinPane .ap-x{ width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;
                       border-radius:6px;background:transparent;border:1px solid transparent;
                       color:var(--muted);font-size:13px;line-height:1;cursor:pointer }
-  #alertsPane .ap-x:hover, #objTreePane .ap-x:hover{ background:var(--btn-hover);color:var(--txt) }
+  #alertsPane .ap-x:hover, #objTreePane .ap-x:hover, #dataWinPane .ap-x:hover{ background:var(--btn-hover);color:var(--txt) }
   /* Object Tree (js/draw-object-tree.js): baris objek gambar; tombol aksi muncul saat hover,
      Lock/Hide yang AKTIF selalu tampak (perilaku TV) */
   .ot-count{ font-family:var(--mono); font-size:11px; font-weight:400; color:var(--muted); letter-spacing:0; }
@@ -171,3 +171,10 @@
   .ipk-star.fav{ opacity:1; color:var(--luna-glow); }
   @media (prefers-reduced-motion:reduce){ .wl-chev{ transition:none; } }
 
+
+  /* Data Window (js/data-window.js) */
+  #dataWinPane .dw-sec{ font:600 12px/1.3 var(--font-sans); color:var(--txt); padding:10px 8px 4px; }
+  #dataWinPane .dw-row{ display:flex; justify-content:space-between; gap:10px; padding:3px 8px; font-size:12.5px; }
+  #dataWinPane .dw-lbl{ color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #dataWinPane .dw-val{ color:var(--txt); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #dataWinPane .dw-empty{ padding:18px 10px; color:var(--muted); font-size:12.5px; text-align:center; }

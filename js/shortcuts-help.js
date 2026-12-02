@@ -21,6 +21,7 @@ const SHORTCUT_SECTIONS = [
     ['Logarithmic scale', [['Alt', 'L']]],
     ['Invert scale', [['Alt', 'I']]],
     ['Go to date', [['Alt', 'G']]],
+    ['Data window', [['Alt', 'D']]],
     ['Change interval', [['1–9']]],
     ['Symbol search', [['A–Z'], ['/']]],
     ['Next / Previous symbol in watchlist', [['Space'], ['Shift', 'Space']]],
