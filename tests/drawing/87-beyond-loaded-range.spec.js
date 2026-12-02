@@ -25,6 +25,10 @@ async function setupWindows(page) {
       });
     tfData.H1 = mk(1000, H, 0);
     tfData.M5 = mk(500, M5, H - M5); // berakhir di bar M5 terakhir dalam bar H1 terakhir
+    // Jendela sintetis ini SENGAJA berakhir sebelum "sekarang". Sejak switchTF menambal cache basi
+    // di mode Live (PR #317), ekornya dianggap ketinggalan lalu ditimpa data fixture → jendela yang
+    // diuji hilang. Tandai segar: yang diuji di sini pemetaan titik di luar data, bukan top-up ekor.
+    markTfFresh('H1'); markTfFresh('M5');
     await switchTF('H1');
   });
 }
