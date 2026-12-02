@@ -87,3 +87,19 @@ test('Space / Shift+Space di luar replay = simbol berikut / sebelumnya di watchl
   await page.waitForFunction((s) => inst === s, order[0]);
   assertNoPageErrors(page);
 });
+
+test('Shift+F = fullscreen on/off (TV); f biasa tetap membuka symbol search', async ({ page }) => {
+  await gotoApp(page);
+  // headless tak selalu mengizinkan fullscreen → catat panggilannya saja
+  await page.evaluate(() => {
+    window.__fs = [];
+    document.documentElement.requestFullscreen = () => { window.__fs.push('req'); return Promise.resolve(); };
+  });
+  await page.keyboard.press('Shift+F');
+  expect(await page.evaluate(() => window.__fs)).toEqual(['req']);
+  expect(await page.evaluate(() => ipickOpen), 'Shift+F bukan symbol search').toBe(false);
+  await page.keyboard.press('f');
+  await expect.poll(() => page.evaluate(() => ipickOpen)).toBe(true);
+  await expect(page.locator('#ipickQ')).toHaveValue('f');
+  assertNoPageErrors(page);
+});

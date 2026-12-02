@@ -26,6 +26,7 @@ const SHORTCUT_SECTIONS = [
     ['Next / Previous symbol in watchlist', [['Space'], ['Shift', 'Space']]],
     ['Zoom price scale', [['Shift', 'Wheel']]],
     ['Quick measure', [['Shift', 'Drag']]],
+    ['Fullscreen', [['Shift', 'F']]],
     ['Keyboard shortcuts', [['?'], ['Mod', '/']]],
   ]},
   { title: 'Bar Replay (while replaying)', rows: [
