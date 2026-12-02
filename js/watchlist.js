@@ -161,6 +161,21 @@ function updateWatch(){
 function wlStructKey(){ return instFav.join(',')+'|'+mostOpenedSnap.join(',')+'|'+JSON.stringify(wlCollapse)+'|'+JSON.stringify(wlShowAll); }
 let wlKey='';
 function renderWatch(){ if(!wlBuilt || wlKey!==wlStructKey()) buildWatch(); else updateWatch(); }
+// Space / Shift+Space (js/keyboard.js) = simbol berikut / sebelumnya di watchlist, ala TV.
+// Urutan = baris yang TAMPAK di watchlist (grup terlipat dilewati); simbol yang muncul di >1 seksi
+// (Favourites/Most opened + grupnya) dihitung sekali di posisi pertamanya. Berputar di ujung.
+// Simbol aktif tak ada di daftar → mulai dari baris pertama.
+function wlSymbolOrder(){
+  const seen=new Set(), out=[];
+  document.querySelectorAll('#wlRows .wl-row[data-sym]').forEach(r=>{ const s=r.dataset.sym; if(!seen.has(s)){ seen.add(s); out.push(s); } });
+  return out.length ? out : WATCH_SYMS.slice();
+}
+function wlStepSymbol(dir){
+  const list=wlSymbolOrder(); if(!list.length) return;
+  const i=list.indexOf(inst);
+  const next = i<0 ? list[dir>0?0:list.length-1] : list[(i+dir+list.length)%list.length];
+  if(next && next!==inst) selectSymbol(next);
+}
 function selectSymbol(s){ if(s===inst) return; track('symbol',{sym:s}); bumpInstFreq(s); $('#instrument').value=s; inst=s; guessPip(); renderWatch(); syncIpickTrigger(); updateChartWM(); renderHeaderPrice(); try{drawPaperLines();}catch(e){} applyTradeGating(); loadInit(true);
   if(typeof refreshNewsData==='function') refreshNewsData();   // instrumen berubah → sync bias card + marker (walau panel tertutup)
 }

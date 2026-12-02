@@ -112,7 +112,8 @@ window.addEventListener('keydown',e=>{
   // Panah ala TradingView (diverifikasi di TV 2026-12-01): ←/→ = GESER chart 1 bar, bukan replay.
   // Replay dikendalikan Shift+→ (maju) / Shift+↓ (play/pause) — HANYA saat sudah di mode Replay;
   // di luar replay keduanya tak berbuat apa-apa (TV tak punya hotkey MASUK replay, cuma tombol).
-  // Tambahan Luna (TV tak punya): Shift+← mundur 1 bar, Space = play/pause di dalam replay.
+  // Tambahan Luna (TV tak punya): Shift+← mundur 1 bar, Space = play/pause di dalam replay (di luar replay
+  // Space = simbol berikutnya, seperti TV).
   const plainNav = !e.ctrlKey && !e.metaKey && !e.altKey;
   // Drawing terpilih + panah = geser drawing (1 bar / 1 tick), chart diam — ala TV. Pengecualian:
   // Shift+→/←/↓ di dalam replay tetap milik replay (step / play).
@@ -125,7 +126,9 @@ window.addEventListener('keydown',e=>{
     if(e.key==='ArrowRight') step(1); else if(e.key==='ArrowLeft') step(-1); else togglePlay();
   }
   else if(plainNav && (e.key==='ArrowRight'||e.key==='ArrowLeft')){ e.preventDefault(); panChartBars(e.key==='ArrowRight'?1:-1); }
-  else if(e.key===' '){ e.preventDefault(); if(replayMode) togglePlay(); }
+  // Space / Shift+Space = simbol berikut / sebelumnya di watchlist (diuji di TV 2026-12-01).
+  // Di dalam Bar Replay Space tetap play/pause (tambahan Luna): ganti simbol di tengah replay merusak sesi.
+  else if(e.key===' ' && plainNav){ e.preventDefault(); if(replayMode) togglePlay(); else wlStepSymbol(e.shiftKey?-1:1); }
   else if((e.key==='Delete'||e.key==='Backspace') && msCount()>1){ e.preventDefault(); msDeleteSelected(); }   // js/draw-multi-select.js
   else if(e.key==='Delete'||e.key==='Backspace'){ const id=selectedId||hoverId; if(id){ e.preventDefault(); if(blockedByLock(id)) return; try{chart.removeOverlay(id);}catch(_){} } }
   else if(e.key==='Escape'){ clearMeasure();
