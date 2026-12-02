@@ -67,6 +67,7 @@ function tviRgba(hex, a){
 const TVI_FILLS = {
   RSI:   [{ key:'~bg', title:'Background', color:'#7E57C2', alpha:0.08 }],
   STOCH: [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.08 }],
+  STOCHRSI: [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.08 }],
   CCI:   [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.08 }],
   WR:    [{ key:'~bg', title:'Background', color:'#7E57C2', alpha:0.08 }],
   BOLL:  [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
@@ -351,6 +352,41 @@ function tviRegisterStoch(){
   });
 }
 tviRegisterStoch();
+
+// --- Stochastic RSI (TV "Stochastic RSI") -------------------------------------------------
+// calcParams: [K 3, D 3, RSI Length 14, Stochastic Length 14]; source close (bisa diganti).
+// Pine: rsi1 = ta.rsi(src, lenRsi); k = ta.sma(ta.stoch(rsi1, rsi1, rsi1, lenStoch), smoothK);
+// d = ta.sma(k, smoothD). hline 80/50/20 + background, warna sama dgn Stochastic.
+function tviStochOf(src, n){
+  return src.map((v,i)=>{
+    if(i < n-1 || v==null) return null;
+    let hh = -Infinity, ll = Infinity;
+    for(let j=i-n+1;j<=i;j++){ const x = src[j]; if(x==null) return null; if(x>hh) hh=x; if(x<ll) ll=x; }
+    return hh===ll ? null : 100 * (v - ll) / (hh - ll);
+  });
+}
+function tviRegisterStochRsi(){
+  tviRegister({
+    name: 'STOCHRSI', shortName: 'Stoch RSI', precision: 2,
+    calcParams: [3, 3, 14, 14],
+    figures: [
+      { key:'k', title:'K: ', type:'line', styles: tviSolid(TVI_STOCH_K), legColor: TVI_STOCH_K },
+      { key:'d', title:'D: ', type:'line', styles: tviSolid(TVI_STOCH_D), legColor: TVI_STOCH_D },
+      ...tviBands(80, 50, 20),
+    ],
+    calc: (dataList, indicator) => {
+      const [sk, sd, lr, ls] = indicator.calcParams.map(v=>Math.max(1, v|0));
+      const rsi = tviRsi(tviSrcSeries(dataList, indicator, 3), lr);
+      const k = tviSma(tviStochOf(rsi, ls), sk), d = tviSma(k, sd), b = tviBandRow(indicator, 80, 50, 20);
+      return dataList.map((_,i)=>({ k: k[i]==null?undefined:k[i], d: d[i]==null?undefined:d[i], ...b }));
+    },
+    draw: ({ ctx, bounding, yAxis, indicator }) => {
+      tviFillBand(ctx, bounding, yAxis, tviLvl(indicator,'_up',80), tviLvl(indicator,'_dn',20), tviFill(indicator, '~bg'));
+      return false;
+    },
+  });
+}
+tviRegisterStochRsi();
 
 // --- ATR (TV "Average True Range") --------------------------------------------------------
 // calcParams: [Length 14, Smoothing 0=RMA 1=SMA 2=EMA 3=WMA]. TR bar pertama = high − low

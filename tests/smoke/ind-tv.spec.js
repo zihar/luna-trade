@@ -113,6 +113,21 @@ test('Stochastic = TradingView: %K 14 smoothing 1, %D 3, band 80/50/20', async (
   assertNoPageErrors(page);
 });
 
+test('Stochastic RSI = TradingView: K 3, D 3, RSI 14, Stochastic 14, band 80/50/20', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'STOCHRSI');
+  const k = ref.sma(ref.stochOf(ref.rsi(bars.map((b) => b.c), 14), 14), 3);
+  expectSeries(result, 'k', k);
+  expectSeries(result, 'd', ref.sma(k, 3));
+  expect(result[result.length - 1]._up).toBe(80);
+  expect(result[result.length - 1]._dn).toBe(20);
+  await expect(page.locator('.ind-leg[data-leg="STOCHRSI"]')).toContainText('Stoch RSI');
+  await page.locator('#indBtn').click();
+  await page.locator('#indSearch').fill('stoch');
+  await expect(page.locator('#indList .ind-row[data-ind="STOCHRSI"]')).toHaveCount(1);
+  assertNoPageErrors(page);
+});
+
 test('ATR = TradingView: RMA(TrueRange, 14), smoothing bisa SMA', async ({ page }) => {
   await gotoApp(page);
   const { result, bars } = await addAndRead(page, 'ATR');
