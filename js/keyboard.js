@@ -67,7 +67,11 @@ window.addEventListener('keydown',e=>{
     // ⌥R = reset chart view, ⌥A = add alert (objek terpilih yang punya alert → tab Alert-nya; selain itu
     // alert harga simbol) — sama dgn TV. Rectangle pindah ke ⌥⇧R (TV).
     if(!e.shiftKey && e.code==='KeyR'){ e.preventDefault(); resetChartView(); return; }
-    if(!e.shiftKey && e.code==='KeyA'){ e.preventDefault(); altAddAlert(); return; } }
+    if(!e.shiftKey && e.code==='KeyA'){ e.preventDefault(); altAddAlert(); return; }
+    // ⌥P percent · ⌥L logarithmic · ⌥I invert — mode skala harga (js/price-scale.js), ala TV.
+    if(!e.shiftKey && e.code==='KeyP'){ e.preventDefault(); togglePriceScaleType('percentage'); return; }
+    if(!e.shiftKey && e.code==='KeyL'){ e.preventDefault(); togglePriceScaleType('log'); return; }
+    if(!e.shiftKey && e.code==='KeyI'){ e.preventDefault(); togglePriceScaleInvert(); return; } }
   // Navigasi ala TV (diukur 2026-12-01): ⌥←/⌥→ geser ~30% lebar tampak; ⌥⇧←/⌥⇧→ ke bar pertama
   // yang termuat / bar terbaru.
   if(e.altKey && !e.ctrlKey && !e.metaKey && (e.key==='ArrowLeft'||e.key==='ArrowRight')){

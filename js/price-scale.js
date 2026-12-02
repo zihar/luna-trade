@@ -94,6 +94,51 @@ function attachPriceScale(el, c){
 }
 attachPriceScale($('#chart'), chart);
 
+// ===================== mode skala harga: Regular / Percent / Logarithmic + Invert =====================
+//
+// Ala TV: menu klik-kanan SUMBU harga pane candle (js/context-menu.js) + hotkey ⌥P / ⌥L / ⌥I
+// (js/keyboard.js). Percent & Logarithmic saling meniadakan (toggle: aktifkan yang satu
+// mematikan yang lain; tekan lagi → Regular). Invert = terpisah, bisa digabung.
+// KLineCharts 9.8.10 mendukungnya lewat `styles.yAxis.type` ('normal'|'percentage'|'log') &
+// `styles.yAxis.reverse` — keduanya HANYA berlaku di pane candle (YAxis.getType/isReverse
+// memeriksa isInCandle), jadi pane osilator tetap regular, sama dgn TV.
+// Disimpan per browser (localStorage br_pricescale); "Reset chart view" mempertahankan mode.
+const PRICE_SCALE_TYPES=['normal','percentage','log'];
+let priceScale={type:'normal', reverse:false};
+try{ const o=JSON.parse(localStorage.getItem('br_pricescale'));
+  if(o && PRICE_SCALE_TYPES.includes(o.type)) priceScale={type:o.type, reverse:!!o.reverse}; }catch(e){}
+function applyPriceScale(){ try{ chart.setStyles({yAxis:{type:priceScale.type, reverse:priceScale.reverse}}); }catch(e){} }
+function setPriceScale(patch){
+  Object.assign(priceScale, patch);
+  try{ localStorage.setItem('br_pricescale', JSON.stringify(priceScale)); }catch(e){}
+  applyPriceScale();
+}
+// toggle ala TV: Percent/Log aktif → kembali Regular
+function togglePriceScaleType(t){ setPriceScale({type: priceScale.type===t ? 'normal' : t}); }
+function togglePriceScaleInvert(){ setPriceScale({reverse: !priceScale.reverse}); }
+// item menu sumbu harga (dipakai js/context-menu.js). `kbd` = label hotkey sesuai OS.
+function priceScaleMenuItems(){
+  const alt=(k)=>(typeof IS_MAC!=='undefined' && IS_MAC) ? '⌥'+k : 'Alt+'+k;
+  const tick=(on)=>`<span class="ctxcheck">${on?'✓':''}</span>`;
+  return [
+    {label:'<span class="ctxcheck">↺</span>Reset price scale', fn:()=>{ try{ chart.setStyles({yAxis:{type:priceScale.type}}); }catch(e){} }},
+    {sep:true},
+    {label:tick(priceScale.reverse)+'Invert scale', kbd:alt('I'), fn:togglePriceScaleInvert},
+    {sep:true},
+    {label:tick(priceScale.type==='normal')+'Regular', fn:()=>setPriceScale({type:'normal'})},
+    {label:tick(priceScale.type==='percentage')+'Percent', kbd:alt('P'), fn:()=>togglePriceScaleType('percentage')},
+    {label:tick(priceScale.type==='log')+'Logarithmic', kbd:alt('L'), fn:()=>togglePriceScaleType('log')},
+  ];
+}
+// klik-kanan di sumbu harga pane CANDLE? (sumbu osilator: menu biasa)
+function onCandlePriceAxis(clientX, clientY){
+  const el=$('#chart'), rect=el.getBoundingClientRect();
+  if(clientX-rect.left < plotRightEdge(chart, rect)) return false;
+  const p=paneAtY(chart, clientY-rect.top);
+  return !!(p && p.getId()==='candle_pane');
+}
+applyPriceScale();
+
 // ===================== lebar sumbu harga stabil (grow-only) =====================
 //
 // KLineCharts menghitung ulang lebar sumbu-Y di SETIAP layout (`YAxis.getAutoSize`) dari label
