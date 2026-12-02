@@ -71,6 +71,7 @@ const TVI_FILLS = {
   CCI:   [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.08 }],
   WR:    [{ key:'~bg', title:'Background', color:'#7E57C2', alpha:0.08 }],
   BOLL:  [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
+  KC:    [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
   VWAP:  [{ key:'~b1', title:'Bands Fill #1', color:'#4CAF50', alpha:0.06 },
           { key:'~b2', title:'Bands Fill #2', color:'#808000', alpha:0.06 },
           { key:'~b3', title:'Bands Fill #3', color:'#00897B', alpha:0.06 }],
@@ -750,6 +751,49 @@ function tviRegisterBoll(){
   });
 }
 tviRegisterBoll();
+
+// --- Keltner Channels (TV "Keltner Channels") ---------------------------------------------
+// calcParams: [Length 20, Multiplier 2]. Input: Source close, Use Exponential MA (on),
+// Bands Style (Average True Range | True Range | Range), ATR Length 10. Pine:
+// ma = useEMA ? ema(src,len) : sma(src,len); range = ATR(atrLen) | tr(true) | rma(high−low, len);
+// upper/lower = ma ± range·mult. Tiga garis biru + background antar band.
+const TVI_KC = '#2962FF';
+const TVI_KC_STYLES = ['Average True Range','True Range','Range'];
+function tviKeltner(dataList, src, n, mult, useEma, style, atrLen){
+  const ma = useEma ? tviEma(src, n) : tviSma(src, n);
+  const rng = style===1 ? tviTrueRange(dataList)
+            : style===2 ? tviRma(dataList.map(k=>k.high - k.low), n)
+            : tviAtr(dataList, atrLen, 'RMA');
+  return ma.map((m,i)=>{ const r = rng[i]; return (m==null || r==null) ? null : { mid:m, up:m + r*mult, dn:m - r*mult }; });
+}
+function tviRegisterKeltner(){
+  tviRegister({
+    name: 'KC', shortName: 'KC', series: 'price', shouldOhlc: true,
+    calcParams: [20, 2],
+    figures: [
+      { key:'up',  title:'Upper: ', type:'line', styles: tviSolid(TVI_KC), legColor: TVI_KC },
+      { key:'mid', title:'Basis: ', type:'line', styles: tviSolid(TVI_KC), legColor: TVI_KC },
+      { key:'dn',  title:'Lower: ', type:'line', styles: tviSolid(TVI_KC), legColor: TVI_KC },
+    ],
+    calc: (dataList, indicator) => {
+      const [n, m] = indicator.calcParams;
+      const r = tviKeltner(dataList, tviSrcSeries(dataList, indicator, 3), Math.max(1, n|0), +m || 2,
+        !!tviIn(indicator, 'useEma', 1), tviIn(indicator, 'bandStyle', 0)|0, Math.max(1, tviIn(indicator, 'atrLen', 10)|0));
+      return r.map(v=> v || {});
+    },
+    draw: ({ ctx, indicator, visibleRange, xAxis, yAxis }) => {
+      const res = indicator.result || []; const pts = [];
+      for(let i=visibleRange.from;i<visibleRange.to;i++){ const r = res[i]; if(r && r.up!=null && r.dn!=null) pts.push({ x:xAxis.convertToPixel(i), yu:yAxis.convertToPixel(r.up), yd:yAxis.convertToPixel(r.dn) }); }
+      const fc = tviFill(indicator, '~bg');
+      if(fc && pts.length > 1){ ctx.save(); ctx.fillStyle = fc; ctx.beginPath();
+        pts.forEach((p,j)=> j ? ctx.lineTo(p.x,p.yu) : ctx.moveTo(p.x,p.yu));
+        for(let j=pts.length-1;j>=0;j--) ctx.lineTo(pts[j].x, pts[j].yd);
+        ctx.closePath(); ctx.fill(); ctx.restore(); }
+      return false;
+    },
+  });
+}
+tviRegisterKeltner();
 
 // --- Volume (TV "Volume") -----------------------------------------------------------------
 // calcParams: [MA on 0|1, MA Length 20]. Batang hijau/merah 50% menurut close ≥ open (TV), MA

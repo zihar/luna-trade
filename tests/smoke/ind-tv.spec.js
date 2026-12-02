@@ -220,3 +220,31 @@ test('MA/EMA default 9, BB warna TV + nilai, Volume TV (MA mati, warna close≥o
     .toEqual(['#2962FF', '#F23645', '#089981']);
   assertNoPageErrors(page);
 });
+
+test('Keltner Channels = TradingView: EMA 20 ± 2×ATR 10, Bands Style bisa True Range / Range', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'KC');
+  const ma = ref.ema(bars.map((b) => b.c), 20);
+  const tr = ref.trueRange(bars), atr = ref.rma(tr, 10);
+  const band = (rng, sign) => ma.map((m, i) => (m == null || rng[i] == null ? null : m + sign * 2 * rng[i]));
+  expectSeries(result, 'mid', ma, 8);
+  expectSeries(result, 'up', band(atr, 1), 8);
+  expectSeries(result, 'dn', band(atr, -1), 8);
+  await expect(page.locator('.ind-leg[data-leg="KC"]')).toBeVisible();
+
+  const readAfter = async (inputs) => {
+    await page.evaluate((o) => { for (const k in o) setIndInput('KC', k, o[k]); }, inputs);
+    await expect.poll(() => page.evaluate((o) => {
+      const ind = chart.getIndicatorByPaneId(activeInd.KC, 'KC'); const i = ind.extendData && ind.extendData.inputs || {};
+      return Object.keys(o).every((k) => i[k] === o[k]) && ind.result.length === chart.getDataList().length;
+    }, inputs)).toBe(true);
+    return page.evaluate(() => chart.getIndicatorByPaneId(activeInd.KC, 'KC').result);
+  };
+  // True Range, lalu Range (rma(high−low, length)) + SMA
+  let r = await readAfter({ bandStyle: 1 });
+  expectSeries(r, 'up', band(tr, 1), 8);
+  r = await readAfter({ bandStyle: 2, useEma: 0 });
+  const sma = ref.sma(bars.map((b) => b.c), 20), hl = ref.rma(bars.map((b) => b.h - b.l), 20);
+  expectSeries(r, 'dn', sma.map((m, i) => (m == null || hl[i] == null ? null : m - 2 * hl[i])), 8);
+  assertNoPageErrors(page);
+});

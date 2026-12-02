@@ -20,6 +20,15 @@ const IND_DEFS=[
       {label:'Period', def:20, min:1, max:400, step:1},
       {label:'StdDev', def:2,  min:0.1, max:10, step:0.1}],
       extra:[{id:'maType', type:'select', label:'Basis MA Type', options:['SMA','EMA','SMMA (RMA)','WMA'], def:0, leg:true}, indSrcIn(3), indOffIn]}},
+  // Keltner Channels versi TradingView (js/ind-tv.js).
+  {name:'KC', short:'KC', label:'KC — Keltner Channels', desc:'EMA ± ATR envelope', overlay:true,
+    params:{kind:'fixed', fields:[
+      {label:'Length',     def:20, min:1, max:400, step:1},
+      {label:'Multiplier', def:2,  min:0.1, max:50, step:0.1}],
+      extra:[indSrcIn(3),
+        {id:'useEma', type:'bool', label:'Use Exponential MA', def:1},
+        {id:'bandStyle', type:'select', label:'Bands Style', options:['Average True Range','True Range','Range'], def:0},
+        {id:'atrLen', type:'number', label:'ATR Length', def:10, min:1, max:400, step:1}]}},
   // VWAP versi TradingView (js/ind-tv.js): anchor Session = hari dagang FX 17:00 NY.
   {name:'VWAP', label:'VWAP — Volume Weighted Average Price', desc:'Anchored VWAP + std-dev bands', overlay:true,
     params:{kind:'controls', controls:[
