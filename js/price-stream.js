@@ -15,6 +15,30 @@ function queuePriceRender(){
     secondaries.forEach(sc=>{ try{ sc.tick(); }catch(e){} });                  // panel sekunder gerak tiap tick
   });
 }
+// ===================== judul tab browser = simbol + harga (ala TradingView) =====================
+// "EURUSD 1.08234 ▲ +0.12% · Luna Trade" — terbaca dari tab lain tanpa membuka Luna. Sumber harga
+// sama dgn header (#hdrLast): mid tick live, fallback quote terakhir. Dipanggil dari onmessage
+// (jalan juga saat tab di latar, beda dgn rAF) + interval 1 dtk sbg jaring ganti pair saat pasar
+// tutup (tak ada tick) — ganti pair punya banyak jalur (selectSymbol, multi-chart, <select>).
+// Tanpa harga (belum login = juga Googlebot, atau quote belum datang) → judul ASLI index.html
+// dipertahankan, supaya judul yang dirender crawler tetap deskriptif (SEO), bukan "EURUSD · Luna Trade".
+const DOC_TITLE_APP='Luna Trade', DOC_TITLE_BASE=document.title;
+function docTitleText(){
+  if(!inst) return DOC_TITLE_BASE;
+  const sym=dispSym(inst), lt=liveTicks[inst], q=quoteCache[inst];
+  let px=null;
+  if(lt && isFinite(lt.bid) && isFinite(lt.ask)) px=(lt.bid+lt.ask)/2;
+  else if(q && isFinite(q.last)) px=q.last;
+  if(px==null) return DOC_TITLE_BASE;
+  let s=sym+' '+fmtPx(px);
+  if(q && isFinite(q.chg)) s+=q.chg>=0 ? ' ▲ +'+q.chg.toFixed(2)+'%' : ' ▼ '+q.chg.toFixed(2)+'%';
+  return s+' · '+DOC_TITLE_APP;
+}
+function updateDocTitle(){
+  try{ const s=docTitleText(); if(document.title!==s) document.title=s; }catch(e){}
+}
+setInterval(updateDocTitle, 1000);
+
 function connectPriceStream(){
   try{ if(priceES) priceES.close(); }catch(e){}
   priceES=new EventSource('/api/prices');
@@ -24,6 +48,7 @@ function connectPriceStream(){
     let t; try{ t=JSON.parse(e.data); }catch(_){ return; }
     if(!t||!t.instrument) return;
     liveTicks[t.instrument]={bid:t.bid, ask:t.ask, time:t.time};
+    if(t.instrument===inst) updateDocTitle();   // langsung, bukan via rAF: rAF beku di tab latar
     if(!priceConnected){ priceConnected=true; setLiveDot(); }
     queuePriceRender();
   };
