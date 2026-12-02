@@ -90,7 +90,7 @@ const AREAS = {
   chart: {
     src: ['js/chart-*.js', 'js/bar-*.js', 'js/forming-candle.js', 'js/history-load.js', 'js/price-scale.js',
       'js/price-stream.js', 'js/live-refresh.js', 'js/switch-tf.js', 'js/tf-bar.js', 'js/countdown.js',
-      'js/timezone.js', 'js/ny-time.js', 'js/multi-chart.js', 'js/instrument-picker.js', 'css/chart.css',
+      'js/timezone.js', 'js/go-to-date.js', 'js/ny-time.js', 'js/multi-chart.js', 'js/instrument-picker.js', 'css/chart.css',
       'tests/helpers/chart.js'],
     specs: ['tests/chart/**', 'tests/smoke/candle-tooltip.spec.js', 'tests/smoke/candles-upstream-error.spec.js',
       'tests/smoke/gapless-candles.spec.js', 'tests/smoke/load-race.spec.js', 'tests/smoke/monthly-bars.spec.js',

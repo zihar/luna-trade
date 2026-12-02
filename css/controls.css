@@ -174,3 +174,9 @@
   .ind-row-badge{ font-size:11px; color:var(--accent); opacity:0; }
   .ind-row.on .ind-row-badge{ opacity:1; }
   .ind-empty{ padding:18px 10px; color:var(--muted); font-size:12.5px; text-align:center; }
+
+  /* dialog Go to date (js/go-to-date.js) — kerangka .dmodal */
+  .dmodal.gtd-box{width:min(340px,92vw)}
+  .gtd-row{display:flex;gap:8px}
+  .gtd-row input{flex:1;min-width:0;background:var(--bg);color:var(--txt);border:1px solid var(--border);border-radius:6px;padding:7px 8px;font:inherit;color-scheme:dark}
+  body.light .gtd-row input{color-scheme:light}
