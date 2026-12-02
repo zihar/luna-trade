@@ -32,6 +32,36 @@ function reanchorFuturePoints(snap){
     chart.overrideOverlay({id, points:pts});
   }catch(e){} });
 }
+// ---- cache TF lain basi di mode Live ----
+// liveRefresh hanya menyegarkan TF AKTIF, jadi tfData TF lain membeku sejak terakhir dibuka. Pindah
+// W → H1 dulu langsung menggambar cache H1 yang ketinggalan beberapa jam, lalu candle terbaru baru
+// menyusul lewat jalur lambat: tunggu tick → pushFormingCandle melihat prevTs > bar terakhir →
+// scheduleRollRefresh (jeda 800ms) → fetch → render. Terasa "delay beberapa detik" tiap ganti TF.
+// Sekarang ekor yang hilang ditarik SEBELUM render pertama (satu request kecil, paralel dgn seed).
+const tfFreshAt = {};   // `${inst}|${tf}` → Date.now() saat data TF itu terakhir tersambung ke tepi live
+function markTfFresh(tf){ tfFreshAt[inst+'|'+tf]=Date.now(); }
+// Mungkinkah ada bar TUTUP yang belum di-cache? Bar forming saat cache dimuat tutup di
+// stepBarTs(last,2); lewat dari itu = ada kemungkinan bar baru. Kalau kita sudah mengecek SESUDAH
+// batas itu (mis. akhir pekan: memang tak ada bar baru) anggap segar selama satu periode TF.
+function tfCacheStale(tf, a){
+  if(!a || !a.length) return false;
+  const now=Date.now(), nextClose=stepBarTs(tf, a[a.length-1].timestamp, 2);
+  if(now < nextClose) return false;
+  const fa=tfFreshAt[inst+'|'+tf];
+  return !(fa!=null && fa>=nextClose && now-fa < DUR[tf]);
+}
+// Tarik bar tutup setelah bar terakhir cache. true = sudah tersambung ke tepi live; false = celahnya
+// lebih dari satu halaman (cache sangat tua) → pemanggil memuat ulang penuh.
+async function topUpTail(tf){
+  const arr=tfData[tf], sym=inst; if(!arr || !arr.length) return true;
+  const from=new Date(arr[arr.length-1].timestamp+1000).toISOString();
+  const more=await fetchCandles(tf,{count:FWD_CHUNK,from});
+  if(sym!==inst || tfData[tf]!==arr) return true;            // instrumen/data keburu diganti
+  const last=arr[arr.length-1].timestamp, fresh=more.filter(c=>c.timestamp>last);
+  if(fresh.length) arr.push(...fresh);                       // di tempat: identitas array dipertahankan
+  if(more.length >= FWD_CHUNK) return false;
+  markTfFresh(tf); return true;
+}
 async function switchTF(tf){
   track('timeframe',{tf});
   try{ clearMeasure(); }catch(_){}   // titik ukur ber-anchor indeks TF lama → tak bermakna di TF baru
@@ -50,24 +80,44 @@ async function switchTF(tf){
   const needFetch = !a || !a.length
       || T < barEndAt(tf, 0, a)
       || (T > lastEnd && !atLiveEdge);
-  let loadTok=null;
-  if(needFetch){
+  const liveMode = live && !replayMode;
+  const gen = switchTF._gen = (switchTF._gen||0)+1;
+  // Live: T akan disetel ke bar terbaru TF baru, jadi pembanding dgn T warisan TF lama tak relevan —
+  // yang penting cuma "ada cache?" lalu "ekornya basi?" (ditambal murah, bukan muat ulang 5000 bar).
+  let loadTok=null, full = liveMode ? (!a || !a.length) : needFetch;
+  // Seed bar forming TF baru dimulai SEKARANG (paralel dgn fetch candle), bukan sesudah render.
+  // TIDAK di-await: switch dari cache segar tetap instan; begitu seed tiba, bar berjalan digambar.
+  if(liveMode) fetchFormingSeed(tf).then(sd=>{
+    if(!sd || gen!==switchTF._gen || currentTF!==tf || !live) return;
+    formingSeed=sd;              // poll 5 dtk TF lama yg mendarat belakangan bisa menimpanya → pasang lagi
+    pushFormingCandle();
+  }).catch(()=>{});
+  if(!full && liveMode && tfCacheStale(tf, a)){
+    try{ full = !(await topUpTail(tf)); }catch(e){}           // gagal → tetap pakai cache; jalur roll lama yg menyusul
+  }
+  if(full){
     loadTok=chartLoad.show(inst);                // overlay lunar — hanya bila benar-benar menarik data (switch dari cache tetap instan)
     setStatus('Fetching '+tf+' …');
-    try{ tfData[tf]=await fetchCandles(tf,{count:5000,to:new Date(T).toISOString()}); }
+    // Live: kursor akan diset ke bar terbaru → muat dari tepi live, bukan to=T warisan TF lama
+    // (dari W, T = tutup minggu lalu → data H1 yang dimuat berhenti di minggu lalu).
+    const opt = liveMode ? {count:5000} : {count:5000,to:new Date(T).toISOString()};
+    try{ tfData[tf]=await fetchCandles(tf,opt); if(liveMode) markTfFresh(tf); }
     catch(e){ chartLoad.hide(loadTok); setStatus('Failed TF '+tf+': '+e.message,true); return; }
   }
+  // TF diganti lagi selama menunggu fetch → panggilan yang lebih baru yang menggambar.
+  if(gen!==switchTF._gen){ if(loadTok!=null) chartLoad.hide(loadTok); return; }
   const futSnap=snapshotFuturePoints();         // rekam waktu wall-clock titik future (TF lama)
   // Live: kursor ikut bar terbaru TF BARU. T warisan TF lama bisa tertinggal (H1→M15: s/d 1 jam)
   // atau jatuh SEBELUM tutup bar TF kasar (M15→W saat weekend: Jumat 17:00 NY < tutup W 18:00 NY)
   // → bar terakhir tak tampil. Replay tidak disentuh: di sana T adalah posisi putar user.
   if(live && !replayMode && tfData[tf] && tfData[tf].length) T=cursorAtNewest(tf, tfData[tf]);
   currentTF=tf; localStorage.setItem('br_tf',tf); highlightTF();
-  clearFormingBar(); formingSeed=null;          // candle berjalan TF lama tak berlaku
-  if(live) fetchFormingSeed();                   // seed OHLC periode utk TF baru secepatnya
+  clearFormingBar();                             // candle berjalan TF lama tak berlaku
+  if(!(formingSeed && formingSeed.tf===tf && formingSeed.inst===inst)) formingSeed=null;   // seed TF baru (bila sudah tiba) dipertahankan
   replayPartial=null;
   if(replayMode){ try{ const c=await buildReplayPartial(tf); if(c) replayPartial={tf,candle:c}; }catch(e){} }
   lastLen=-1; render(true);
+  if(liveMode) pushFormingCandle();              // bar berjalan langsung tampil, tak menunggu tick berikutnya
   if(loadTok!=null) chartLoad.hide(loadTok);     // candle TF baru sudah tergambar → baru tutup overlay
   reanchorFuturePoints(futSnap);                 // petakan ulang ke dataIndex TF baru
   drawIds.forEach(id=>{ try{ parkOutOfRangeTs(id); }catch(_){} });   // titik timestamp di luar 5000 bar TF ini

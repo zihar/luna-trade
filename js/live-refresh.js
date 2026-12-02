@@ -24,17 +24,21 @@ function stopLive(){
 // Ambil candle INCOMPLETE OANDA (count=2 → [complete terakhir, forming]) sbg basis OHLC
 // periode berjalan. Ini memuat high/low yang sudah terjadi SEBELUM klien mulai streaming
 // (mis. wick atas di awal jam) — yang tak bisa direkonstruksi dari tick mid saja.
-async function fetchFormingSeed(){
+// `forTF` (opsional) = switchTF yang mengambil seed TF TUJUAN sebelum currentTF diganti (paralel
+// dgn fetch candle). Hasilnya tetap disimpan walau currentTF belum = forTF; pushFormingCandle
+// sendiri menolak seed yang tf-nya bukan currentTF, jadi aman. Mengembalikan seed (atau undefined).
+async function fetchFormingSeed(forTF){
   if(!live) return;
+  const tf=(typeof forTF==='string')?forTF:currentTF, sym=inst;   // setInterval memanggil dgn argumen lain → abaikan non-string
   // Pasar tutup (akhir pekan/libur): seed tak berubah lagi → cukup SEKALI per TF/instrumen, jangan
   // poll tiap 5 dtk. Tapi sekali itu WAJIB: tanpa seed, bar periode berjalan (MN bulan ini, W/D yg
   // belum tutup) tak pernah tergambar — data awal hanya memuat candle `complete`.
-  if(marketClosed() && formingSeed && formingSeed.tf===currentTF && formingSeed.inst===inst) return;
-  const tf=currentTF, sym=inst;
+  if(marketClosed() && formingSeed && formingSeed.tf===tf && formingSeed.inst===inst) return;
   try{
     const r=await fetch(`/api/candles?instrument=${encodeURIComponent(sym)}&granularity=${GRAN[tf]||tf}&count=2`);
     const j=await r.json();
-    if(tf!==currentTF || sym!==inst || !j.candles) return;     // TF/pair keburu ganti
+    if(sym!==inst || !j.candles) return;                        // pair keburu ganti
+    if(tf!==currentTF && tf!==forTF) return;                    // TF keburu ganti
     const inc=j.candles.find(c=>c.complete===false);
     // Candle TUTUP terakhir yang server punya. Dipakai pushFormingCandle utk tahu apakah data
     // lokal ketinggalan (server punya bar tutup yang belum kita muat) — satu-satunya cara
@@ -43,11 +47,13 @@ async function fetchFormingSeed(){
     const prevTs=done.length ? Date.parse(done[done.length-1].time) : null;
     // candle:null = server tak punya bar berjalan (mis. D/W sesudah tutup Jumat, sebelum buka Minggu).
     // Tetap dicatat supaya gerbang "pasar tutup" di atas tahu seed TF ini sudah diambil.
-    formingSeed = {tf, inst:sym, prevTs, candle: inc ? {
+    const sd = {tf, inst:sym, prevTs, candle: inc ? {
       timestamp:Date.parse(inc.time), open:+inc.mid.o, high:+inc.mid.h, low:+inc.mid.l, close:+inc.mid.c, volume:+(inc.volume||0)
     } : null};
+    formingSeed = sd;
     // Pasar tutup = tak ada tick yang memicu pushFormingCandle → gambar dari seed sekarang juga.
-    if(marketClosed()) pushFormingCandle();
+    if(marketClosed() && tf===currentTF) pushFormingCandle();
+    return sd;
   }catch(e){}
 }
 // setTimeout (bukan setInterval) agar interval ikut berubah saat TF diganti
