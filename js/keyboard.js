@@ -78,7 +78,8 @@ window.addEventListener('keydown',e=>{
     if(!e.shiftKey && e.code==='KeyP'){ e.preventDefault(); togglePriceScaleType('percentage'); return; }
     if(!e.shiftKey && e.code==='KeyL'){ e.preventDefault(); togglePriceScaleType('log'); return; }
     if(!e.shiftKey && e.code==='KeyI'){ e.preventDefault(); togglePriceScaleInvert(); return; }
-    if(!e.shiftKey && e.code==='KeyG'){ e.preventDefault(); openGoToDate(); return; } }   // ⌥G Go to date (js/go-to-date.js)
+    if(!e.shiftKey && e.code==='KeyG'){ e.preventDefault(); openGoToDate(); return; }   // ⌥G Go to date (js/go-to-date.js)
+    if(!e.shiftKey && e.code==='KeyD'){ e.preventDefault(); toggleDataWin(); return; } }   // ⌥D Data Window (js/data-window.js)
   // Navigasi ala TV (diukur 2026-12-01): ⌥←/⌥→ geser ~30% lebar tampak; ⌥⇧←/⌥⇧→ ke bar pertama
   // yang termuat / bar terbaru.
   if(e.altKey && !e.ctrlKey && !e.metaKey && (e.key==='ArrowLeft'||e.key==='ArrowRight')){

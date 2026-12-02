@@ -295,7 +295,7 @@ function setObjTreePane(open){
   b.classList.toggle('on', open);
   b.setAttribute('aria-pressed', open?'true':'false');
   try{ localStorage.setItem('br_objTreePane', open?'1':'0'); }catch(_){}
-  if(open){ try{ setAlertsPane(false); }catch(_){} _otOther.inst=null; renderObjTree(); }   // inst=null → ambil ulang Other symbols
+  if(open){ try{ setAlertsPane(false); }catch(_){} try{ setDataWinPane(false); }catch(_){} _otOther.inst=null; renderObjTree(); }   // inst=null → ambil ulang Other symbols
 }
 $('#railObjTree').onclick=()=>setObjTreePane(!objTreeOpen());
 $('#objTreeClose').onclick=()=>setObjTreePane(false);
