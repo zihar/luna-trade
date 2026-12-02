@@ -3,8 +3,8 @@
 // Kenapa file ini ada. Dulu ←/→ memanggil step() tanpa syarat, dan step() otomatis MASUK Bar
 // Replay → sekali tekan panah, chart live berhenti. Di TV (diverifikasi langsung 2026-12-01):
 // ←/→ = geser chart 1 bar; Shift+→ / Shift+↓ = step / play-pause replay dan di luar replay TIDAK
-// berbuat apa-apa; tak ada hotkey untuk masuk replay. Space di TV = ganti simbol watchlist; di Luna
-// Space hanya play/pause DI DALAM replay (tambahan Luna, begitu juga Shift+← = mundur).
+// berbuat apa-apa; tak ada hotkey untuk masuk replay. Space / Shift+Space = simbol berikut / sebelumnya
+// di watchlist (TV); di DALAM replay Space = play/pause (tambahan Luna, begitu juga Shift+← = mundur).
 
 const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
@@ -29,10 +29,10 @@ test('←/→ menggeser chart 1 bar tanpa masuk Bar Replay', async ({ page }) =>
   assertNoPageErrors(page);
 });
 
-test('Shift+→ / Shift+← / Shift+↓ / Space di luar replay tak berbuat apa-apa', async ({ page }) => {
+test('Shift+→ / Shift+← / Shift+↓ di luar replay tak berbuat apa-apa', async ({ page }) => {
   await gotoApp(page);
   const T0 = await page.evaluate(() => T);
-  for (const k of ['Shift+ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowDown', 'Space']) {
+  for (const k of ['Shift+ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowDown']) {
     await page.keyboard.press(k);
     await page.waitForTimeout(100);
     expect(await page.evaluate(() => ({ replayMode, playing })), k).toEqual({ replayMode: false, playing: false });
@@ -66,5 +66,24 @@ test('di dalam replay: Shift+↓ & Space = play/pause, ← menggeser chart tanpa
   expect(await page.evaluate(() => T), '← di replay tak boleh step').toBe(T1);
   expect(await firstVisible(page), '← di replay tetap menggeser chart').toBe(awal - 1);
 
+  assertNoPageErrors(page);
+});
+
+test('Space / Shift+Space di luar replay = simbol berikut / sebelumnya di watchlist (TV), berputar di ujung', async ({ page }) => {
+  await gotoApp(page);
+  const order = await page.evaluate(() => wlSymbolOrder());
+  expect(order.length).toBeGreaterThan(2);
+  const i0 = order.indexOf(await page.evaluate(() => inst));
+  const at = (k) => order[((k % order.length) + order.length) % order.length];
+  const p1 = i0 < 0 ? 0 : i0 + 1;   // simbol aktif tak ada di daftar → mulai dari baris pertama
+  await page.keyboard.press('Space');
+  await page.waitForFunction((s) => inst === s, at(p1));
+  expect(await page.evaluate(() => replayMode), 'Space tak boleh masuk replay').toBe(false);
+  await page.keyboard.press('Shift+Space');
+  await page.waitForFunction((s) => inst === s, at(p1 - 1));
+  // ujung: dari simbol terakhir, Space → simbol pertama
+  await page.evaluate((s) => selectSymbol(s), order[order.length - 1]);
+  await page.keyboard.press('Space');
+  await page.waitForFunction((s) => inst === s, order[0]);
   assertNoPageErrors(page);
 });

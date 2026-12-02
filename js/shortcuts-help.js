@@ -19,6 +19,7 @@ const SHORTCUT_SECTIONS = [
     ['Add alert', [['Alt', 'A']]],
     ['Change interval', [['1–9']]],
     ['Symbol search', [['A–Z'], ['/']]],
+    ['Next / Previous symbol in watchlist', [['Space'], ['Shift', 'Space']]],
     ['Zoom price scale', [['Shift', 'Wheel']]],
     ['Quick measure', [['Shift', 'Drag']]],
     ['Keyboard shortcuts', [['?'], ['Mod', '/']]],
