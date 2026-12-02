@@ -248,3 +248,19 @@ test('Keltner Channels = TradingView: EMA 20 ± 2×ATR 10, Bands Style bisa True
   expectSeries(r, 'dn', sma.map((m, i) => (m == null || hl[i] == null ? null : m - 2 * hl[i])), 8);
   assertNoPageErrors(page);
 });
+
+test('Donchian Channels = TradingView: highest/lowest 20, basis = rata-rata, offset', async ({ page }) => {
+  await gotoApp(page);
+  const { result, bars } = await addAndRead(page, 'DC');
+  const dc = ref.donchian(bars, 20);
+  for (const key of ['up', 'dn', 'mid']) expectSeries(result, key, dc.map((v) => (v ? v[key] : null)), 10);
+  await expect(page.locator('.ind-leg[data-leg="DC"]')).toBeVisible();
+  // offset +2 → nilai digeser 2 bar ke kanan
+  await page.evaluate(() => setIndInput('DC', 'offset', 2));
+  await expect.poll(() => page.evaluate(() => {
+    const ind = chart.getIndicatorByPaneId(activeInd.DC, 'DC'); return !!(ind.extendData && ind.extendData.inputs && ind.extendData.inputs.offset === 2);
+  })).toBe(true);
+  const r2 = await page.evaluate(() => chart.getIndicatorByPaneId(activeInd.DC, 'DC').result);
+  expectSeries(r2, 'up', bars.map((_, i) => (i >= 2 && dc[i - 2] ? dc[i - 2].up : null)), 10);
+  assertNoPageErrors(page);
+});

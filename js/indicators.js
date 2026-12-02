@@ -29,6 +29,9 @@ const IND_DEFS=[
         {id:'useEma', type:'bool', label:'Use Exponential MA', def:1},
         {id:'bandStyle', type:'select', label:'Bands Style', options:['Average True Range','True Range','Range'], def:0},
         {id:'atrLen', type:'number', label:'ATR Length', def:10, min:1, max:400, step:1}]}},
+  // Donchian Channels versi TradingView (js/ind-tv.js).
+  {name:'DC', short:'DC', label:'DC — Donchian Channels', desc:'Highest high / lowest low channel', overlay:true,
+    params:{kind:'fixed', fields:[{label:'Length', def:20, min:1, max:400, step:1}], extra:[indOffIn]}},
   // VWAP versi TradingView (js/ind-tv.js): anchor Session = hari dagang FX 17:00 NY.
   {name:'VWAP', label:'VWAP — Volume Weighted Average Price', desc:'Anchored VWAP + std-dev bands', overlay:true,
     params:{kind:'controls', controls:[

@@ -72,6 +72,7 @@ const TVI_FILLS = {
   WR:    [{ key:'~bg', title:'Background', color:'#7E57C2', alpha:0.08 }],
   BOLL:  [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
   KC:    [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
+  DC:    [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
   VWAP:  [{ key:'~b1', title:'Bands Fill #1', color:'#4CAF50', alpha:0.06 },
           { key:'~b2', title:'Bands Fill #2', color:'#808000', alpha:0.06 },
           { key:'~b3', title:'Bands Fill #3', color:'#00897B', alpha:0.06 }],
@@ -794,6 +795,40 @@ function tviRegisterKeltner(){
   });
 }
 tviRegisterKeltner();
+
+// --- Donchian Channels (TV "Donchian Channels") -------------------------------------------
+// calcParams: [Length 20]; input Offset. lower = lowest(low, n), upper = highest(high, n),
+// basis = rata-rata keduanya. Upper/Lower biru, Basis oranye, background antar band.
+const TVI_DC = { band:'#2962FF', basis:'#FF6D00' };
+function tviRegisterDonchian(){
+  tviRegister({
+    name: 'DC', shortName: 'DC', series: 'price', shouldOhlc: true,
+    calcParams: [20],
+    figures: [
+      { key:'mid', title:'Basis: ', type:'line', styles: tviSolid(TVI_DC.basis), legColor: TVI_DC.basis },
+      { key:'up',  title:'Upper: ', type:'line', styles: tviSolid(TVI_DC.band),  legColor: TVI_DC.band },
+      { key:'dn',  title:'Lower: ', type:'line', styles: tviSolid(TVI_DC.band),  legColor: TVI_DC.band },
+    ],
+    calc: (dataList, indicator) => {
+      const n = Math.max(1, indicator.calcParams[0]|0);
+      const r = dataList.map((_,i)=>{ if(i < n-1) return null; let hh=-Infinity, ll=Infinity;
+        for(let j=i-n+1;j<=i;j++){ const b=dataList[j]; if(b.high>hh) hh=b.high; if(b.low<ll) ll=b.low; }
+        return { up:hh, dn:ll, mid:(hh+ll)/2 }; });
+      return tviShift(r, tviIn(indicator, 'offset', 0)|0).map(v=> v || {});
+    },
+    draw: ({ ctx, indicator, visibleRange, xAxis, yAxis }) => {
+      const res = indicator.result || []; const pts = [];
+      for(let i=visibleRange.from;i<visibleRange.to;i++){ const r = res[i]; if(r && r.up!=null && r.dn!=null) pts.push({ x:xAxis.convertToPixel(i), yu:yAxis.convertToPixel(r.up), yd:yAxis.convertToPixel(r.dn) }); }
+      const fc = tviFill(indicator, '~bg');
+      if(fc && pts.length > 1){ ctx.save(); ctx.fillStyle = fc; ctx.beginPath();
+        pts.forEach((p,j)=> j ? ctx.lineTo(p.x,p.yu) : ctx.moveTo(p.x,p.yu));
+        for(let j=pts.length-1;j>=0;j--) ctx.lineTo(pts[j].x, pts[j].yd);
+        ctx.closePath(); ctx.fill(); ctx.restore(); }
+      return false;
+    },
+  });
+}
+tviRegisterDonchian();
 
 // --- Volume (TV "Volume") -----------------------------------------------------------------
 // calcParams: [MA on 0|1, MA Length 20]. Batang hijau/merah 50% menurut close ≥ open (TV), MA

@@ -99,6 +99,16 @@ function stochOf(src, n) {
   });
 }
 
+/** Donchian: highest(high, n) / lowest(low, n) / rata-rata. */
+function donchian(bars, n) {
+  return bars.map((_, i) => {
+    if (i < n - 1) return null;
+    const w = bars.slice(i - n + 1, i + 1);
+    const up = Math.max(...w.map((x) => x.h)), dn = Math.min(...w.map((x) => x.l));
+    return { up, dn, mid: (up + dn) / 2 };
+  });
+}
+
 /** True range ta.tr(true): bar pertama high − low. */
 function trueRange(bars) {
   return bars.map((b, i) => (i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c))));
@@ -231,4 +241,4 @@ function boll(close, n, k) {
   });
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, donchian, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
