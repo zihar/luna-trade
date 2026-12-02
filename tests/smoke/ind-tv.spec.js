@@ -274,3 +274,26 @@ test('Money Flow Index = TradingView: hlc3, length 14, band 80/50/20', async ({ 
   await expect(page.locator('.ind-leg[data-leg="MFI"]')).toBeVisible();
   assertNoPageErrors(page);
 });
+
+test('Pivot Points Standard = TradingView: Traditional, Auto (≤15m → harian, sesi 17:00 NY)', async ({ page }) => {
+  await gotoApp(page);
+  expect(await page.evaluate(() => DUR[currentTF] <= DUR.M15), 'fixture intraday ≤15m').toBe(true);
+  const { result, bars } = await addAndRead(page, 'PIVOT');
+  const want = ref.pivotsTraditionalDaily(bars);
+  let checked = 0;
+  for (let i = bars.length - 1; i >= 0 && checked < 50; i--) {
+    const w = want.get(ref.fxTradingDay(bars[i].t));
+    if (!w) { expect(result[i].lv, `bar ${i}: hari pertama tanpa level`).toBeUndefined(); continue; }
+    for (const k of Object.keys(w)) expect(result[i].lv[k], `${k}[${i}]`).toBeCloseTo(w[k], 8);
+    checked++;
+  }
+  expect(checked).toBeGreaterThan(10);
+  // ganti Type → Fibonacci: R1 = P + 0.382·(H−L)
+  await page.evaluate(() => setIndInput('PIVOT', 'type', 1));
+  await expect.poll(() => page.evaluate(() => {
+    const r = chart.getIndicatorByPaneId(activeInd.PIVOT, 'PIVOT').result; const lv = r[r.length - 1].lv;
+    return !!lv && lv.R4 === undefined && lv.R3 != null;
+  })).toBe(true);
+  await expect(page.locator('.ind-leg[data-leg="PIVOT"]')).toBeVisible();
+  assertNoPageErrors(page);
+});

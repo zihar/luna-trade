@@ -29,6 +29,11 @@ const IND_DEFS=[
         {id:'useEma', type:'bool', label:'Use Exponential MA', def:1},
         {id:'bandStyle', type:'select', label:'Bands Style', options:['Average True Range','True Range','Range'], def:0},
         {id:'atrLen', type:'number', label:'ATR Length', def:10, min:1, max:400, step:1}]}},
+  // Pivot Points Standard versi TradingView (js/ind-tv.js).
+  {name:'PIVOT', short:'Pivots', label:'Pivot Points Standard', desc:'Support/resistance from prior period H/L/C', overlay:true,
+    params:{kind:'fixed', fields:[{label:'Number of Pivots Back', def:15, min:1, max:200, step:1}],
+      extra:[{id:'type', type:'select', label:'Type', options:['Traditional','Fibonacci','Classic','Camarilla'], def:0, leg:true},
+        {id:'tf', type:'select', label:'Pivots Timeframe', options:['Auto','Daily','Weekly','Monthly','Yearly'], def:0, leg:true}]}},
   // Donchian Channels versi TradingView (js/ind-tv.js).
   {name:'DC', short:'DC', label:'DC — Donchian Channels', desc:'Highest high / lowest low channel', overlay:true,
     params:{kind:'fixed', fields:[{label:'Length', def:20, min:1, max:400, step:1}], extra:[indOffIn]}},

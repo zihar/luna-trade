@@ -124,6 +124,27 @@ function mfi(bars, n) {
   });
 }
 
+/**
+ * Pivot Points Standard "Traditional" per hari dagang FX (fxTradingDay): level hari d dari H/L/C
+ * hari sebelumnya. Mengembalikan Map hari → level.
+ */
+function pivotsTraditionalDaily(bars) {
+  const days = [];
+  for (const b of bars) {
+    const d = fxTradingDay(b.t), last = days[days.length - 1];
+    if (!last || last.d !== d) days.push({ d, H: b.h, L: b.l, C: b.c });
+    else { last.H = Math.max(last.H, b.h); last.L = Math.min(last.L, b.l); last.C = b.c; }
+  }
+  const out = new Map();
+  for (let i = 1; i < days.length; i++) {
+    const { H, L, C } = days[i - 1], P = (H + L + C) / 3;
+    out.set(days[i].d, { P, R1: 2 * P - L, S1: 2 * P - H, R2: P + (H - L), S2: P - (H - L),
+      R3: H + 2 * (P - L), S3: L - 2 * (H - P), R4: P * 3 + (H - 3 * L), S4: P * 3 - (3 * H - L),
+      R5: P * 4 + (H - 4 * L), S5: P * 4 - (4 * H - L) });
+  }
+  return out;
+}
+
 /** True range ta.tr(true): bar pertama high − low. */
 function trueRange(bars) {
   return bars.map((b, i) => (i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c))));
@@ -256,4 +277,4 @@ function boll(close, n, k) {
   });
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, donchian, mfi, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, donchian, mfi, pivotsTraditionalDaily, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };

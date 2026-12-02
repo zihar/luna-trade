@@ -74,6 +74,7 @@ const TVI_FILLS = {
   BOLL:  [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
   KC:    [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
   DC:    [{ key:'~bg', title:'Background', color:'#2196F3', alpha:0.05 }],
+  PIVOT: [{ key:'~lines', title:'Levels', color:'#FB8C00', alpha:1 }],
   VWAP:  [{ key:'~b1', title:'Bands Fill #1', color:'#4CAF50', alpha:0.06 },
           { key:'~b2', title:'Bands Fill #2', color:'#808000', alpha:0.06 },
           { key:'~b3', title:'Bands Fill #3', color:'#00897B', alpha:0.06 }],
@@ -864,6 +865,92 @@ function tviRegisterDonchian(){
   });
 }
 tviRegisterDonchian();
+
+// --- Pivot Points Standard (TV "Pivot Points Standard") -----------------------------------
+// calcParams: [Number of Pivots Back 15]. Input: Type (Traditional | Fibonacci | Classic |
+// Camarilla), Pivots Timeframe (Auto | Daily | Weekly | Monthly | Yearly). Level tiap periode
+// dihitung dari H/L/C periode SEBELUMNYA (bar chart sendiri, dikelompokkan per periode dagang FX
+// 17:00 NY — tviAnchorKey) lalu digambar sbg segmen horizontal selebar periode + label kiri.
+// Auto ala Pine: intraday ≤15m → 1D, intraday lain → 1W, harian → 1M, mingguan/bulanan → 12M.
+const TVI_PIVOT_COLOR = '#FB8C00';
+const TVI_PIVOT_TYPES = ['Traditional','Fibonacci','Classic','Camarilla'];
+const TVI_PIVOT_TFS = ['Auto','Daily','Weekly','Monthly','Yearly'];
+const TVI_PIVOT_KEYS = ['P','R1','S1','R2','S2','R3','S3','R4','S4','R5','S5'];
+function tviPivotAnchor(sel){
+  if(sel !== 'Auto') return { Daily:'Session', Weekly:'Week', Monthly:'Month', Yearly:'Year' }[sel] || 'Session';
+  const d = (typeof DUR !== 'undefined' && typeof currentTF !== 'undefined') ? DUR[currentTF] : 0;
+  if(!d || d < DUR.D) return d && d > DUR.M15 ? 'Week' : 'Session';
+  return d >= DUR.W ? 'Year' : 'Month';
+}
+// level satu periode dari H/L/C periode sebelumnya → {P, R1.., S1..} (level tak terdefinisi = absen).
+function tviPivotLevels(type, H, L, C){
+  const P = (H + L + C) / 3, R = H - L, o = { P };
+  if(type === 'Fibonacci'){
+    [0.382, 0.618, 1].forEach((f,i)=>{ o['R'+(i+1)] = P + f*R; o['S'+(i+1)] = P - f*R; });
+  } else if(type === 'Classic'){
+    o.R1 = 2*P - L; o.S1 = 2*P - H;
+    for(let i=2;i<=4;i++){ o['R'+i] = P + (i-1)*R; o['S'+i] = P - (i-1)*R; }
+  } else if(type === 'Camarilla'){
+    [12, 6, 4, 2].forEach((d,i)=>{ o['R'+(i+1)] = C + 1.1*R/d; o['S'+(i+1)] = C - 1.1*R/d; });
+    o.R5 = o.R4 + 1.168*(o.R4 - o.R3); o.S5 = o.S4 - 1.168*(o.S3 - o.S4);
+  } else {   // Traditional
+    o.R1 = 2*P - L; o.S1 = 2*P - H; o.R2 = P + R; o.S2 = P - R;
+    o.R3 = H + 2*(P - L); o.S3 = L - 2*(H - P);
+    o.R4 = P*3 + (H - 3*L); o.S4 = P*3 - (3*H - L);
+    o.R5 = P*4 + (H - 4*L); o.S5 = P*4 - (4*H - L);
+  }
+  return o;
+}
+// per bar: {pk: nomor periode, lv: level periode itu} — hanya `back` periode terakhir yang punya level.
+function tviPivots(dataList, type, anchor, back){
+  const per = [];   // [{start, end, H, L, C}]
+  let key = null;
+  dataList.forEach((k,i)=>{ const kk = tviAnchorKey(k.timestamp, anchor);
+    if(kk !== key){ key = kk; per.push({ start:i, end:i, H:k.high, L:k.low, C:k.close }); }
+    else { const p = per[per.length-1]; p.end = i; if(k.high > p.H) p.H = k.high; if(k.low < p.L) p.L = k.low; p.C = k.close; } });
+  const out = dataList.map(()=>null);
+  for(let j = Math.max(1, per.length - back); j < per.length; j++){
+    const prev = per[j-1], lv = tviPivotLevels(type, prev.H, prev.L, prev.C);
+    for(let i = per[j].start; i <= per[j].end; i++) out[i] = { pk:j, lv };
+  }
+  return out;
+}
+function tviRegisterPivots(){
+  tviRegister({
+    name: 'PIVOT', shortName: 'Pivots', series: 'price', shouldOhlc: true,
+    calcParams: [15],
+    figures: [],
+    calc: (dataList, indicator) => {
+      const type = TVI_PIVOT_TYPES[tviIn(indicator, 'type', 0)] || 'Traditional';
+      const anchor = tviPivotAnchor(TVI_PIVOT_TFS[tviIn(indicator, 'tf', 0)] || 'Auto');
+      return tviPivots(dataList, type, anchor, Math.max(1, indicator.calcParams[0]|0)).map(v=> v || {});
+    },
+    draw: ({ ctx, indicator, visibleRange, xAxis, yAxis, bounding, barSpace }) => {
+      const res = indicator.result || []; if(!res.length || !tviShown(indicator, '~lines')) return false;
+      const col = tviCol(indicator, '~lines', TVI_PIVOT_COLOR);
+      const half = ((barSpace && barSpace.halfGapBar) || 3);
+      ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1; ctx.setLineDash([]);   // solid (state dash kanvas bisa bocor)
+      ctx.font = '10px ' + (typeof AXIS_FONT !== 'undefined' ? AXIS_FONT : 'sans-serif'); ctx.textBaseline = 'bottom';
+      const dec = (typeof priceDecimals === 'function') ? priceDecimals() : 5;
+      // kelompokkan bar tampak per periode; periode terakhir memanjang sampai tepi kanan pane
+      let i = Math.max(0, visibleRange.from - 1);
+      while(i < Math.min(res.length, visibleRange.to + 1)){
+        const r = res[i]; if(!r || r.pk == null){ i++; continue; }
+        let j = i; while(j + 1 < res.length && res[j+1] && res[j+1].pk === r.pk) j++;
+        const x1 = xAxis.convertToPixel(i) - half;
+        const x2 = j === res.length - 1 ? bounding.width : xAxis.convertToPixel(j) + half;
+        TVI_PIVOT_KEYS.forEach(k=>{ const v = r.lv[k]; if(v == null || !isFinite(v)) return;
+          const y = Math.round(yAxis.convertToPixel(v)) + 0.5;
+          ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+          ctx.fillText(k + ' (' + v.toFixed(dec) + ')', x1 + 2, y - 2); });
+        i = j + 1;
+      }
+      ctx.restore();
+      return false;
+    },
+  });
+}
+tviRegisterPivots();
 
 // --- Volume (TV "Volume") -----------------------------------------------------------------
 // calcParams: [MA on 0|1, MA Length 20]. Batang hijau/merah 50% menurut close ≥ open (TV), MA
