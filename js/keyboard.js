@@ -71,7 +71,8 @@ window.addEventListener('keydown',e=>{
     // ⌥P percent · ⌥L logarithmic · ⌥I invert — mode skala harga (js/price-scale.js), ala TV.
     if(!e.shiftKey && e.code==='KeyP'){ e.preventDefault(); togglePriceScaleType('percentage'); return; }
     if(!e.shiftKey && e.code==='KeyL'){ e.preventDefault(); togglePriceScaleType('log'); return; }
-    if(!e.shiftKey && e.code==='KeyI'){ e.preventDefault(); togglePriceScaleInvert(); return; } }
+    if(!e.shiftKey && e.code==='KeyI'){ e.preventDefault(); togglePriceScaleInvert(); return; }
+    if(!e.shiftKey && e.code==='KeyG'){ e.preventDefault(); openGoToDate(); return; } }   // ⌥G Go to date (js/go-to-date.js)
   // Navigasi ala TV (diukur 2026-12-01): ⌥←/⌥→ geser ~30% lebar tampak; ⌥⇧←/⌥⇧→ ke bar pertama
   // yang termuat / bar terbaru.
   if(e.altKey && !e.ctrlKey && !e.metaKey && (e.key==='ArrowLeft'||e.key==='ArrowRight')){
