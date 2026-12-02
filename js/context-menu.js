@@ -63,6 +63,8 @@ $('#chart').addEventListener('contextmenu',e=>{
   // Klik kanan objek jadi → menu konteks objek ala TV (js/draw-obj-menu.js); modal setelan kini
   // lewat item "Settings…" atau double-click.
   if(hoverId){ const o=chart.getOverlayById(hoverId); if(o&&DRAW_DEFAULT[o.name]!==undefined){ openObjMenu(o, e.clientX, e.clientY); return; } }
+  // Klik kanan di SUMBU harga pane candle → menu skala (Regular/Percent/Log, Invert), ala TV.
+  if(onCandlePriceAxis(e.clientX, e.clientY)){ showCtx(e.clientX, e.clientY, priceScaleMenuItems()); return; }
   const rect=$('#chart').getBoundingClientRect();
   const yIn=e.clientY-rect.top;
   const price=pxToValue(yIn);
@@ -105,7 +107,8 @@ function resetChartView(){
   if(T==null){ setStatus('Load first.',true); return; }
   lastLen=-1; render(true);                 // re-apply data current → reset posisi
   try{ chart.setBarSpace(8); }catch(e){}     // reset level zoom waktu ke default
-  try{ chart.setStyles({yAxis:{type:'normal'}}); }catch(e){} // reset zoom/skala HARGA (y-axis) → auto-calc (setAutoCalcTickFlag(true))
+  // reset zoom/skala HARGA → auto-calc. Mode skala (percent/log/invert, js/price-scale.js) dipertahankan, spt TV.
+  try{ chart.setStyles({yAxis:{type:priceScale.type, reverse:priceScale.reverse}}); }catch(e){}
   try{ chart.scrollToRealTime(); }catch(e){} // tempel ke bar terbaru yang terungkap
 }
 
