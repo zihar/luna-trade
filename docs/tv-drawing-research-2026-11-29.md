@@ -80,4 +80,3 @@ kanan diam.
 ## Yang belum diverifikasi
 
 - Alert Short position (diasumsikan sama dengan Long).
-- Isi panel order dari "Create limit order…" (R7) — perlu menyambungkan Paper Trading.

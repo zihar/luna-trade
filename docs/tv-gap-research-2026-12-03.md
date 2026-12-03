@@ -111,8 +111,8 @@ Volume default tampil **di pane candle** (overlay di bagian bawah), bukan pane s
 
 ## Belum terverifikasi
 
-- Alert pada indikator: dialognya butuh login. [Docs] hanya menyebut operator umum (Crossing, Greater/Less Than, Channel).
-- Menu snapshot (⌥S), panel order dari Long/Short (R7).
+- Alert pada indikator: dialognya belum dicoba dibuka. [Docs] hanya menyebut operator umum (Crossing, Greater/Less Than, Channel).
+- Menu snapshot (⌥S).
 - Simpan/muat layout: hanya isi menu yang terbaca (Save layout ⌘S, Autosave, Share layout, Make a copy, Rename, Download
   chart data, Create new layout, Open layout).
 - Menyeret handle, Shift, dan menu klik kanan pada tool baru di atas.
