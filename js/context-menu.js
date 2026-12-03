@@ -67,14 +67,18 @@ $('#chart').addEventListener('contextmenu',e=>{
   if(onCandlePriceAxis(e.clientX, e.clientY)){ showCtx(e.clientX, e.clientY, priceScaleMenuItems()); return; }
   const rect=$('#chart').getBoundingClientRect();
   const yIn=e.clientY-rect.top;
-  const price=pxToValue(yIn);
+  // Pane indikator (RSI dst.) → alert pada indikator itu (js/ind-alert.js), bukan alert harga: harga dari
+  // koordinat pane candle di titik ini tak bermakna.
+  const indHit=indAlertAt(e.clientX, e.clientY);
+  const price=indHit ? null : pxToValue(yIn);
   const items=[];
+  if(indHit) items.push(indAlertMenuItem(indHit));
   if(price!=null && !isNaN(price)){
     // deteksi alert dekat kursor (pita ±6px) → tawarkan hapus
     const pa=pxToValue(yIn-6), pb=pxToValue(yIn+6);
     let nearIdx=-1;
     if(pa!=null && pb!=null){ const lo=Math.min(pa,pb), hi=Math.max(pa,pb);
-      nearIdx=alerts.findIndex(a=>a.sym===inst && a.price>=lo && a.price<=hi); }
+      nearIdx=alerts.findIndex(a=>a.sym===inst && !a.ind && a.price>=lo && a.price<=hi); }
     if(nearIdx>=0) items.push({label:`✕ Delete alert @ ${alerts[nearIdx].price}`, fn:()=>removeAlert(nearIdx)});
     items.push({label:`🔔 Create alert at ${(+price).toFixed(priceDecimals())}`, fn:()=>createAlertAt(price)});
   }

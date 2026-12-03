@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -152,7 +153,10 @@ type alertView struct {
 	P1          *float64 `json:"p1"`
 	T2          *int64   `json:"t2"`
 	P2          *float64 `json:"p2"`
-	POff        *float64 `json:"pOff"` // zona: jarak harga ke batas kedua; 0/absen = bukan zona
+	POff        *float64 `json:"pOff"`            // zona: jarak harga ke batas kedua; 0/absen = bukan zona
+	Ind         *IndSpec `json:"ind,omitempty"`   // alert indikator: apa yang diawasi
+	Gran        string   `json:"gran,omitempty"`  // alert indikator: TF yang diawasi
+	Value       *float64 `json:"value,omitempty"` // alert indikator: ambang
 }
 
 // toAlertView mengubah baris Alert (store) jadi alertView (JSON FE). Anchor garis
@@ -171,6 +175,10 @@ func toAlertView(a Alert) alertView {
 	if a.An != nil {
 		v.T1, v.P1, v.T2, v.P2 = &a.An.T1, &a.An.P1, &a.An.T2, &a.An.P2
 		v.POff = &a.An.POff
+	}
+	if a.Ind != nil {
+		sp, val := a.Ind.Spec, a.Ind.Value
+		v.Ind, v.Gran, v.Value = &sp, a.Ind.Gran, &val
 	}
 	return v
 }
@@ -206,6 +214,9 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		T2         *int64   `json:"t2"`
 		P2         *float64 `json:"p2"`
 		POff       *float64 `json:"pOff"`
+		Ind        *IndSpec `json:"ind"`
+		Gran       string   `json:"gran"`
+		Value      *float64 `json:"value"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad json")
@@ -213,6 +224,10 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Instrument == "" {
 		writeErr(w, http.StatusBadRequest, "instrument required")
+		return
+	}
+	if req.Ind != nil {
+		createIndicatorAlert(w, uid, req.Instrument, req.Cond, *req.Ind, req.Gran, req.Value)
 		return
 	}
 	var an *LineAnchors
@@ -295,6 +310,40 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		DrawID:     req.DrawID,
 		An:         an,
 	}))
+}
+
+// createIndicatorAlert = cabang alert indikator dari POST /api/alerts. Pesan galat berbahasa Inggris
+// dibuat di sini (pesan store berbahasa Indonesia tak boleh sampai ke body HTTP).
+func createIndicatorAlert(w http.ResponseWriter, uid int64, inst, cond string, sp IndSpec, gran string, value *float64) {
+	if cond == "" {
+		cond = "cross"
+	}
+	if !validIndCond(cond) {
+		writeErr(w, http.StatusBadRequest, "unknown alert condition")
+		return
+	}
+	if value == nil || math.IsNaN(*value) || math.IsInf(*value, 0) {
+		writeErr(w, http.StatusBadRequest, "indicator alert needs a value")
+		return
+	}
+	if !validGran(gran) {
+		writeErr(w, http.StatusBadRequest, "unknown interval")
+		return
+	}
+	sp.normalize()
+	if err := sp.validate(); err != nil {
+		writeErr(w, http.StatusBadRequest, "indicator not supported for alerts")
+		return
+	}
+	now := time.Now().UnixMilli()
+	ia := IndAlert{Spec: sp, Gran: gran, Value: *value}
+	id, err := store.CreateIndicatorAlert(uid, inst, now, cond, ia)
+	if err != nil {
+		log.Printf("alert create (indikator): %v", err)
+		writeErr(w, http.StatusInternalServerError, "could not create alert")
+		return
+	}
+	writeJSON(w, http.StatusOK, toAlertView(Alert{ID: id, Instrument: inst, Active: true, CreatedAt: now, Cond: cond, Ind: &ia}))
 }
 
 // handleAlertDelete menghapus (ack) satu price alert milik user.

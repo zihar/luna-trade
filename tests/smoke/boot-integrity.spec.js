@@ -60,6 +60,7 @@ const SENTINEL = {
   // Dicabut dari watchlist.js jadi modul sendiri (util UI yang dipakai tujuh modul).
   'toast.js': 'TOAST_MS',
   'alert-notify.js': 'ALERT_SOUND_KEY',
+  'ind-alert.js': 'IND_ALERTABLE',
 
   // PR-10 — potongan terakhir 398-796 (399 baris) ke lima file. Sesudah ini blok <script> inline
   // habis dan index.html tinggal markup.

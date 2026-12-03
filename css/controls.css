@@ -92,6 +92,12 @@
   #amPrice{width:100%;box-sizing:border-box;padding:8px 10px;background:var(--btn);border:1px solid var(--accent);border-radius:8px;
            color:var(--txt);font-size:13px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
   #amPrice:focus{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+  /* dialog alert indikator (js/ind-alert.js) */
+  .ia-row{display:flex;gap:8px;margin-bottom:8px}
+  .ia-row select,.ia-val{flex:1;min-width:0;box-sizing:border-box;padding:8px 10px;background:var(--btn);border:1px solid var(--border);
+           border-radius:8px;color:var(--txt);font:inherit;font-size:12.5px}
+  .ia-val{width:100%;border-color:var(--accent);font-size:13px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  .ia-row select:focus,.ia-val:focus{outline:none;border-color:var(--accent)}
   .auth-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
                 background:rgba(8,8,11,.72);backdrop-filter:blur(6px)}
   .auth-card{width:340px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--border);
