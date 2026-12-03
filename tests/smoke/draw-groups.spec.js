@@ -11,11 +11,11 @@ test('rail: urutan & nama grup ala TradingView', async ({ page }) => {
   await gotoApp(page);
   const groups = await page.evaluate(() => DRAW_GROUPS.map((g) => g.key + '|' + g.title));
   expect(groups).toEqual([
-    'cursor|Cursors', 'trend|Trend tools', 'fib|Gann and Fibonacci tools',
+    'cursor|Cursors', 'trend|Trend tools', 'fib|Gann and Fibonacci tools', 'patterns|Patterns',
     'positions|Forecasting and measurement tools', 'shapes|Geometric shapes', 'text|Annotation tools', 'measure|Measure',
   ]);
   const rail = await page.locator('#drawtools .dt-cat').evaluateAll((els) => els.map((e) => e.dataset.cat));
-  expect(rail).toEqual(['cursor', 'trend', 'fib', 'positions', 'shapes', 'text', 'measure']);
+  expect(rail).toEqual(['cursor', 'trend', 'fib', 'patterns', 'positions', 'shapes', 'text', 'measure']);
   assertNoPageErrors(page);
 });
 
@@ -34,6 +34,9 @@ test('flyout: judul seksi ala TV, tool di bawah seksinya', async ({ page }) => {
   await page.keyboard.press('Escape');
   await openFlyout(page, 'positions');
   expect(await read()).toEqual(['#FORECASTING', 'Long Position', 'Short Position', '#VOLUME-BASED', 'Anchored VWAP', '#MEASURERS', 'Date Range']);
+  await page.keyboard.press('Escape');
+  await openFlyout(page, 'patterns');
+  expect(await read()).toEqual(['#CHART PATTERNS', 'XABCD Pattern', 'ABCD Pattern']);
   await page.keyboard.press('Escape');
   await openFlyout(page, 'cursor');                       // tanpa seksi → satu judul = nama grup
   expect((await read())[0]).toBe('#CURSORS');

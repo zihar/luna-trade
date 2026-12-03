@@ -76,6 +76,10 @@ const TOOL_SPEC = [
   { name: 'circle', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Circle', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true, sc: 'O' },
   { name: 'ellipse', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Ellipse', clicks: 3, pointsAfter: 4, clickAxes: ['xy', 'xy', 'none'], dragIdx: 1, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: null, persist: true },
 
+  // ---- Patterns ---- (js/draw-patterns.js; dialog TV: Style/Coordinates/Visibility, tanpa Text)
+  { name: 'xabcd', group: 'patterns', groupTitle: 'Patterns', title: 'XABCD Pattern', clicks: 5, pointsAfter: 5, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true, fill: true },
+  { name: 'abcd', group: 'patterns', groupTitle: 'Patterns', title: 'ABCD Pattern', clicks: 4, pointsAfter: 4, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true },
+
   // ---- Positions ----
   { name: 'longPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Long Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },
   { name: 'shortPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Short Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },

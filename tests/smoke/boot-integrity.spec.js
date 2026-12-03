@@ -47,6 +47,7 @@ const SENTINEL = {
   'data-window.js': 'toggleDataWin',
   'chart-heikin.js': 'haWrap',
   'draw-pitchfork.js': 'pitchforkGeom',
+  'draw-patterns.js': 'patternGeom',
   'draw-avwap.js': 'avwapSeries',
   'draw-object-tree.js': 'renderObjTree',
   'draw-multi-select.js': 'msReconcile',
