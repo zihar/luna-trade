@@ -228,6 +228,8 @@ func TestCreateIndicatorAlertViaAPI(t *testing.T) {
 		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3],"src":"hl2","line":"k"},"gran":"M5","value":20}`,
 		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3],"maType":"SMA","line":"k"},"gran":"M5","value":20}`,
 		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3,9],"line":"k"},"gran":"M5","value":20}`,
+		`{"instrument":"XAU_USD","ind":{"name":"CCI","params":[20],"line":"k"},"gran":"M5","value":100}`,
+		`{"instrument":"XAU_USD","ind":{"name":"CCI","params":[20],"maType":"SMA","line":"cci"},"gran":"M5","value":100}`,
 		`{"instrument":"XAU_USD","ind":{"name":"RSI","params":[14,14],"sigType":"EMA","line":"rsi"},"gran":"M5","value":20}`,
 		`{"instrument":"XAU_USD","ind":{"name":"MACD","params":[12,26,9],"sigType":"WMA","line":"hist"},"gran":"M5","value":0}`,
 		`{"instrument":"XAU_USD","cond":"enter","ind":{"name":"RSI","params":[14,14],"line":"rsi"},"gran":"M5","value":30}`,
@@ -289,6 +291,26 @@ func TestCreateStochAlertViaAPI(t *testing.T) {
 		json.Unmarshal(w.Body.Bytes(), &got)
 		if got.Ind == nil || got.Ind.Src != "close" || got.Ind.MaType != "" || len(got.Ind.Params) != 3 || got.Ind.Params[0] != 14 || *got.Value != 20 {
 			t.Fatalf("%s: respons %s", line, w.Body.String())
+		}
+	}
+}
+
+// CCI: Source default hlc3 (TV) diisi server; Source lain sah; nilai negatif sah.
+func TestCreateCciAlertViaAPI(t *testing.T) {
+	storeForLineAlertAPI(t)
+	for _, c := range []struct{ body, src string }{
+		{`{"instrument":"XAU_USD","cond":"down","ind":{"name":"CCI","params":[20],"line":"cci"},"gran":"M5","value":-100}`, "hlc3"},
+		{`{"instrument":"XAU_USD","cond":"up","ind":{"name":"CCI","params":[14],"src":"close","line":"cci"},"gran":"M5","value":100}`, "close"},
+	} {
+		w := httptest.NewRecorder()
+		handleAlertCreate(w, reqUser("POST", "/api/alerts", c.body, 1))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+		}
+		var got alertView
+		json.Unmarshal(w.Body.Bytes(), &got)
+		if got.Ind == nil || got.Ind.Src != c.src {
+			t.Fatalf("src mau %s: %s", c.src, w.Body.String())
 		}
 	}
 }
