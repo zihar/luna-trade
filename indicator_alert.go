@@ -25,11 +25,12 @@ import (
 
 // IndSpec = indikator yang diawasi, dalam istilah chart (lihat IND_DEFS & js/ind-tv.js).
 type IndSpec struct {
-	Name   string    `json:"name"`             // nama indikator, mis. "RSI"
-	Params []float64 `json:"params"`           // calcParams
-	Src    string    `json:"src,omitempty"`    // sumber harga (input "Source")
-	MaType string    `json:"maType,omitempty"` // input "MA type" bila ada
-	Line   string    `json:"line"`             // key figure yang diawasi, mis. "rsi" / "rsiMa"
+	Name    string    `json:"name"`              // nama indikator, mis. "RSI"
+	Params  []float64 `json:"params"`            // calcParams
+	Src     string    `json:"src,omitempty"`     // sumber harga (input "Source")
+	MaType  string    `json:"maType,omitempty"`  // input "MA type" bila ada (MACD: Oscillator MA Type)
+	SigType string    `json:"sigType,omitempty"` // MACD: Signal Line MA Type
+	Line    string    `json:"line"`              // key figure yang diawasi, mis. "rsi" / "rsiMa"
 }
 
 var ErrIndSpec = errors.New("indikator alert tak sah")
@@ -39,6 +40,7 @@ type indDef struct {
 	defParams []float64
 	lines     []string
 	maTypes   []string // nil = indikator tanpa input MA type
+	sigTypes  []string // nil = indikator tanpa input MA type kedua (signal)
 	// bars = jumlah candle yang diminta agar nilai terakhir sudah konvergen (RMA/EMA butuh pemanasan).
 	bars func(p []float64) int
 	calc func(bars []indBar, sp IndSpec) map[string][]float64
@@ -75,6 +77,19 @@ var indDefs = map[string]indDef{
 			return map[string][]float64{"rsi": rsi, "rsiMa": maSeries(sp.MaType, rsi, int(sp.Params[1]))}
 		},
 	},
+	// MACD = tviRegisterMacd/tviMacd: [Fast 12, Slow 26, Signal 9], Oscillator & Signal MA type EMA/SMA,
+	// source close. Garis TV: Histogram (default alert TV), MACD, Signal.
+	"MACD": {
+		defParams: []float64{12, 26, 9},
+		lines:     []string{"hist", "macd", "signal"},
+		maTypes:   []string{"EMA", "SMA"},
+		sigTypes:  []string{"EMA", "SMA"},
+		bars:      warmBars,
+		calc: func(bars []indBar, sp IndSpec) map[string][]float64 {
+			m, s, h := macdSeries(srcSeries(bars, sp.Src), int(sp.Params[0]), int(sp.Params[1]), int(sp.Params[2]), sp.MaType, sp.SigType)
+			return map[string][]float64{"macd": m, "signal": s, "hist": h}
+		},
+	},
 }
 
 // normalize mengisi default (params kurang, src/maType kosong) supaya baris tersimpan selalu lengkap.
@@ -91,6 +106,9 @@ func (sp *IndSpec) normalize() {
 	}
 	if d.maTypes != nil && sp.MaType == "" {
 		sp.MaType = d.maTypes[0]
+	}
+	if d.sigTypes != nil && sp.SigType == "" {
+		sp.SigType = d.sigTypes[0]
 	}
 }
 
@@ -112,6 +130,15 @@ func (sp IndSpec) validate() error {
 	}
 	if d.maTypes != nil && !contains(d.maTypes, sp.MaType) {
 		return fmt.Errorf("%w: MA type %q", ErrIndSpec, sp.MaType)
+	}
+	if d.maTypes == nil && sp.MaType != "" {
+		return fmt.Errorf("%w: MA type tak berlaku", ErrIndSpec)
+	}
+	if d.sigTypes != nil && !contains(d.sigTypes, sp.SigType) {
+		return fmt.Errorf("%w: signal MA type %q", ErrIndSpec, sp.SigType)
+	}
+	if d.sigTypes == nil && sp.SigType != "" {
+		return fmt.Errorf("%w: signal MA type tak berlaku", ErrIndSpec)
 	}
 	if !contains(d.lines, sp.Line) {
 		return fmt.Errorf("%w: garis %q", ErrIndSpec, sp.Line)

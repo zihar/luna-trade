@@ -163,3 +163,22 @@ func rsiSeries(src []float64, n int) []float64 {
 	}
 	return out
 }
+
+// macdSeries = tviMacd: MACD = MA(fast) − MA(slow), Signal = MA(sig) atas MACD, Histogram = MACD − Signal.
+func macdSeries(src []float64, fast, slow, sig int, oscType, sigType string) (macd, signal, hist []float64) {
+	f, s := maSeries(oscType, src, fast), maSeries(oscType, src, slow)
+	macd = nanSeries(len(src))
+	for i := range macd {
+		if !math.IsNaN(f[i]) && !math.IsNaN(s[i]) {
+			macd[i] = f[i] - s[i]
+		}
+	}
+	signal = maSeries(sigType, macd, sig)
+	hist = nanSeries(len(src))
+	for i := range hist {
+		if !math.IsNaN(macd[i]) && !math.IsNaN(signal[i]) {
+			hist[i] = macd[i] - signal[i]
+		}
+	}
+	return
+}

@@ -7,10 +7,17 @@
 // Indikator yang bisa dijadikan alert harus punya padanan rumus di server (indDefs, indicator_alert.go);
 // daftarnya IND_ALERTABLE di bawah. Menambah indikator = rumus Go + golden test + satu entri di sini.
 const IND_ALERTABLE={
-  // lines: [key figure, label TV]; spec(): calcParams & input yang dibutuhkan server.
-  RSI:{ lines:[['rsi','RSI'],['rsiMa','RSI-based MA']], dec:2,
+  // lines: [key figure, label TV] — yang pertama = default dialog (TV); spec(): calcParams & input yang
+  // dibutuhkan server; dec(): desimal nilai; title(sp): judul gaya TV (default "NAMA (p0, src)").
+  RSI:{ lines:[['rsi','RSI'],['rsiMa','RSI-based MA']], dec:()=>2,
     spec:(name)=>({ params:effParams(name)||[14,14], src:IND_SRC[indInput(name,'src')]||'close',
       maType:TVI_RSI_MA_TYPES[indInput(name,'maType')]||'SMA' }) },
+  // TV: dropdown kedua Histogram (default) / MACD / Signal; judul "MACD (12, 26, close, 9)". Nilainya
+  // bersatuan harga → desimal instrumen (TV: "Crossing −0.946" di XAUUSD).
+  MACD:{ lines:[['hist','Histogram'],['macd','MACD'],['signal','Signal']], dec:()=>priceDecimals(),
+    title:(sp)=>{ const p=sp.params||[]; return `MACD (${p[0]}, ${p[1]}, ${sp.src||'close'}, ${p[2]})`; },
+    spec:(name)=>({ params:effParams(name)||[12,26,9], src:IND_SRC[indInput(name,'src')]||'close',
+      maType:TVI_MACD_MA_TYPES[indInput(name,'oscType')]||'EMA', sigType:TVI_MACD_MA_TYPES[indInput(name,'sigType')]||'EMA' }) },
 };
 const IND_ALERT_CONDS=[['cross','Crossing'],['up','Crossing Up'],['down','Crossing Down']];
 const IND_ALERT_COND_LABEL=Object.fromEntries(IND_ALERT_CONDS);
@@ -18,6 +25,7 @@ const IND_ALERT_COND_LABEL=Object.fromEntries(IND_ALERT_CONDS);
 // Judul indikator gaya TV: "RSI (14, close)". Dipakai dialog, daftar alert, dan notifikasi.
 function indAlertTitle(sp){
   if(!sp) return 'Indicator';
+  const d=IND_ALERTABLE[sp.name]; if(d&&d.title) return d.title(sp);
   const p=(sp.params||[])[0];
   return `${sp.name}${p!=null?` (${p}, ${sp.src||'close'})`:''}`;
 }
@@ -25,7 +33,7 @@ function indAlertLineLabel(sp){
   const d=sp&&IND_ALERTABLE[sp.name]; const l=d&&d.lines.find(x=>x[0]===sp.line);
   return l&&l[0]!==d.lines[0][0] ? ` · ${l[1]}` : '';   // garis utama tak perlu disebut
 }
-function indAlertFmt(sp, v){ const d=sp&&IND_ALERTABLE[sp.name]; return (+v).toFixed(d?d.dec:2); }
+function indAlertFmt(sp, v){ const d=sp&&IND_ALERTABLE[sp.name]; return (+v).toFixed(d?d.dec():2); }
 // "RSI (14, close) Crossing 30.00" — dipakai daftar alert (alertTitle, js/forming-candle.js)
 function indAlertText(a){
   return `${indAlertTitle(a.ind)}${indAlertLineLabel(a.ind)} ${IND_ALERT_COND_LABEL[a.cond]||'Crossing'} ${indAlertFmt(a.ind, a.value)}`;
@@ -77,7 +85,9 @@ function iaBuild(){
   const q=(s)=>iaModal.querySelector(s);
   q('.ia-close').onclick=closeIndAlertDialog; q('.ia-cancel').onclick=closeIndAlertDialog;
   iaModal.addEventListener('mousedown',e=>{ if(e.target===iaModal) closeIndAlertDialog(); });
-  q('.ia-src').onchange=()=>iaFillLines();
+  // TV: sesudah sumber diganti, nilai = nilai garis itu saat ini (riset: MACD → nilai histogram terkini)
+  // (hanya sumber; ganti garis tak menimpa nilai yang mungkin sudah diketik — perilaku TV-nya belum diriset)
+  q('.ia-src').onchange=()=>{ iaFillLines(); iaSetCurrent(); };
   q('.ia-val').addEventListener('keydown',e=>{ if(e.key==='Enter') q('.ia-create').click(); else if(e.key==='Escape') closeIndAlertDialog(); });
   q('.ia-create').onclick=iaSubmit;
   return iaModal;
@@ -86,6 +96,18 @@ function iaFillLines(){
   const q=(s)=>iaModal.querySelector(s), d=IND_ALERTABLE[q('.ia-src').value];
   q('.ia-line').innerHTML=d.lines.map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
   q('.ia-line').style.display=d.lines.length>1?'':'none';   // TV: dropdown kedua hanya utk indikator multi-garis
+}
+// nilai terakhir (bar berjalan) garis `line` milik indikator `name` di chart; null bila belum terhitung
+function indAlertCurrent(name, line){
+  const pid=activeInd[name]; if(pid==null) return null;
+  let ind=null; try{ ind=chart.getIndicatorByPaneId(pid, name); }catch(_){}
+  const r=ind&&ind.result; if(!r) return null;
+  for(let i=r.length-1;i>=0;i--){ const v=r[i]&&r[i][line]; if(v!=null&&isFinite(v)) return v; }
+  return null;
+}
+function iaSetCurrent(){
+  const q=(s)=>iaModal.querySelector(s), name=q('.ia-src').value;
+  const v=indAlertCurrent(name, q('.ia-line').value); if(v!=null) q('.ia-val').value=indAlertFmt({name}, v);
 }
 function openIndAlertDialog(name, value){
   const m=iaBuild(), q=(s)=>m.querySelector(s);

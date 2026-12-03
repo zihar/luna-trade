@@ -224,7 +224,9 @@ func TestCreateIndicatorAlertViaAPI(t *testing.T) {
 	for _, body := range []string{
 		`{"instrument":"XAU_USD","ind":{"name":"RSI","params":[14,14],"line":"rsi"},"gran":"M5"}`,
 		`{"instrument":"XAU_USD","ind":{"name":"RSI","params":[14,14],"line":"rsi"},"gran":"M7","value":30}`,
-		`{"instrument":"XAU_USD","ind":{"name":"MACD","params":[12,26,9],"line":"macd"},"gran":"M5","value":0}`,
+		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3],"line":"k"},"gran":"M5","value":20}`,
+		`{"instrument":"XAU_USD","ind":{"name":"RSI","params":[14,14],"sigType":"EMA","line":"rsi"},"gran":"M5","value":20}`,
+		`{"instrument":"XAU_USD","ind":{"name":"MACD","params":[12,26,9],"sigType":"WMA","line":"hist"},"gran":"M5","value":0}`,
 		`{"instrument":"XAU_USD","cond":"enter","ind":{"name":"RSI","params":[14,14],"line":"rsi"},"gran":"M5","value":30}`,
 	} {
 		w = httptest.NewRecorder()
@@ -245,5 +247,27 @@ func TestHandlerCandleFetch(t *testing.T) {
 	bars, err := handlerCandleFetch(h)("EUR_USD", "MN", 300)
 	if err != nil || len(bars) != 1 || bars[0].C != 1.5 || bars[0].Complete || gotGran != "M" || gotCount != "300" {
 		t.Fatalf("bars=%+v err=%v gran=%s count=%s", bars, err, gotGran, gotCount)
+	}
+}
+
+// MACD: default TV (EMA/EMA, close) diisi server; nilai negatif sah; tiga garis bisa dipilih.
+func TestCreateMacdAlertViaAPI(t *testing.T) {
+	storeForLineAlertAPI(t)
+	for _, line := range []string{"hist", "macd", "signal"} {
+		w := httptest.NewRecorder()
+		handleAlertCreate(w, reqUser("POST", "/api/alerts",
+			`{"instrument":"XAU_USD","cond":"cross","ind":{"name":"MACD","params":[12,26,9],"line":"`+line+`"},"gran":"M5","value":-0.946}`, 1))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: status=%d body=%s", line, w.Code, w.Body.String())
+		}
+		var got alertView
+		json.Unmarshal(w.Body.Bytes(), &got)
+		if got.Ind == nil || got.Ind.MaType != "EMA" || got.Ind.SigType != "EMA" || got.Ind.Src != "close" || *got.Value != -0.946 {
+			t.Fatalf("%s: respons %s", line, w.Body.String())
+		}
+	}
+	rows, _ := store.AllActiveIndicatorAlerts()
+	if len(rows) != 3 || rows[0].Ind.Spec.SigType != "EMA" {
+		t.Fatalf("tersimpan: %+v", rows)
 	}
 }
