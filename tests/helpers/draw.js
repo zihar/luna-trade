@@ -96,8 +96,10 @@ async function setCursor(page, name) {
  * beberapa bar supaya geseran ½ bar terlihat jelas.
  */
 function defaultTargets(rect, n) {
-  const fx = [0.34, 0.58, 0.72];
-  const fy = [0.55, 0.24, 0.4];
+  // 3 posisi pertama tetap (dipakai semua tool ≤3 klik); ke-4 & ke-5 utk pola XABCD/ABCD — beda
+  // tempat supaya titik tak menumpuk (dulu berulang modulo 3).
+  const fx = [0.34, 0.58, 0.72, 0.46, 0.84];
+  const fy = [0.55, 0.24, 0.4, 0.68, 0.3];
   const out = [];
   for (let i = 0; i < n; i++) {
     out.push({ x: Math.round(rect.width * fx[i % fx.length]), y: Math.round(rect.height * fy[i % fy.length]) });

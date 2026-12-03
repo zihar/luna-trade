@@ -30,6 +30,11 @@ const DRAW_GROUPS=[
     {name:'fibExtension', sec:'Fibonacci', title:'Trend-Based Fib Extension', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 20 9 9 13 15" stroke-dasharray="2 2"/><line x1="11" y1="4" x2="21" y2="4"/><line x1="11" y1="9" x2="21" y2="9"/><line x1="11" y1="15" x2="21" y2="15"/></svg>'},
     {name:'fibonacciLine', sec:'Fibonacci', title:'Fib Line', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="5" x2="20" y2="5"/><line x1="4" y1="10" x2="20" y2="10"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="4" y1="20" x2="20" y2="20"/></svg>'},
   ]},
+  // Patterns (rail TV, antara Gann/Fib & Forecasting) — js/draw-patterns.js. Seksi TV: "Chart patterns".
+  {key:'patterns', title:'Patterns', tools:[
+    {name:'xabcd', sec:'Chart patterns', title:'XABCD Pattern', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 18 7 6 11 14 16 4 21 17"/><path d="M2 18 11 14M11 14 21 17" stroke-dasharray="2 2"/></svg>'},
+    {name:'abcd', sec:'Chart patterns', title:'ABCD Pattern', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 18 9 6 14 13 21 4"/><path d="M3 18 14 13M9 6 21 4" stroke-dasharray="2 2"/></svg>'},
+  ]},
   {key:'positions', title:'Forecasting and measurement tools', tools:[
     // Long/Short monokrom: arah = siluet dominan (bukan detail mungil spt ikon lama). Dua sinyal:
     // panah naik dari lantai (long) vs turun dari langit-langit (short) + posisi baseline (bawah vs atas).
