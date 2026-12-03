@@ -1,10 +1,11 @@
-// ===================== chart type switcher (candle/hollow/bar/area) =====================
+// ===================== chart type switcher (candle/hollow/bar/area/heikin ashi) =====================
 (function(){
   const CHART_TYPES=[
     {v:'candle_solid', label:'Candles'},
     {v:'candle_stroke',label:'Hollow candles'},
     {v:'ohlc',         label:'Bars'},
     {v:'area',         label:'Area'},
+    {v:'heikin_ashi',  label:'Heikin Ashi'},   // js/chart-heikin.js
   ];
   const btn=$('#ctBtn'), menu=$('#ctMenu'); if(!btn||!menu) return;
   const label=()=>{ const t=CHART_TYPES.find(t=>t.v===chartType); return t?t.label:'Candles'; };
@@ -12,9 +13,11 @@
     menu.innerHTML='<div class="ind-grp">Chart type</div>'+CHART_TYPES.map(t=>
       `<div class="ind-item${t.v===chartType?' on':''}" data-ct="${t.v}"><span class="ind-check">✓</span>${t.label}</div>`).join('');
     menu.querySelectorAll('.ind-item').forEach(el=>el.onclick=()=>{
+      const wasHA=chartType==='heikin_ashi';
       chartType=el.dataset.ct;
       try{ localStorage.setItem('br_charttype',chartType); }catch(e){}
       try{ applyChartCfg(); }catch(e){}
+      if(wasHA!==(chartType==='heikin_ashi')) try{ haReapplyAll(); }catch(e){}   // data tampil berubah
       render(); btn.title='Chart type: '+label();
       try{ track('charttype',{type:chartType}); }catch(e){}
       menu.classList.remove('open'); btn.setAttribute('aria-expanded','false');
