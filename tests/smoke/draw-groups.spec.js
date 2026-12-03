@@ -33,7 +33,7 @@ test('flyout: judul seksi ala TV, tool di bawah seksinya', async ({ page }) => {
     '#SHAPES', 'Rectangle', 'Path', 'Circle', 'Ellipse']);
   await page.keyboard.press('Escape');
   await openFlyout(page, 'positions');
-  expect(await read()).toEqual(['#FORECASTING', 'Long Position', 'Short Position', '#MEASURERS', 'Date Range']);
+  expect(await read()).toEqual(['#FORECASTING', 'Long Position', 'Short Position', '#VOLUME-BASED', 'Anchored VWAP', '#MEASURERS', 'Date Range']);
   await page.keyboard.press('Escape');
   await openFlyout(page, 'cursor');                       // tanpa seksi → satu judul = nama grup
   expect((await read())[0]).toBe('#CURSORS');

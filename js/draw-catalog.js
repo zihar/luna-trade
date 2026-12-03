@@ -35,6 +35,7 @@ const DRAW_GROUPS=[
     // panah naik dari lantai (long) vs turun dari langit-langit (short) + posisi baseline (bawah vs atas).
     {name:'longPosition', sec:'Forecasting', pos:'long', title:'Long Position', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><path d="M12 17.5V6"/><path d="M7 11 12 6l5 5"/></svg>'},
     {name:'shortPosition', sec:'Forecasting', pos:'short', title:'Short Position', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5h16"/><path d="M12 6.5V18"/><path d="M7 13 12 18l5-5"/></svg>'},
+    {name:'anchoredVwap', sec:'Volume-based', title:'Anchored VWAP', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 20c4-1 5-7 9-8s5 2 9-1"/><path d="M3 16c4-1 5-7 9-8s5 2 9-1M3 23c4-1 5-6 9-7s5 2 9-1" stroke-dasharray="2 2"/><circle cx="3" cy="20" r="1.7"/></svg>'},   // js/draw-avwap.js
     {name:'dateRange', sec:'Measurers', title:'Date Range', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 5 V19 M18 5 V19 M9 12 h6 M9 12 l2 -2 M9 12 l2 2 M15 12 l-2 -2 M15 12 l-2 2"/></svg>'},
   ]},
   // TV menaruh Arrows sebelum Shapes; tombol grup tetap default Rectangle (`def`) — tool tersering.

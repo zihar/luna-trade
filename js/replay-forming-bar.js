@@ -82,7 +82,7 @@ async function buildReplayPartial(tf, {wait=true}={}){
   if(o==null) return null;
   return {timestamp:open, open:o, high:h, low:l, close:c};
 }
-const MAGNET_REFINE_SKIP={rect:1, fib3:1, verticalStraightLine:1, horizontalStraightLine:1,
+const MAGNET_REFINE_SKIP={rect:1, fib3:1, verticalStraightLine:1, anchoredVwap:1, horizontalStraightLine:1,
   priceLine:1, callout:1}; // box & penanda axis & teks: dilewati
 // Berlaku untuk titik ber-timestamp MAUPUN ber-dataIndex pecahan (lewat tsOf). Yang
 // disempurnakan hanya VALUE; anchor X tak disentuh supaya presisi sub-bar tak hilang.
@@ -144,8 +144,8 @@ let pendingClicks=[];
 //   verticalStraightLine — penanda waktu harus = waktu candle yg diklik (snapTimeToBar)
 //   long/shortPosition   — entry harus mendarat di center candle terpilih (expandPosition)
 // Pasangan tabel ini di sisi test: kolom `anchor` pada TOOL_SPEC (tests/helpers/spec.js).
-const BAR_ANCHOR={verticalStraightLine:1, crossLine:1, longPosition:1, shortPosition:1};
+const BAR_ANCHOR={verticalStraightLine:1, crossLine:1, longPosition:1, shortPosition:1, anchoredVwap:1};
 // tool yang waktunya = waktu SEBUAH candle (snapTimeToBar) — garis vertikal & silang
-const SNAP_TIME_TOOLS={verticalStraightLine:1, crossLine:1};
+const SNAP_TIME_TOOLS={verticalStraightLine:1, crossLine:1, anchoredVwap:1};
 const subBar=(name)=>!BAR_ANCHOR[name];
 
