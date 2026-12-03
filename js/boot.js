@@ -7,6 +7,7 @@ function bootApp(){
   refreshQuotes(); setInterval(refreshQuotes, 60000);   // watchlist quotes (fallback candle harian)
   setLiveDot(); connectPriceStream();                   // harga realtime via SSE
   startAlertPoll();                                     // poll ~2s: surface alert triggered server → toast/Notification
+  drawTplLoad();                                        // template gambar per akun (js/draw-templates.js)
   initPriceTimer();                                     // countdown candle berikutnya
   initMultiChart();                                     // panel chart sekunder (multi-chart)
   applyPaperMode();                                     // boot = realtime → akun live server

@@ -113,5 +113,5 @@ function drawTplItems(o, {plural=false, after=null}={}){
 }
 // Submenu "Template" di menu klik kanan objek (js/draw-obj-menu.js).
 function drawTplMenu(o){ return {label:'Template', sub:drawTplItems(o)}; }
-
-drawTplLoad();
+// Dimuat dari bootApp (js/boot.js), BUKAN saat modul dimuat: sebelum gerbang auth pengunjung baru
+// mendapat 401 merah di console (docs/bug-backlog.md B4).
