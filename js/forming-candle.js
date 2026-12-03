@@ -147,6 +147,7 @@ function renderAlertList(){
   el.querySelectorAll('.al-x').forEach(b=>b.onclick=()=>removeAlert(+b.dataset.i));
 }
 async function createServerAlert(price){
+  askAlertNotifPerm();   // semua jalur pembuatan alert lewat sini (dialog, klik-kanan) — dulu cuma klik-kanan yg bertanya
   const p=+(+price).toFixed(priceDecimals()); if(!p||p<=0) return null;
   try{
     const r=await fetch('/api/alerts',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -176,7 +177,6 @@ async function removeAlert(i){
 // buat alert di harga tertentu (dipakai klik-kanan chart)
 function createAlertAt(price){
   if(price==null||isNaN(price)) return;
-  if(typeof Notification!=='undefined' && Notification.permission==='default'){ try{Notification.requestPermission();}catch(e){} }
   createServerAlert(price).then(a=>{ if(a) toast('Alert set @ '+fmt(a.price),'success'); });
 }
 // alert berbunyi saat candle simbol aktif menembus level — REPLAY ONLY (live ditangani server monitor)
@@ -187,9 +187,7 @@ function checkAlerts(c){
   if(!fired.length) return;
   fired.forEach(a=>{
     replayFiredAlerts.add(a.id);     // JANGAN hapus alert server (simulasi)
-    const msg=a.sym+' touched '+a.price+' (replay)';
-    try{ if(typeof Notification!=='undefined' && Notification.permission==='granted') new Notification('Luna Trade — Alert', {body:msg}); }catch(e){}
-    toast(msg,'info');
+    notifyAlertFired(dispSym(a.sym)+' touched '+a.price, {title:'Alert (replay)'});
   });
 }
 // poll ~2s: surface alert yg ditrigger server (LIVE) → toast + Web Notification, lalu ack (hapus) — one-shot.
@@ -223,9 +221,8 @@ async function alertPoll(){
         // Long/Short (TV): "<objek>: price hits <level> at <harga>. Qty: <n>. PnL: <p&l>".
         const msg = POS_LEVEL_NAME[a.cond] ? `${dispSym(a.instrument)} — ${drawAlertLabel(a.drawId)}: price hits ${POS_LEVEL_NAME[a.cond]} at ${fmtPx(a.p1)}${posAlertTail(a.drawId, a.cond)}`
                   : a.drawId ? `${dispSym(a.instrument)} — ${condTxt}${zonaCond?'':' your line'}`
-                             : a.instrument+' crossed '+a.price;
-        try{ if(typeof Notification!=='undefined' && Notification.permission==='granted') new Notification('Luna Trade — Alert', {body:msg}); }catch(e){}
-        toast(msg,'success');
+                             : dispSym(a.instrument)+' crossed '+a.price;
+        notifyAlertFired(msg);   // bunyi + kartu yg bertahan (js/alert-notify.js) — toast 3,8 dtk dulu mudah terlewat
         try{ await fetch('/api/alerts/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:a.id})}); }catch(e){}
       }
     }

@@ -62,7 +62,7 @@ test('Long: Create → tiga alert (entry, target, stop) di harga levelnya; geser
   assertNoPageErrors(page);
 });
 
-test('Alert posisi triggered → toast "price hits target at …"', async ({ page }) => {
+test('Alert posisi triggered → popup "price hits target at …"', async ({ page }) => {
   const { state } = await gotoApp(page);
   const { obj } = await drawTool(page, 'longPosition');
   await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 300, 300, 'alert'), obj.id);
@@ -71,7 +71,7 @@ test('Alert posisi triggered → toast "price hits target at …"', async ({ pag
   const tp = state.alerts.find((a) => a.cond === 'pos_tp');
   tp.triggeredAt = Date.now(); tp.active = false;
   await page.evaluate(() => alertPoll());
-  await expect(page.locator('.toast', { hasText: 'Long Position: price hits target at' }).first()).toBeVisible();
+  await expect(page.locator('#alertPopStack .alert-pop', { hasText: 'Long Position: price hits target at' }).first()).toBeVisible();
   assertNoPageErrors(page);
 });
 
@@ -89,13 +89,13 @@ test('Alert posisi triggered → pesan memuat Qty & PnL level itu (target +, sto
   await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 300, 300, 'alert'), obj.id);
   await page.click(`${pane} .da-create`);
   await expect.poll(() => state.alerts.length, { timeout: 8000 }).toBe(3);
-  // toast tunggal (#toast) → picu satu level per kali
+  // popup alert menumpuk, terbaru di atas → periksa kartu teratas tiap level
   for (const [cond, lvl, pnl] of [['pos_entry', 'entry', '$0.00'], ['pos_tp', 'target', exp.tp], ['pos_sl', 'stop', exp.sl]]) {
     const a = state.alerts.find((x) => x.cond === cond);
     a.triggeredAt = Date.now(); a.active = false;
     await page.evaluate(() => alertPoll());
-    await expect(page.locator('#toast .toast-msg')).toContainText(`price hits ${lvl} at`);
-    await expect(page.locator('#toast .toast-msg')).toContainText(`. Qty: ${exp.qty}. PnL: ${pnl}`);
+    await expect(page.locator('#alertPopStack .alert-pop').first().locator('.apop-msg')).toContainText(`price hits ${lvl} at`);
+    await expect(page.locator('#alertPopStack .alert-pop').first().locator('.apop-msg')).toContainText(`. Qty: ${exp.qty}. PnL: ${pnl}`);
   }
   assertNoPageErrors(page);
 });
@@ -111,7 +111,7 @@ test('Alert posisi triggered tanpa objeknya di chart → pesan tanpa Qty/PnL, ta
   tp.triggeredAt = Date.now(); tp.active = false;
   await page.evaluate((id) => { const i = drawIds.indexOf(id); if (i >= 0) drawIds.splice(i, 1); }, obj.id);
   await page.evaluate(() => alertPoll());
-  const t = page.locator('.toast', { hasText: 'price hits target at' }).first();
+  const t = page.locator('#alertPopStack .alert-pop', { hasText: 'price hits target at' }).first();
   await expect(t).toBeVisible();
   await expect(t).not.toContainText('Qty');
   assertNoPageErrors(page);

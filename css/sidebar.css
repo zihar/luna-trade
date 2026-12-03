@@ -66,6 +66,38 @@
                         border-radius:6px;background:var(--btn);border:1px solid var(--border);
                         color:var(--txt);font-size:16px;line-height:1;cursor:pointer }
   #alertsPane .al-add:hover{ background:var(--btn-hover) }
+  /* on/off suara alert (js/alert-notify.js): ikon speaker; .off = coret, gelombang disembunyikan */
+  #alertsPane .al-snd{ width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;
+                        border-radius:6px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer }
+  #alertsPane .al-snd:hover{ background:var(--btn-hover);color:var(--txt) }
+  #alertsPane .al-snd svg{ width:15px;height:15px }
+  #alertsPane .al-snd .snd-mute{ display:none }
+  #alertsPane .al-snd.off .snd-wave{ display:none }
+  #alertsPane .al-snd.off .snd-mute{ display:inline }
+  /* kartu popup alert menyala — bertahan sampai ditutup (beda dgn toast yg hilang 3,8 dtk) */
+  #alertPopStack{ position:fixed; right:16px; bottom:16px; z-index:1200; display:flex; flex-direction:column; gap:8px;
+                  width:320px; max-width:calc(100vw - 32px); }
+  .alert-pop{ display:flex; gap:10px; align-items:flex-start; padding:12px 10px 12px 12px; border-radius:10px;
+              background:var(--panel); color:var(--txt); border:1px solid var(--border); border-left:3px solid var(--accent);
+              box-shadow:0 10px 28px rgba(0,0,0,.35); animation:apopIn .28s cubic-bezier(.2,.9,.3,1.2) }
+  .alert-pop .apop-ic{ flex:none; width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+                       background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent) }
+  .alert-pop .apop-ic svg{ width:17px;height:17px; transform-origin:50% 10%; animation:apopRing .9s ease-in-out 2 }
+  .alert-pop .apop-body{ flex:1; min-width:0 }
+  .alert-pop .apop-head{ display:flex; align-items:baseline; gap:8px; margin-bottom:3px }
+  .alert-pop .apop-title{ font-weight:600; font-size:13px }
+  .alert-pop .apop-time{ margin-left:auto; font-size:11px; color:var(--muted); font-family:var(--mono) }
+  .alert-pop .apop-msg{ font-size:12.5px; line-height:1.4; word-wrap:break-word }
+  .alert-pop .apop-x{ flex:none; width:22px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;
+                      color:var(--muted);cursor:pointer;font-size:12px }
+  .alert-pop .apop-x:hover{ background:var(--btn-hover);color:var(--txt) }
+  #alertPopStack .apop-all{ align-self:flex-end; padding:4px 10px; border-radius:6px; font-size:12px; cursor:pointer;
+                            background:var(--panel); color:var(--txt); border:1px solid var(--border) }
+  #alertPopStack .apop-all:hover{ background:var(--btn-hover) }
+  @keyframes apopIn{ from{ opacity:0; transform:translateY(12px) scale(.97) } to{ opacity:1; transform:none } }
+  @keyframes apopRing{ 0%,100%{ transform:rotate(0) } 15%{ transform:rotate(16deg) } 30%{ transform:rotate(-14deg) }
+                       45%{ transform:rotate(10deg) } 60%{ transform:rotate(-6deg) } 75%{ transform:rotate(2deg) } }
+  @media (prefers-reduced-motion:reduce){ .alert-pop, .alert-pop .apop-ic svg{ animation:none } }
   /* tombol close panel Alerts: ghost (samar) di sebelah +, terang saat hover */
   #alertsPane .ap-x, #objTreePane .ap-x, #dataWinPane .ap-x{ width:24px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;
                       border-radius:6px;background:transparent;border:1px solid transparent;
