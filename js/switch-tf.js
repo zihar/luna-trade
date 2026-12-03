@@ -112,11 +112,16 @@ async function switchTF(tf){
   // → bar terakhir tak tampil. Replay tidak disentuh: di sana T adalah posisi putar user.
   if(live && !replayMode && tfData[tf] && tfData[tf].length) T=cursorAtNewest(tf, tfData[tf]);
   currentTF=tf; localStorage.setItem('br_tf',tf); highlightTF();
+  const prevForming=formingBar;                  // bar berjalan TF lama: sumber wick seed rakitan di bawah
   clearFormingBar();                             // candle berjalan TF lama tak berlaku
-  if(!(formingSeed && formingSeed.tf===tf && formingSeed.inst===inst)) formingSeed=null;   // seed TF baru (bila sudah tiba) dipertahankan
+  // Seed TF baru: yang barusan tiba dipertahankan; kalau belum, pakai seed tersimpan TF itu (periode
+  // masih sama) supaya wick bar berjalan langsung tampil — tak menunggu request count=2 (js/live-refresh.js).
+  if(!(formingSeed && formingSeed.tf===tf && formingSeed.inst===inst)) formingSeed=liveMode ? cachedFormingSeed(tf) : null;
   replayPartial=null;
   if(replayMode){ try{ const c=await buildReplayPartial(tf); if(c) replayPartial={tf,candle:c}; }catch(e){} }
   lastLen=-1; render(true);
+  // TF yang belum pernah punya seed (pertama kali dibuka): rakit dari data TF lain di memori.
+  if(liveMode && !formingSeed){ try{ formingSeed=synthFormingSeed(tf, [prevForming]); }catch(_){} }
   if(liveMode) pushFormingCandle();              // bar berjalan langsung tampil, tak menunggu tick berikutnya
   if(loadTok!=null) chartLoad.hide(loadTok);     // candle TF baru sudah tergambar → baru tutup overlay
   reanchorFuturePoints(futSnap);                 // petakan ulang ke dataIndex TF baru
