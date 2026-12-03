@@ -8,6 +8,7 @@ Fakta untuk fitur TV yang belum ada atau belum sesuai di Luna.
 - **[CL]**: demo publik Advanced Charts (charting-library.tradingview-widget.com), AAPL 1h. Dipakai untuk drawing dan
   Compare, karena di [TV] sebagian drawing butuh login. Perilaku dan default-nya bisa sedikit berbeda dari
   tradingview.com.
+- **[TV, login]**: akun paket Basic, hanya untuk alert indikator.
 - **[Docs]**: artikel bantuan resmi TV.
 
 Jumlah klik diukur dengan klik sungguhan sampai tool kembali ke cursor. Default dibaca lewat `getProperties()`.
@@ -109,10 +110,32 @@ Sumber: <https://www.tradingview.com/support/solutions/43000521824-pivot-points-
 
 Volume default tampil **di pane candle** (overlay di bagian bawah), bukan pane sendiri.
 
+## Alert pada indikator [TV, login paket Basic]
+
+Dibuka lewat klik kanan garis indikator → "Add alert on RSI (14, close) at <nilai>…" (⌥A). RSI dan MACD, XAUUSD 5m.
+Tidak ada alert yang dibuat, jadi perilaku saat alert terpicu tidak diuji.
+
+- **Sumber:** Price + semua indikator di chart. Indikator dengan beberapa garis mendapat dropdown kedua (MACD: Histogram,
+  MACD, Signal; default Histogram).
+- **Operator:** Crossing, Crossing Up, Crossing Down | Show more: Greater Than, Less Than, Entering Channel, Exiting
+  Channel, Inside Channel, Outside Channel, Moving Up, Moving Down, Moving Up %, Moving Down %.
+- **Pembanding:** Value (angka), Price, atau indikator lain. MACD bisa dibandingkan dengan MACD sendiri; RSI tidak
+  menawarkan dirinya sendiri.
+- **Nilai awal:** dari RSI = nilai di posisi kursor saat klik kanan. Setelah sumber diganti ke MACD = nilai histogram saat itu.
+- **Interval:** baris tambahan yang tidak ada di alert harga. Default "Same as chart", bisa dipilih interval lain.
+- **Trigger:** Once only (default), Once per bar, Once per bar close, Once per minute.
+- **Pesan default:** `MACD (12, 26, close, 9) Crossing −0.946 on XAUUSD, 5`.
+- Lainnya sama dengan alert harga: Add condition, Expiration (default sekitar 1 bulan), Notifications.
+- Bila dialog dibuka dari tombol Alert di toolbar → "Create manually", sumbernya terkunci di Price, juga saat RSI dan MACD
+  ada di chart.
+
+## Snapshot [TV]
+
+Menu ikon kamera: Download image (⌥⌘S), Copy image (⇧⌘S), Copy link (⌥S), Open in new tab, Post image (X). Hanya isi menu
+yang dibaca; hasil gambarnya tidak diuji.
+
 ## Belum terverifikasi
 
-- Alert pada indikator: dialognya belum dicoba dibuka. [Docs] hanya menyebut operator umum (Crossing, Greater/Less Than, Channel).
-- Menu snapshot (⌥S).
 - Simpan/muat layout: hanya isi menu yang terbaca (Save layout ⌘S, Autosave, Share layout, Make a copy, Rename, Download
   chart data, Create new layout, Open layout).
 - Menyeret handle, Shift, dan menu klik kanan pada tool baru di atas.
