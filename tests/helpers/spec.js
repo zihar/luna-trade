@@ -66,6 +66,7 @@ const TOOL_SPEC = [
   // ---- Fibonacci ----
   { name: 'fib3', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Fib Retracement', clicks: 2, pointsAfter: 8, anchor: 'center', text: 'aux', settings: 'modal', coords: 'box', persist: true, sc: 'F' },
   { name: 'fibExtension', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Trend-Based Fib Extension', clicks: 3, pointsAfter: 3, anchor: 'center', text: 'aux', settings: 'modal', coords: 'points', persist: true },
+  { name: 'fibTimeZone', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Fib Time Zone', clicks: 2, pointsAfter: 2, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true },
   { name: 'fibonacciLine', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Fib Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'aux', settings: 'modal', coords: 'points', persist: true, builtin: true },
 
   // ---- Shapes ----

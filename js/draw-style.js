@@ -24,6 +24,7 @@ const DRAW_DEFAULT = {
   // channel: fillAlpha 0 = tampilan lama (tanpa isi); memilih warna Background menaikkannya (wireFill)
   fibonacciLine:{color:'#4a71ff',size:1,style:'solid',textAlign:'center',textValign:'top'},
   fibExtension:{color:'#4a71ff',size:1,style:'solid',fibTrend:true},
+  fibTimeZone:{color:'#2962ff',size:1,style:'solid'},   // garis n≥1 (TV #2962FF); level 0 abu-abu: js/draw-fib-timezone.js
   pitchfork:{color:'#f23645',size:2,style:'solid'}, schiffPitchfork:{color:'#f23645',size:2,style:'solid'},
   modifiedSchiffPitchfork:{color:'#f23645',size:2,style:'solid'}, insidePitchfork:{color:'#f23645',size:2,style:'solid'},   // color = median (TV #F23645, 2px); level: js/draw-pitchfork.js   // trend A→B→C inti alatnya → default tampil
   anchoredVwap:{color:'#1e88e5',size:1,style:'solid'},

@@ -49,6 +49,7 @@ const SENTINEL = {
   'draw-pitchfork.js': 'pitchforkGeom',
   'draw-patterns.js': 'patternGeom',
   'draw-avwap.js': 'avwapSeries',
+  'draw-fib-timezone.js': 'ftzGeom',
   'draw-object-tree.js': 'renderObjTree',
   'draw-multi-select.js': 'msReconcile',
   'draw-groups.js': 'grpCreate',
