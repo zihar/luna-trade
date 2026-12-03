@@ -297,3 +297,36 @@ test('Pivot Points Standard = TradingView: Traditional, Auto (≤15m → harian,
   await expect(page.locator('.ind-leg[data-leg="PIVOT"]')).toBeVisible();
   assertNoPageErrors(page);
 });
+
+// Woodie & DM (TV): indeks tersimpan 4 & 5 (pilihan lama tak bergeser), tampil di urutan TV.
+for (const [type, idx] of [['Woodie', 4], ['DM', 5]]) {
+  test(`Pivot Points Standard = TradingView: ${type}`, async ({ page }) => {
+    await gotoApp(page);
+    const { bars } = await addAndRead(page, 'PIVOT');
+    await page.evaluate((i) => setIndInput('PIVOT', 'type', i), idx);
+    const result = await page.evaluate(() => chart.getIndicatorByPaneId(activeInd.PIVOT, 'PIVOT').result);
+    const want = ref.pivotsDaily(bars, type);
+    let checked = 0;
+    for (let i = bars.length - 1; i >= 0 && checked < 50; i--) {
+      const w = want.get(ref.fxTradingDay(bars[i].t));
+      if (!w) continue;
+      expect(Object.keys(result[i].lv).sort(), `level ${type}`).toEqual(Object.keys(w).sort());
+      for (const k of Object.keys(w)) expect(result[i].lv[k], `${k}[${i}]`).toBeCloseTo(w[k], 8);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
+    await expect(page.locator('.ind-leg[data-leg="PIVOT"]')).toContainText(type);
+    assertNoPageErrors(page);
+  });
+}
+
+test('Pivot Type: urutan tampil TV, nilai = indeks tersimpan lama', async ({ page }) => {
+  await gotoApp(page);
+  await addAndRead(page, 'PIVOT');
+  const opts = await page.evaluate(() => {
+    const d = document.createElement('div'); d.innerHTML = ieExtraHtml('PIVOT');
+    return [...d.querySelectorAll('select[data-id="type"] option')].map((o) => o.textContent + '=' + o.value);
+  });
+  expect(opts).toEqual(['Traditional=0', 'Fibonacci=1', 'Woodie=4', 'Classic=2', 'DM=5', 'Camarilla=3']);
+  assertNoPageErrors(page);
+});

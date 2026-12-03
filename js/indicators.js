@@ -32,7 +32,9 @@ const IND_DEFS=[
   // Pivot Points Standard versi TradingView (js/ind-tv.js).
   {name:'PIVOT', short:'Pivots', label:'Pivot Points Standard', desc:'Support/resistance from prior period H/L/C', overlay:true,
     params:{kind:'fixed', fields:[{label:'Number of Pivots Back', def:15, min:1, max:200, step:1}],
-      extra:[{id:'type', type:'select', label:'Type', options:['Traditional','Fibonacci','Classic','Camarilla'], def:0, leg:true},
+      // options = indeks tersimpan (Woodie & DM di belakang, pilihan lama tak bergeser); order = urutan tampil TV.
+      extra:[{id:'type', type:'select', label:'Type', options:['Traditional','Fibonacci','Classic','Camarilla','Woodie','DM'],
+          order:[0,1,4,2,5,3], def:0, leg:true},
         {id:'tf', type:'select', label:'Pivots Timeframe', options:['Auto','Daily','Weekly','Monthly','Yearly'], def:0, leg:true}]}},
   // Donchian Channels versi TradingView (js/ind-tv.js).
   {name:'DC', short:'DC', label:'DC — Donchian Channels', desc:'Highest high / lowest low channel', overlay:true,
@@ -431,7 +433,8 @@ function renderIndStyle(def){
 function ieExtraHtml(name){
   return indExtraDefs(name).map(c=>{
     const v=indInput(name,c.id);
-    if(c.type==='select') return `<div class="pp-lbl">${c.label}</div><div class="pp-row"><select class="ie-extra" data-id="${c.id}">${c.options.map((o,oi)=>`<option value="${oi}"${oi===v?' selected':''}>${o}</option>`).join('')}</select></div>`;
+    // `order` (opsional) = urutan tampil; value tetap indeks ke `options` (yang tersimpan).
+    if(c.type==='select') return `<div class="pp-lbl">${c.label}</div><div class="pp-row"><select class="ie-extra" data-id="${c.id}">${(c.order||c.options.map((_,i)=>i)).map(oi=>`<option value="${oi}"${oi===v?' selected':''}>${c.options[oi]}</option>`).join('')}</select></div>`;
     if(c.type==='bool') return `<div class="pp-row ie-boolrow"><label><input type="checkbox" class="ie-extra" data-id="${c.id}"${v?' checked':''}> ${c.label}</label></div>`;
     return `<div class="pp-lbl">${c.label}</div><div class="pp-row"><input type="number" class="ie-extra" data-id="${c.id}" min="${c.min}" max="${c.max}" step="${c.step||1}" value="${v}"></div>`;
   }).join('');
