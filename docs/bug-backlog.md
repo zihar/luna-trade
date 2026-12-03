@@ -94,6 +94,9 @@ masih Indonesia (`"belum login"`, `"perlu login"`).
 
 ## B4 — `/api/drawing-templates` dipanggil sebelum login → 401 di console
 
+**Status (2026-12-03):** diperbaiki — `drawTplLoad()` dipanggil dari `bootApp()`; auth-gate.spec
+melarang permintaan ini di jalur tak-authed.
+
 **Ditemukan:** 2026-12-01, validasi produksi (Playwright headless, tanpa sesi).
 
 `js/draw-templates.js:117` memanggil `drawTplLoad()` saat modul dimuat, sebelum gerbang auth

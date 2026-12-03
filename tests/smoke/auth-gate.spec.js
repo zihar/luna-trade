@@ -89,7 +89,10 @@ test('auth gate: 401 tak menjalankan bootApp — nol permintaan data server', as
 
   // Inti gerbangnya: tanpa sesi valid, TAK ADA satu pun panggilan data. Kalau salah satu muncul,
   // berarti bootApp() (atau bagiannya) lolos ke halaman tak-authed.
-  const forbidden = ['/api/candles', '/api/account', '/api/positions', '/api/journal', '/api/alerts'];
+  // /api/drawing-templates: dulu dipanggil saat modul dimuat → 401 merah di console pengunjung baru
+  // (docs/bug-backlog.md B4); kini lewat bootApp.
+  const forbidden = ['/api/candles', '/api/account', '/api/positions', '/api/journal', '/api/alerts',
+    '/api/drawing-templates'];
   expect(
     apiCalls.filter((p) => forbidden.includes(p)),
     'ada permintaan data server padahal sesi 401 → gerbang authGate tak menahan bootApp'
