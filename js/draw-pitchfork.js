@@ -5,8 +5,11 @@
 // aktif, 0.25/0.382/0.618/0.75/1.5/1.75/2 ada tapi mati; median #F23645, garis 2px, isi transparansi 80
 // (= alpha 20%), extendLines mati (garis berupa sinar ke depan dari titik awalnya).
 //
-// Varian (Schiff / Modified Schiff / Inside) hanya beda titik awal & arah median → PF_VARIANT. Tool ini
-// baru Andrew's Pitchfork; varian lain = satu entri tabel + katalog di PR berikutnya.
+// Varian hanya beda titik awal & arah median → PF_VARIANT (riset TV [CL]):
+//   Schiff          : awal = (waktu P1, harga tengah P1–P2), lewat M
+//   Modified Schiff : awal = titik tengah P1–P2, lewat M
+//   Inside          : median mulai di M, sejajar garis (titik tengah P1–P2) → P3
+// Level selalu di M ± k·(P2−M), sejajar median.
 //
 // Gaya per objek (tab Style generik): color = warna median, size/style = semua garis. Level belum bisa
 // disunting dari UI (PR lanjutan) — `objStyle[id].pfLevels` sudah dibaca bila ada.
@@ -21,6 +24,9 @@ const PF_FILL_ALPHA=20;
 const PF_VARIANT={
   // start = awal median, dir = arah median (vektor), base = titik tengah sisi garpu (M)
   pitchfork:(P1,P2,P3)=>{ const M=pfMid(P2,P3); return {start:P1, dir:{x:M.x-P1.x, y:M.y-P1.y}, M}; },
+  schiffPitchfork:(P1,P2,P3)=>{ const M=pfMid(P2,P3), s={x:P1.x, y:(P1.y+P2.y)/2}; return {start:s, dir:{x:M.x-s.x, y:M.y-s.y}, M}; },
+  modifiedSchiffPitchfork:(P1,P2,P3)=>{ const M=pfMid(P2,P3), s=pfMid(P1,P2); return {start:s, dir:{x:M.x-s.x, y:M.y-s.y}, M}; },
+  insidePitchfork:(P1,P2,P3)=>{ const M=pfMid(P2,P3), q=pfMid(P1,P2); return {start:M, dir:{x:P3.x-q.x, y:P3.y-q.y}, M}; },
 };
 function pfMid(a,b){ return {x:(a.x+b.x)/2, y:(a.y+b.y)/2}; }
 function pfLevelsOf(o){ const s=(o&&objStyle[o.id])||{}; return Array.isArray(s.pfLevels)?s.pfLevels:PF_LEVELS_DEFAULT; }
@@ -40,8 +46,8 @@ function pitchforkGeom(overlay, C, W, H){
   const side=(sg)=>lv.map(l=>{ const s={x:M.x+sg*l.value*v.x, y:M.y+sg*l.value*v.y}; return {value:+l.value, color:l.color, pts:ray(s)}; });
   return {median:[start, pfRayEnd(M, dir, W, H)], M, up:side(1), dn:side(-1)};
 }
-klinecharts.registerOverlay({
-  name:'pitchfork', totalStep:4, needDefaultPointFigure:true,
+Object.keys(PF_VARIANT).forEach(name=>klinecharts.registerOverlay({
+  name, totalStep:4, needDefaultPointFigure:true,
   createPointFigures:({overlay,coordinates,bounding})=>{
     const C=subBarCoords(overlay,coordinates), st=dstyle(overlay), ls=lsLine(st);
     const line=(pts,color)=>({type:'line', attrs:{coordinates:pts}, styles:Object.assign({color, size:st.size}, ls)});
@@ -67,4 +73,4 @@ klinecharts.registerOverlay({
     figs.push(line(G.median, st.color));
     return figs;
   }
-});
+}));

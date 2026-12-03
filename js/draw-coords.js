@@ -16,6 +16,7 @@ const COORD_SPEC={
   trendline:'points', rayLine:'points', straightLine:'points', arrow:'points',
   circle:'points', fibonacciLine:'points', fibExtension:'points', dateRange:'points',
   parallelStraightLine:'points', priceChannelLine:'points', pitchfork:'points',
+  schiffPitchfork:'points', modifiedSchiffPitchfork:'points', insidePitchfork:'points',
   callout:'points', arrowMarkUp:'points', arrowMarkDown:'points',
   // ellipse, path, text sengaja TIDAK ada: dialog TradingView-nya tanpa tab Coordinates (riset 2026-11-27:
   // Ellipse & Path; Text = Text/Visibility).
