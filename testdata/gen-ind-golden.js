@@ -11,7 +11,7 @@ const pick = (name) => {
   for (; j < src.length; j++) { if (src[j] === '{') depth++; else if (src[j] === '}' && --depth === 0) break; }
   return src.slice(i, j + 1);
 };
-const names = ['tviSma', 'tviSmooth', 'tviRma', 'tviEma', 'tviWma', 'tviMa', 'tviRsi', 'tviMacd', 'tviSrcAt'];
+const names = ['tviSma', 'tviSmooth', 'tviRma', 'tviEma', 'tviWma', 'tviMa', 'tviRsi', 'tviMacd', 'tviStoch', 'tviSrcAt'];
 const lib = new Function(names.map(pick).join('\n') + `\nreturn {${names.join(',')}};`)();
 const fx = require(path.join(root, 'tests/fixtures/candles-eurusd-m15.json')).candles
   .map((c) => ({ open: +c.mid.o, high: +c.mid.h, low: +c.mid.l, close: +c.mid.c }));
@@ -23,10 +23,15 @@ const cases = [
   { name: 'MACD', params: [12, 26, 9], src: 'close', maType: 'EMA', sigType: 'EMA' },
   { name: 'MACD', params: [8, 21, 5], src: 'hlc3', maType: 'SMA', sigType: 'EMA' },
   { name: 'MACD', params: [12, 26, 9], src: 'close', maType: 'EMA', sigType: 'SMA' },
+  { name: 'STOCH', params: [14, 1, 3], src: 'close' },
+  { name: 'STOCH', params: [5, 3, 3], src: 'close' },
+  { name: 'STOCH', params: [21, 5, 8], src: 'close' },
 ];
 const calc = {
   RSI: (src, c) => { const rsi = lib.tviRsi(src, c.params[0]); return { rsi, rsiMa: lib.tviMa(c.maType, rsi, c.params[1]) }; },
   MACD: (src, c) => lib.tviMacd(src, c.params[0], c.params[1], c.params[2], c.maType, c.sigType),
+  // Stoch memakai high/low/close langsung (bukan seri sumber) — sama dgn calc tviRegisterStoch.
+  STOCH: (src, c) => { const k = lib.tviSma(lib.tviStoch(fx, c.params[0]), c.params[1]); return { k, d: lib.tviSma(k, c.params[2]) }; },
 };
 const out = cases.map((c) => ({ spec: c, lines: calc[c.name](fx.map((k) => lib.tviSrcAt(k, c.src)), c) }));
 fs.writeFileSync(path.join(__dirname, 'ind_golden.json'), JSON.stringify(out));

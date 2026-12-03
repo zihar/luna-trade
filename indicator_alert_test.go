@@ -224,7 +224,10 @@ func TestCreateIndicatorAlertViaAPI(t *testing.T) {
 	for _, body := range []string{
 		`{"instrument":"XAU_USD","ind":{"name":"RSI","params":[14,14],"line":"rsi"},"gran":"M5"}`,
 		`{"instrument":"XAU_USD","ind":{"name":"RSI","params":[14,14],"line":"rsi"},"gran":"M7","value":30}`,
-		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3],"line":"k"},"gran":"M5","value":20}`,
+		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3],"line":"j"},"gran":"M5","value":20}`,
+		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3],"src":"hl2","line":"k"},"gran":"M5","value":20}`,
+		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3],"maType":"SMA","line":"k"},"gran":"M5","value":20}`,
+		`{"instrument":"XAU_USD","ind":{"name":"STOCH","params":[14,1,3,9],"line":"k"},"gran":"M5","value":20}`,
 		`{"instrument":"XAU_USD","ind":{"name":"RSI","params":[14,14],"sigType":"EMA","line":"rsi"},"gran":"M5","value":20}`,
 		`{"instrument":"XAU_USD","ind":{"name":"MACD","params":[12,26,9],"sigType":"WMA","line":"hist"},"gran":"M5","value":0}`,
 		`{"instrument":"XAU_USD","cond":"enter","ind":{"name":"RSI","params":[14,14],"line":"rsi"},"gran":"M5","value":30}`,
@@ -269,5 +272,23 @@ func TestCreateMacdAlertViaAPI(t *testing.T) {
 	rows, _ := store.AllActiveIndicatorAlerts()
 	if len(rows) != 3 || rows[0].Ind.Spec.SigType != "EMA" {
 		t.Fatalf("tersimpan: %+v", rows)
+	}
+}
+
+// Stoch: default TV [14,1,3] & src close diisi server; garis %K / %D.
+func TestCreateStochAlertViaAPI(t *testing.T) {
+	storeForLineAlertAPI(t)
+	for _, line := range []string{"k", "d"} {
+		w := httptest.NewRecorder()
+		handleAlertCreate(w, reqUser("POST", "/api/alerts",
+			`{"instrument":"XAU_USD","cond":"up","ind":{"name":"STOCH","params":[],"line":"`+line+`"},"gran":"M5","value":20}`, 1))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: status=%d body=%s", line, w.Code, w.Body.String())
+		}
+		var got alertView
+		json.Unmarshal(w.Body.Bytes(), &got)
+		if got.Ind == nil || got.Ind.Src != "close" || got.Ind.MaType != "" || len(got.Ind.Params) != 3 || got.Ind.Params[0] != 14 || *got.Value != 20 {
+			t.Fatalf("%s: respons %s", line, w.Body.String())
+		}
 	}
 }

@@ -41,6 +41,7 @@ type indDef struct {
 	lines     []string
 	maTypes   []string // nil = indikator tanpa input MA type
 	sigTypes  []string // nil = indikator tanpa input MA type kedua (signal)
+	fixedSrc  bool     // true = tak punya input Source (Stoch: high/low/close) → src wajib "close"
 	// bars = jumlah candle yang diminta agar nilai terakhir sudah konvergen (RMA/EMA butuh pemanasan).
 	bars func(p []float64) int
 	calc func(bars []indBar, sp IndSpec) map[string][]float64
@@ -90,6 +91,18 @@ var indDefs = map[string]indDef{
 			return map[string][]float64{"macd": m, "signal": s, "hist": h}
 		},
 	},
+	// STOCH = tviRegisterStoch: [%K Length 14, %K Smoothing 1, %D Smoothing 3]; %K = SMA(stoch, sk),
+	// %D = SMA(%K, sd). Memakai high/low/close langsung — tanpa input Source (src selalu "close").
+	"STOCH": {
+		defParams: []float64{14, 1, 3},
+		lines:     []string{"k", "d"},
+		fixedSrc:  true,
+		bars:      warmBars,
+		calc: func(bars []indBar, sp IndSpec) map[string][]float64 {
+			k := smaSeries(stochSeries(bars, int(sp.Params[0])), int(sp.Params[1]))
+			return map[string][]float64{"k": k, "d": smaSeries(k, int(sp.Params[2]))}
+		},
+	},
 }
 
 // normalize mengisi default (params kurang, src/maType kosong) supaya baris tersimpan selalu lengkap.
@@ -125,7 +138,7 @@ func (sp IndSpec) validate() error {
 			return fmt.Errorf("%w: param %v", ErrIndSpec, p)
 		}
 	}
-	if !indSrcs[sp.Src] {
+	if !indSrcs[sp.Src] || (d.fixedSrc && sp.Src != "close") {
 		return fmt.Errorf("%w: source %q", ErrIndSpec, sp.Src)
 	}
 	if d.maTypes != nil && !contains(d.maTypes, sp.MaType) {
