@@ -124,6 +124,13 @@ async function installStubs(page) {
 
       case '/api/candles':
         return json(route, CANDLES);
+      case '/api/quotes': {
+        // quotes.go: {candles:{INST:[2 candle D terakhir]}} — data fixture yang sama utk tiap simbol.
+        const out = {};
+        (url.searchParams.get('instruments') || '').split(',').filter(Boolean)
+          .forEach((s) => { out[s] = CANDLES.candles.slice(-2); });
+        return json(route, { candles: out });
+      }
 
       case '/api/account':
         return json(route, state.account);

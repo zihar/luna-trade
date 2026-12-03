@@ -170,6 +170,8 @@ func main() {
 	registerGoogleOAuth(mux)
 	// /api/candles butuh login (data harga historis di-gate sesi).
 	mux.HandleFunc("/api/candles", requireUser(withM3(candlesHandler(token))))
+	// Quote watchlist sekaligus (satu request, bukan ±95) — lihat quotes.go.
+	mux.HandleFunc("GET /api/quotes", requireUser(quotesHandler(candlesHandler(token))))
 	registerAPI(mux)
 
 	log.Printf("Luna Trade (OANDA %s) → http://localhost%s", oandaEnv(), addr)
