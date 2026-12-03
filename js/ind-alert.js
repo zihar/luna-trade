@@ -18,6 +18,10 @@ const IND_ALERTABLE={
     title:(sp)=>{ const p=sp.params||[]; return `MACD (${p[0]}, ${p[1]}, ${sp.src||'close'}, ${p[2]})`; },
     spec:(name)=>({ params:effParams(name)||[12,26,9], src:IND_SRC[indInput(name,'src')]||'close',
       maType:TVI_MACD_MA_TYPES[indInput(name,'oscType')]||'EMA', sigType:TVI_MACD_MA_TYPES[indInput(name,'sigType')]||'EMA' }) },
+  // Stochastic: TV "Stoch (14, 1, 3)", dropdown kedua %K (default) / %D; tanpa input Source (high/low/close).
+  STOCH:{ lines:[['k','%K'],['d','%D']], dec:()=>2,
+    title:(sp)=>`Stoch (${(sp.params||[]).join(', ')})`,
+    spec:(name)=>({ params:effParams(name)||[14,1,3], src:'close' }) },
 };
 const IND_ALERT_CONDS=[['cross','Crossing'],['up','Crossing Up'],['down','Crossing Down']];
 const IND_ALERT_COND_LABEL=Object.fromEntries(IND_ALERT_CONDS);

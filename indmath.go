@@ -182,3 +182,20 @@ func macdSeries(src []float64, fast, slow, sig int, oscType, sigType string) (ma
 	}
 	return
 }
+
+// stochSeries = tviStoch: 100·(close − lowest(low,n)) / (highest(high,n) − lowest(low,n));
+// sebelum n bar atau rentang nol → kosong (NaN).
+func stochSeries(bars []indBar, n int) []float64 {
+	out := nanSeries(len(bars))
+	for i := n - 1; i < len(bars); i++ {
+		hh, ll := math.Inf(-1), math.Inf(1)
+		for j := i - n + 1; j <= i; j++ {
+			hh = math.Max(hh, bars[j].H)
+			ll = math.Min(ll, bars[j].L)
+		}
+		if hh != ll {
+			out[i] = 100 * (bars[i].C - ll) / (hh - ll)
+		}
+	}
+	return out
+}

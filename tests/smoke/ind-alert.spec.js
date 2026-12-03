@@ -138,3 +138,37 @@ test('MACD: klik kanan pane MACD → dialog Histogram/MACD/Signal; spec dgn sigT
   await expect(page.locator('#alertList .al-main')).toHaveText('EURUSD · MACD (12, 26, close, 9) · Signal Crossing -0.00050 · M15');
   assertNoPageErrors(page);
 });
+
+// Stochastic (TV): judul "Stoch (14, 1, 3)", dropdown kedua %K (default) / %D, tanpa Source.
+test('Stoch: klik kanan pane Stoch → dialog %K/%D; spec tanpa MA type; daftar alert', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => addInd('STOCH'));
+  await expect.poll(() => page.evaluate(() => activeInd.STOCH || null)).not.toBeNull();
+  const pt = await page.evaluate(() => {
+    const pid = activeInd.STOCH, rect = document.querySelector('#chart').getBoundingClientRect();
+    let p = chart.convertToPixel({ dataIndex: chart.getDataList().length - 20, value: 50 }, { paneId: pid, absolute: true });
+    if (Array.isArray(p)) p = p[0];
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  });
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.click(pt.x, pt.y, { button: 'right' });
+  const first = page.locator('.ctxmenu .ctxitem').first();
+  await expect(first).toContainText(/^🔔 Add alert on Stoch \(14, 1, 3\) at \d+\.\d\d…/);
+  await first.click();
+  const m = page.locator('#indAlertModal.show .dmodal');
+  await expect(m.locator('.ia-src option')).toHaveText(['Stoch (14, 1, 3)']);
+  await expect(m.locator('.ia-line option')).toHaveText(['%K', '%D']);
+  await expect(m.locator('.ia-line')).toHaveValue('k');
+
+  const posted = page.waitForRequest((r) => r.url().endsWith('/api/alerts') && r.method() === 'POST');
+  await m.locator('.ia-line').selectOption('d');
+  await m.locator('.ia-cond').selectOption('up');
+  await m.locator('.ia-val').fill('20');
+  await m.locator('.ia-create').click();
+  const body = JSON.parse((await posted).postData());
+  expect(body.ind).toEqual({ name: 'STOCH', line: 'd', params: [14, 1, 3], src: 'close' });
+  expect(body.value).toBe(20);
+  await page.evaluate(() => setAlertsPane(true));
+  await expect(page.locator('#alertList .al-main')).toHaveText('EURUSD · Stoch (14, 1, 3) · %D Crossing Up 20.00 · M15');
+  assertNoPageErrors(page);
+});
