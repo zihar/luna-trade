@@ -867,13 +867,14 @@ function tviRegisterDonchian(){
 tviRegisterDonchian();
 
 // --- Pivot Points Standard (TV "Pivot Points Standard") -----------------------------------
-// calcParams: [Number of Pivots Back 15]. Input: Type (Traditional | Fibonacci | Classic |
-// Camarilla), Pivots Timeframe (Auto | Daily | Weekly | Monthly | Yearly). Level tiap periode
+// calcParams: [Number of Pivots Back 15]. Input: Type (Traditional | Fibonacci | Woodie | Classic |
+// DM | Camarilla — urutan TV; indeks tersimpan = urutan TVI_PIVOT_TYPES, Woodie & DM ditambah di
+// belakang supaya pilihan lama tak bergeser), Pivots Timeframe (Auto | Daily | Weekly | Monthly | Yearly). Level tiap periode
 // dihitung dari H/L/C periode SEBELUMNYA (bar chart sendiri, dikelompokkan per periode dagang FX
 // 17:00 NY — tviAnchorKey) lalu digambar sbg segmen horizontal selebar periode + label kiri.
 // Auto ala Pine: intraday ≤15m → 1D, intraday lain → 1W, harian → 1M, mingguan/bulanan → 12M.
 const TVI_PIVOT_COLOR = '#FB8C00';
-const TVI_PIVOT_TYPES = ['Traditional','Fibonacci','Classic','Camarilla'];
+const TVI_PIVOT_TYPES = ['Traditional','Fibonacci','Classic','Camarilla','Woodie','DM'];
 const TVI_PIVOT_TFS = ['Auto','Daily','Weekly','Monthly','Yearly'];
 const TVI_PIVOT_KEYS = ['P','R1','S1','R2','S2','R3','S3','R4','S4','R5','S5'];
 function tviPivotAnchor(sel){
@@ -882,8 +883,19 @@ function tviPivotAnchor(sel){
   if(!d || d < DUR.D) return d && d > DUR.M15 ? 'Week' : 'Session';
   return d >= DUR.W ? 'Year' : 'Month';
 }
-// level satu periode dari H/L/C periode sebelumnya → {P, R1.., S1..} (level tak terdefinisi = absen).
-function tviPivotLevels(type, H, L, C){
+// level satu periode dari H/L/C(/O) periode sebelumnya → {P, R1.., S1..} (level tak terdefinisi = absen).
+// O = open periode sebelumnya (DM), curO = open periode ini (Woodie). Rumus: dokumentasi TV
+// (docs/tv-gap-research-2026-12-03.md "Pivot Points Standard").
+function tviPivotLevels(type, H, L, C, O, curO){
+  if(type === 'Woodie'){
+    const P = (H + L + 2*curO) / 4, R = H - L, o = { P, R1: 2*P - L, S1: 2*P - H, R2: P + R, S2: P - R };
+    o.R3 = H + 2*(P - L); o.S3 = L - 2*(H - P); o.R4 = o.R3 + R; o.S4 = o.S3 - R;
+    return o;
+  }
+  if(type === 'DM'){   // hanya P, R1, S1
+    const X = C === O ? H + L + 2*C : C > O ? 2*H + L + C : 2*L + H + C;
+    return { P: X/4, R1: X/2 - L, S1: X/2 - H };
+  }
   const P = (H + L + C) / 3, R = H - L, o = { P };
   if(type === 'Fibonacci'){
     [0.382, 0.618, 1].forEach((f,i)=>{ o['R'+(i+1)] = P + f*R; o['S'+(i+1)] = P - f*R; });
@@ -906,11 +918,11 @@ function tviPivots(dataList, type, anchor, back){
   const per = [];   // [{start, end, H, L, C}]
   let key = null;
   dataList.forEach((k,i)=>{ const kk = tviAnchorKey(k.timestamp, anchor);
-    if(kk !== key){ key = kk; per.push({ start:i, end:i, H:k.high, L:k.low, C:k.close }); }
+    if(kk !== key){ key = kk; per.push({ start:i, end:i, O:k.open, H:k.high, L:k.low, C:k.close }); }
     else { const p = per[per.length-1]; p.end = i; if(k.high > p.H) p.H = k.high; if(k.low < p.L) p.L = k.low; p.C = k.close; } });
   const out = dataList.map(()=>null);
   for(let j = Math.max(1, per.length - back); j < per.length; j++){
-    const prev = per[j-1], lv = tviPivotLevels(type, prev.H, prev.L, prev.C);
+    const prev = per[j-1], lv = tviPivotLevels(type, prev.H, prev.L, prev.C, prev.O, per[j].O);
     for(let i = per[j].start; i <= per[j].end; i++) out[i] = { pk:j, lv };
   }
   return out;

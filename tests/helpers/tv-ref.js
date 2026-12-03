@@ -145,6 +145,32 @@ function pivotsTraditionalDaily(bars) {
   return out;
 }
 
+/**
+ * Pivot Woodie & DM per hari dagang FX — rumus dokumentasi TV (support 43000521824), ditulis ulang
+ * independen dari js/ind-tv.js. Woodie memakai OPEN hari ini; DM memakai open/close hari sebelumnya.
+ */
+function pivotsDaily(bars, type) {
+  const days = [];
+  for (const b of bars) {
+    const d = fxTradingDay(b.t), last = days[days.length - 1];
+    if (!last || last.d !== d) days.push({ d, O: b.o, H: b.h, L: b.l, C: b.c });
+    else { last.H = Math.max(last.H, b.h); last.L = Math.min(last.L, b.l); last.C = b.c; }
+  }
+  const out = new Map();
+  for (let i = 1; i < days.length; i++) {
+    const { O: pO, H: pH, L: pL, C: pC } = days[i - 1], rng = pH - pL;
+    if (type === 'Woodie') {
+      const P = (pH + pL + 2 * days[i].O) / 4, R3 = pH + 2 * (P - pL), S3 = pL - 2 * (pH - P);
+      out.set(days[i].d, { P, R1: 2 * P - pL, S1: 2 * P - pH, R2: P + rng, S2: P - rng, R3, S3, R4: R3 + rng, S4: S3 - rng });
+    } else {
+      let X = pH + pL + 2 * pC;
+      if (pC > pO) X = 2 * pH + pL + pC; else if (pC < pO) X = 2 * pL + pH + pC;
+      out.set(days[i].d, { P: X / 4, R1: X / 2 - pL, S1: X / 2 - pH });
+    }
+  }
+  return out;
+}
+
 /** True range ta.tr(true): bar pertama high − low. */
 function trueRange(bars) {
   return bars.map((b, i) => (i === 0 ? b.h - b.l : Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c))));
@@ -277,4 +303,4 @@ function boll(close, n, k) {
   });
 }
 
-module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, donchian, mfi, pivotsTraditionalDaily, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
+module.exports = { rma, sma, ema, rsi, macd, vwapSession, fxTradingDay, stoch, stochOf, donchian, mfi, pivotsTraditionalDaily, pivotsDaily, trueRange, supertrend, ichimoku, sar, cci, wr, obv, dmi, boll };
