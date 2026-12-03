@@ -67,11 +67,17 @@ test('auth gate: /api/auth/me 401 → overlay login tampil & tak ada error JS', 
   await expect(page.locator('#authForm #authEmail')).toBeVisible();
   await expect(page.locator('#authForm #authPass')).toBeVisible();
   await expect(page.locator('#authSubmit')).toBeVisible();
-  // Tab Daftar mengubah form jadi mode register (tombol Google tetap tersembunyi: stub
+  // Teks UI wajib Inggris (CLAUDE.md "Teks UI"; docs/bug-backlog.md B3).
+  await expect(page.locator('.auth-tab')).toHaveText(['Sign in', 'Sign up']);
+  await expect(page.locator('#authSubmit')).toHaveText('Sign in');
+  await expect(page.locator('.auth-or span')).toHaveText('or', { useInnerText: false });
+  await expect(page.locator('#googleBtn')).toContainText('Continue with Google');
+  // Tab Sign up mengubah form jadi mode register (tombol Google tetap tersembunyi: stub
   // /api/auth/config membalas {google:false}).
   await page.locator('.auth-tab[data-mode="register"]').click();
   await expect(page.locator('#authForm .auth-name')).toBeVisible();
-  await expect(page.locator('#authSubmit')).toHaveText('Daftar');
+  await expect(page.locator('#authSubmit')).toHaveText('Sign up');
+  await expect(page.locator('#authForm .auth-name')).toContainText('Name');
   await expect(page.locator('#googleWrap')).toBeHidden();
 
   expect(errors, 'error JS di halaman pada jalur tak-authed').toEqual([]);

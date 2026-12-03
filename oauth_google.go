@@ -35,12 +35,12 @@ func registerGoogleOAuth(mux *http.ServeMux) {
 // GET /api/auth/google → set cookie state (anti-CSRF) lalu redirect ke Google.
 func handleGoogleStart(w http.ResponseWriter, r *http.Request) {
 	if !cfg.GoogleEnabled() {
-		writeErr(w, http.StatusServiceUnavailable, "login Google belum dikonfigurasi")
+		writeErr(w, http.StatusServiceUnavailable, "Google sign-in is not configured")
 		return
 	}
 	state, err := newToken()
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "gagal membuat state")
+		writeErr(w, http.StatusInternalServerError, "could not start Google sign-in")
 		return
 	}
 	http.SetCookie(w, &http.Cookie{
@@ -67,12 +67,12 @@ func handleGoogleStart(w http.ResponseWriter, r *http.Request) {
 // ambil profil, find-or-create user, mulai sesi, redirect ke /.
 func handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	if !cfg.GoogleEnabled() {
-		writeErr(w, http.StatusServiceUnavailable, "login Google belum dikonfigurasi")
+		writeErr(w, http.StatusServiceUnavailable, "Google sign-in is not configured")
 		return
 	}
 	q := r.URL.Query()
 	if e := q.Get("error"); e != "" {
-		redirectAuthError(w, r, "login Google dibatalkan")
+		redirectAuthError(w, r, "Google sign-in was cancelled")
 		return
 	}
 	// Verifikasi state vs cookie (anti-CSRF), lalu hapus cookie state.
@@ -81,12 +81,12 @@ func handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	clearStateCookie(w, r)
 	if err != nil || c.Value == "" || state == "" ||
 		subtle.ConstantTimeCompare([]byte(c.Value), []byte(state)) != 1 {
-		redirectAuthError(w, r, "state OAuth tidak cocok — coba lagi")
+		redirectAuthError(w, r, "Google sign-in expired — please try again")
 		return
 	}
 	code := q.Get("code")
 	if code == "" {
-		redirectAuthError(w, r, "code OAuth kosong")
+		redirectAuthError(w, r, "Google sign-in failed — please try again")
 		return
 	}
 
@@ -96,17 +96,17 @@ func handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	token, err := googleExchangeCode(ctx, code)
 	if err != nil {
 		log.Printf("google oauth: tukar code gagal: %v", err)
-		redirectAuthError(w, r, "gagal tukar token Google")
+		redirectAuthError(w, r, "Google sign-in failed — please try again")
 		return
 	}
 	info, err := googleUserInfo(ctx, token)
 	if err != nil {
 		log.Printf("google oauth: ambil profil gagal: %v", err)
-		redirectAuthError(w, r, "gagal ambil profil Google")
+		redirectAuthError(w, r, "could not read your Google profile")
 		return
 	}
 	if info.Sub == "" || info.Email == "" {
-		redirectAuthError(w, r, "profil Google tidak lengkap")
+		redirectAuthError(w, r, "your Google profile is missing an email")
 		return
 	}
 	name := strings.TrimSpace(info.Name)
@@ -116,12 +116,12 @@ func handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	uid, err := store.UpsertGoogleUser(info.Sub, strings.ToLower(info.Email), name, info.Picture, paperInitBalance)
 	if err != nil {
 		log.Printf("google oauth: upsert user gagal: %v", err)
-		redirectAuthError(w, r, "gagal membuat akun")
+		redirectAuthError(w, r, "could not create the account")
 		return
 	}
 	if err := startSession(w, r, uid); err != nil {
 		log.Printf("google oauth: start session gagal: %v", err)
-		redirectAuthError(w, r, "gagal membuat sesi")
+		redirectAuthError(w, r, "could not start a session")
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusFound)

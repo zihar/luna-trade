@@ -65,26 +65,26 @@ type credsBody struct {
 // POST /api/auth/register — buat user + paper account, lalu mulai sesi.
 func handleRegister(w http.ResponseWriter, r *http.Request) {
 	if !authLimiter.allow(clientIP(r)) {
-		writeErr(w, http.StatusTooManyRequests, "terlalu banyak percobaan — coba lagi sebentar")
+		writeErr(w, http.StatusTooManyRequests, "too many attempts — please wait a moment")
 		return
 	}
 	var body credsBody
 	if err := decodeJSON(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "body tidak valid")
+		writeErr(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	if !validEmail(email) {
-		writeErr(w, http.StatusBadRequest, "email tidak valid")
+		writeErr(w, http.StatusBadRequest, "invalid email address")
 		return
 	}
 	if len(body.Password) < minPasswordLen {
-		writeErr(w, http.StatusBadRequest, "password minimal 8 karakter")
+		writeErr(w, http.StatusBadRequest, "password must be at least 8 characters")
 		return
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcryptCost)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "gagal memproses password")
+		writeErr(w, http.StatusInternalServerError, "could not process the password")
 		return
 	}
 	name := strings.TrimSpace(body.Name)
@@ -94,16 +94,16 @@ func handleRegister(w http.ResponseWriter, r *http.Request) {
 	uid, err := store.CreateUser(email, string(hash), name, paperInitBalance)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
-			writeErr(w, http.StatusConflict, "email sudah terdaftar")
+			writeErr(w, http.StatusConflict, "this email is already registered")
 			return
 		}
 		log.Printf("register: create user gagal: %v", err)
-		writeErr(w, http.StatusInternalServerError, "gagal membuat akun")
+		writeErr(w, http.StatusInternalServerError, "could not create the account")
 		return
 	}
 	if err := startSession(w, r, uid); err != nil {
 		log.Printf("register: start session gagal: %v", err)
-		writeErr(w, http.StatusInternalServerError, "akun dibuat tapi gagal membuat sesi — coba login")
+		writeErr(w, http.StatusInternalServerError, "account created but sign-in failed — please sign in")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"email": email, "name": name})
@@ -112,19 +112,19 @@ func handleRegister(w http.ResponseWriter, r *http.Request) {
 // POST /api/auth/login — verifikasi bcrypt, mulai sesi.
 func handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !authLimiter.allow(clientIP(r)) {
-		writeErr(w, http.StatusTooManyRequests, "terlalu banyak percobaan — coba lagi sebentar")
+		writeErr(w, http.StatusTooManyRequests, "too many attempts — please wait a moment")
 		return
 	}
 	var body credsBody
 	if err := decodeJSON(r, &body); err != nil {
-		writeErr(w, http.StatusBadRequest, "body tidak valid")
+		writeErr(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	u, err := store.GetUserByEmail(email)
 	if err != nil {
 		log.Printf("login: lookup user gagal: %v", err)
-		writeErr(w, http.StatusInternalServerError, "gagal memproses login")
+		writeErr(w, http.StatusInternalServerError, "could not process sign-in")
 		return
 	}
 	// Selalu jalankan bcrypt (pakai dummyHash bila user tak ada / Google-only)
@@ -134,12 +134,12 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 		hash = []byte(u.PasswordHash)
 	}
 	if bcrypt.CompareHashAndPassword(hash, []byte(body.Password)) != nil || u == nil || u.PasswordHash == "" {
-		writeErr(w, http.StatusUnauthorized, "email atau password salah")
+		writeErr(w, http.StatusUnauthorized, "incorrect email or password")
 		return
 	}
 	if err := startSession(w, r, u.ID); err != nil {
 		log.Printf("login: start session gagal: %v", err)
-		writeErr(w, http.StatusInternalServerError, "gagal membuat sesi")
+		writeErr(w, http.StatusInternalServerError, "could not start a session")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"email": u.Email, "name": u.DisplayName})
@@ -160,12 +160,12 @@ func handleLogout(w http.ResponseWriter, r *http.Request) {
 func handleMe(w http.ResponseWriter, r *http.Request) {
 	uid, ok := sessionUserID(r)
 	if !ok {
-		writeErr(w, http.StatusUnauthorized, "belum login")
+		writeErr(w, http.StatusUnauthorized, "not signed in")
 		return
 	}
 	u, err := store.GetUserByID(uid)
 	if err != nil || u == nil {
-		writeErr(w, http.StatusUnauthorized, "sesi tidak valid")
+		writeErr(w, http.StatusUnauthorized, "invalid session")
 		return
 	}
 	// `id` ikut dikirim karena frontend memakainya untuk MENSKOPKAN penyimpanan lokal per akun
@@ -181,7 +181,7 @@ func requireUser(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		uid, ok := sessionUserID(r)
 		if !ok {
-			writeErr(w, http.StatusUnauthorized, "perlu login")
+			writeErr(w, http.StatusUnauthorized, "sign-in required")
 			return
 		}
 		ctx := context.WithValue(r.Context(), userIDCtxKey, uid)

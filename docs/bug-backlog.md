@@ -81,6 +81,9 @@ ikut antre beberapa detik — buruk utk app trading.
 
 ## B3 — Teks overlay login masih bahasa Indonesia
 
+**Status (2026-12-03):** diperbaiki — overlay + semua pesan error auth/OAuth server (auth.go,
+oauth_google.go) kini Inggris.
+
 **Ditemukan:** 2026-12-01, validasi produksi (layar pertama pengunjung baru).
 
 `js/auth-overlay.js:10-36`: "Masuk", "Daftar", "atau", "Lanjutkan dengan Google" (+ label submit
