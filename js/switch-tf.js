@@ -113,7 +113,9 @@ async function switchTF(tf){
   if(live && !replayMode && tfData[tf] && tfData[tf].length) T=cursorAtNewest(tf, tfData[tf]);
   currentTF=tf; localStorage.setItem('br_tf',tf); highlightTF();
   clearFormingBar();                             // candle berjalan TF lama tak berlaku
-  if(!(formingSeed && formingSeed.tf===tf && formingSeed.inst===inst)) formingSeed=null;   // seed TF baru (bila sudah tiba) dipertahankan
+  // Seed TF baru: yang barusan tiba dipertahankan; kalau belum, pakai seed tersimpan TF itu (periode
+  // masih sama) supaya wick bar berjalan langsung tampil — tak menunggu request count=2 (js/live-refresh.js).
+  if(!(formingSeed && formingSeed.tf===tf && formingSeed.inst===inst)) formingSeed=liveMode ? cachedFormingSeed(tf) : null;
   replayPartial=null;
   if(replayMode){ try{ const c=await buildReplayPartial(tf); if(c) replayPartial={tf,candle:c}; }catch(e){} }
   lastLen=-1; render(true);

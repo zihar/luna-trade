@@ -11,6 +11,10 @@ function startLive(){
   live=true;
   scheduleLive();
   fetchFormingSeed();                                   // seed OHLC periode berjalan secepatnya
+  // …sementara itu pakai seed tersimpan (balik ke pair / keluar replay) → wick tak menunggu request.
+  // SESUDAH panggilan di atas: gerbang "pasar tutup" fetchFormingSeed dicek sinkron di awalnya,
+  // jadi seed tersimpan ini tak menahan request segar (close seed lama bisa belum final).
+  if(!formingSeed) formingSeed=cachedFormingSeed(currentTF);
   clearInterval(formingTimer); formingTimer=setInterval(fetchFormingSeed, 5000);
   updatePriceTimer();
 }
@@ -20,6 +24,27 @@ function stopLive(){
   clearFormingBar();
   if(T!=null){ lastLen=-1; render(true); }   // buang candle berjalan dari chart
   updatePriceTimer();
+}
+// ---- cache seed per instrumen|TF ----
+// `formingSeed` cuma satu slot (TF aktif) dan ditimpa poll 5 dtk. Dulu tiap ganti TF (M5 → H1) bar
+// berjalan TF tujuan digambar dulu TANPA seed — high/low hanya dari open & harga kini, jadi wick
+// yang sudah terjadi sejak awal periode hilang — lalu baru muncul beberapa detik kemudian saat
+// request count=2 tiba. Berulang tiap bolak-balik TF. Kini seed terakhir tiap TF disimpan dan
+// dipasang LANGSUNG saat ganti TF; request baru tetap berjalan & memperbaruinya.
+// Seed lama tetap aman dipakai selama periodenya belum lewat: dalam satu periode high hanya naik
+// & low hanya turun, jadi seed lama = batas bawah ekstrem yang sah, tak pernah wick karangan.
+const formingSeedCache = {};   // `${inst}|${tf}` → {sd, at}; at = waktu request dimulai
+function cacheFormingSeed(sd, at){
+  const k=sd.inst+'|'+sd.tf, cur=formingSeedCache[k];
+  if(cur && cur.at>at) return;                  // respons request LEBIH LAMA yang mendarat belakangan
+  formingSeedCache[k]={sd, at};
+}
+// Seed tersimpan TF `tf` (instrumen aktif) yang periodenya masih berjalan, atau null.
+function cachedFormingSeed(tf){
+  const e=formingSeedCache[inst+'|'+tf], c=e && e.sd.candle;
+  if(!c) return null;                           // candle:null (pasar tutup) → biar request yang menentukan
+  if(Date.now() >= stepBarTs(tf, c.timestamp, 1)) return null;   // periodenya sudah tutup → basi
+  return e.sd;
 }
 // Ambil candle INCOMPLETE OANDA (count=2 → [complete terakhir, forming]) sbg basis OHLC
 // periode berjalan. Ini memuat high/low yang sudah terjadi SEBELUM klien mulai streaming
@@ -35,10 +60,10 @@ async function fetchFormingSeed(forTF){
   // belum tutup) tak pernah tergambar — data awal hanya memuat candle `complete`.
   if(marketClosed() && formingSeed && formingSeed.tf===tf && formingSeed.inst===inst) return;
   try{
+    const at=Date.now();
     const r=await fetch(`/api/candles?instrument=${encodeURIComponent(sym)}&granularity=${GRAN[tf]||tf}&count=2`);
     const j=await r.json();
-    if(sym!==inst || !j.candles) return;                        // pair keburu ganti
-    if(tf!==currentTF && tf!==forTF) return;                    // TF keburu ganti
+    if(!j || !j.candles) return;
     const inc=j.candles.find(c=>c.complete===false);
     // Candle TUTUP terakhir yang server punya. Dipakai pushFormingCandle utk tahu apakah data
     // lokal ketinggalan (server punya bar tutup yang belum kita muat) — satu-satunya cara
@@ -50,6 +75,9 @@ async function fetchFormingSeed(forTF){
     const sd = {tf, inst:sym, prevTs, candle: inc ? {
       timestamp:Date.parse(inc.time), open:+inc.mid.o, high:+inc.mid.h, low:+inc.mid.l, close:+inc.mid.c, volume:+(inc.volume||0)
     } : null};
+    cacheFormingSeed(sd, at);                                   // milik sym|tf → sah disimpan walau pair/TF keburu ganti
+    if(sym!==inst) return;                                      // pair keburu ganti
+    if(tf!==currentTF && tf!==forTF) return;                    // TF keburu ganti
     formingSeed = sd;
     // Pasar tutup = tak ada tick yang memicu pushFormingCandle → gambar dari seed sekarang juga.
     if(marketClosed() && tf===currentTF) pushFormingCandle();
