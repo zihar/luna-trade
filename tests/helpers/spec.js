@@ -59,6 +59,9 @@ const TOOL_SPEC = [
 
   // ---- Pitchforks ---- (js/draw-pitchfork.js; dialog TV: Style/Coordinates/Visibility, tanpa Text)
   { name: 'pitchfork', group: 'trend', groupTitle: 'Trend tools', title: 'Pitchfork', clicks: 3, pointsAfter: 3, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true },
+  { name: 'schiffPitchfork', group: 'trend', groupTitle: 'Trend tools', title: 'Schiff Pitchfork', clicks: 3, pointsAfter: 3, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true },
+  { name: 'modifiedSchiffPitchfork', group: 'trend', groupTitle: 'Trend tools', title: 'Modified Schiff Pitchfork', clicks: 3, pointsAfter: 3, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true },
+  { name: 'insidePitchfork', group: 'trend', groupTitle: 'Trend tools', title: 'Inside Pitchfork', clicks: 3, pointsAfter: 3, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true },
 
   // ---- Fibonacci ----
   { name: 'fib3', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Fib Retracement', clicks: 2, pointsAfter: 8, anchor: 'center', text: 'aux', settings: 'modal', coords: 'box', persist: true, sc: 'F' },
