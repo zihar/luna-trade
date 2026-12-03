@@ -121,7 +121,7 @@ const AREAS = {
       'css/sidebar.css', 'css/news.css', 'css/controls.css', 'css/polish.css', 'tests/helpers/ui-audit.js'],
     specs: ['tests/smoke/auth-gate.spec.js', 'tests/smoke/toast.spec.js', 'tests/smoke/shortcuts-help.spec.js', 'tests/smoke/data-window.spec.js',
       'tests/smoke/ui-layout-audit.spec.js', 'tests/smoke/areas.spec.js', 'tests/smoke/no-page-hscroll.spec.js',
-      'tests/smoke/analytics-modal.spec.js'],
+      'tests/smoke/analytics-modal.spec.js', 'tests/smoke/watchlist-quotes.spec.js'],
   },
 };
 

@@ -10,16 +10,24 @@ const SYM_DECIMALS = {
 function symDecimals(s){ const im=IPK_META[s]; if(im&&im.decimals!=null) return im.decimals; if(SYM_DECIMALS[s]!=null) return SYM_DECIMALS[s];
   return s.includes('BTC')?1 : s.includes('DXY')?3 : s.includes('JPY')?3 : (s.includes('XAU')||s.includes('XAG'))?3 : 5; }
 // quote harga terkini (candle harian: candle terakhir = hari berjalan/incomplete = harga live)
-async function fetchQuote(sym){
-  try{
-    const r=await fetch(`/api/candles?instrument=${encodeURIComponent(sym)}&granularity=D&count=2`);
-    const j=await r.json(); if(!j.candles||!j.candles.length) return null;
-    const cs=j.candles, c0=cs[cs.length-1], last=+c0.mid.c, prev=cs.length>1?+cs[cs.length-2].mid.c:last;
-    return {last, chg: prev?(last-prev)/prev*100:0, hi:+c0.mid.h, lo:+c0.mid.l};
-  }catch(e){ return null; }
+function quoteFromCandles(cs){
+  if(!Array.isArray(cs) || !cs.length) return null;
+  const c0=cs[cs.length-1]; if(!c0 || !c0.mid) return null;
+  const last=+c0.mid.c, prev=cs.length>1 && cs[cs.length-2].mid ? +cs[cs.length-2].mid.c : last;
+  if(!isFinite(last)) return null;
+  return {last, chg: prev?(last-prev)/prev*100:0, hi:+c0.mid.h, lo:+c0.mid.l};
 }
+// SATU request utk semua simbol (/api/quotes, quotes.go). Dulu ±95 request /api/candles serentak
+// tiap 60 dtk — lewat HTTP/1.1 (6 koneksi/host) seluruh request lain (order, seed candle berjalan,
+// alert) ikut antre ±3,4 dtk (docs/bug-backlog.md B2). Simbol yang gagal di server tak dicantumkan
+// → quote lamanya dipertahankan.
 async function refreshQuotes(){
-  await Promise.all(WATCH_SYMS.map(async s=>{ const q=await fetchQuote(s); if(q) quoteCache[s]=q; }));
+  try{
+    const r=await fetch('/api/quotes?instruments='+WATCH_SYMS.map(encodeURIComponent).join(','));
+    const j=r.ok ? await r.json() : null;
+    const all=(j && j.candles) || {};
+    WATCH_SYMS.forEach(s=>{ const q=quoteFromCandles(all[s]); if(q) quoteCache[s]=q; });
+  }catch(e){}
   renderWatch(); renderHeaderPrice();
 }
 function pipOf(s){ return Math.pow(10, -(symDecimals(s)-1)); }   // pip per simbol (FX 1e-4, JPY 1e-2, dst)

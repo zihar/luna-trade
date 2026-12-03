@@ -46,6 +46,9 @@ di tempat sesudah ganti TF (#283 terverifikasi). Belum dicek: log server EC2 (al
 
 ## B2 — Lonjakan ~95 request quote watchlist bikin API antre ±3,4 detik (tiap 60 detik)
 
+**Status (2026-12-03):** opsi 2 dikerjakan — `GET /api/quotes` (quotes.go) + `refreshQuotes()` satu
+request. Opsi 1 (HTTP/2 nginx) belum; masih berguna utk request lain yang serentak saat boot.
+
 **Ditemukan:** 2026-12-01, validasi produksi (Performance API, akun yg sudah login).
 
 **Gejala terukur** (96 request `/api/candles` dalam ±17 detik pertama sesudah reload):
