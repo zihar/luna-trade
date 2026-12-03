@@ -83,8 +83,8 @@ const AREAS = {
       'tests/drawing/94-position-limit-order.spec.js', 'tests/drawing/101-position-alert.spec.js', 'tests/trading/**'],
   },
   drawAlert: {
-    src: ['js/draw-alert.js'],
-    specs: ['tests/smoke/alert-modal.spec.js', 'tests/drawing/86-alert-garis.spec.js', 'tests/drawing/97-fib-alert.spec.js',
+    src: ['js/draw-alert.js', 'js/alert-notify.js'],
+    specs: ['tests/smoke/alert-modal.spec.js', 'tests/smoke/alert-notify.spec.js', 'tests/drawing/86-alert-garis.spec.js', 'tests/drawing/97-fib-alert.spec.js',
       'tests/drawing/98-vertical-alert.spec.js', 'tests/drawing/101-position-alert.spec.js'],
   },
   chart: {

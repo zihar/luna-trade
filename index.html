@@ -201,7 +201,7 @@
     <div class="orderpanel" id="orderpanel" data-dock="docked"></div>
   </div>
   <div id="alertsPane" role="region" aria-label="Alerts">
-    <div class="ap-head">Alerts<span class="grow"></span><button class="al-add" id="alertAddBtn" title="Create alert">+</button><button class="ap-x" id="alertsClose" title="Close">✕</button></div>
+    <div class="ap-head">Alerts<span class="grow"></span><button class="al-snd" id="alertSoundBtn" type="button" aria-pressed="true" title="Alert sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="snd-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/><path class="snd-mute" d="M22 9l-6 6M16 9l6 6"/></svg></button><button class="al-add" id="alertAddBtn" title="Create alert">+</button><button class="ap-x" id="alertsClose" title="Close">✕</button></div>
     <div class="ap-body"><div id="alertList"></div></div>
   </div>
   <div id="dataWinPane" role="region" aria-label="Data window">
@@ -427,6 +427,7 @@
      dipakai 7 modul, dan tak ada satu pun pemanggil eager — dicek lewat AST, semua pemanggilnya di
      dalam fungsi — jadi memindahkannya lebih awal tak mengubah apa pun kecuali kejelasan. -->
 <script src="/js/toast.js"></script>
+<script src="/js/alert-notify.js"></script>
 <script src="/js/replay-forming-bar.js"></script>
 <script src="/js/draw-style.js"></script>
 <script src="/js/draw-text-style.js"></script>

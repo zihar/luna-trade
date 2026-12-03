@@ -329,6 +329,7 @@ async function createLineAlert(overlayId, cond){
   // Vertical Line yang sudah lewat akan langsung menyala — tak ada yang ditunggu (server juga menolak).
   if(cond==='time' && an.t1<=Date.now()){ toast('This vertical line is in the past','warn'); return null; }
   const did=didOf(overlayId);
+  askAlertNotifPerm();
   try{ saveDraws(); await Promise.race([flushPendingPushFor(inst), timeoutAfter(ALERT_FLUSH_TIMEOUT_MS)]); }catch(_){}
   try{
     const r=await fetch('/api/alerts',{method:'POST',headers:{'Content-Type':'application/json'},
