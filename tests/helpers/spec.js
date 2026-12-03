@@ -57,6 +57,9 @@ const TOOL_SPEC = [
   { name: 'parallelStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Parallel Channel', clicks: 3, pointsAfter: 3, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true, builtin: true, fill: true },
   { name: 'priceChannelLine', group: 'trend', groupTitle: 'Trend tools', title: 'Price Channel', clicks: 3, pointsAfter: 3, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true, builtin: true, fill: true },
 
+  // ---- Pitchforks ---- (js/draw-pitchfork.js; dialog TV: Style/Coordinates/Visibility, tanpa Text)
+  { name: 'pitchfork', group: 'trend', groupTitle: 'Trend tools', title: 'Pitchfork', clicks: 3, pointsAfter: 3, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true },
+
   // ---- Fibonacci ----
   { name: 'fib3', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Fib Retracement', clicks: 2, pointsAfter: 8, anchor: 'center', text: 'aux', settings: 'modal', coords: 'box', persist: true, sc: 'F' },
   { name: 'fibExtension', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Trend-Based Fib Extension', clicks: 3, pointsAfter: 3, anchor: 'center', text: 'aux', settings: 'modal', coords: 'points', persist: true },

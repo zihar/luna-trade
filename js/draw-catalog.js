@@ -20,6 +20,7 @@ const DRAW_GROUPS=[
     {name:'priceLine', sec:'Lines', title:'Price Line', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3" y1="9" x2="21" y2="9" stroke-dasharray="3 3"/><path d="M3 15h10"/></svg>'},
     {name:'parallelStraightLine', sec:'Channels', title:'Parallel Channel', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3" y1="17" x2="21" y2="7"/><line x1="3" y1="21" x2="21" y2="11"/></svg>'},
     {name:'priceChannelLine', sec:'Channels', title:'Price Channel', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3" y1="16" x2="21" y2="8"/><line x1="3" y1="20" x2="21" y2="12"/><line x1="3" y1="12" x2="21" y2="4"/></svg>'},
+    {name:'pitchfork', sec:'Pitchforks', title:'Pitchfork', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 21 11 13"/><path d="M11 13 21 13M7 6 21 6M15 20 21 20"/><path d="M7 6 15 20"/><circle cx="3" cy="21" r="1.6"/><circle cx="7" cy="6" r="1.6"/><circle cx="15" cy="20" r="1.6"/></svg>'},   // js/draw-pitchfork.js
   ]},
   {key:'fib', title:'Gann and Fibonacci tools', tools:[
     {name:'fib3', sec:'Fibonacci', sc:'F', title:'Fib Retracement', svg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>'},

@@ -25,7 +25,7 @@ test('flyout: judul seksi ala TV, tool di bawah seksinya', async ({ page }) => {
     e.classList.contains('dt-fly-title') ? '#' + e.textContent : e.querySelector('.dt-nm').textContent));
   await openFlyout(page, 'trend');
   expect(await read()).toEqual(['#LINES', 'Trend Line', 'Ray', 'Extended Line', 'Horizontal Line', 'Horizontal Ray',
-    'Vertical Line', 'Cross Line', 'Price Line', '#CHANNELS', 'Parallel Channel', 'Price Channel']);
+    'Vertical Line', 'Cross Line', 'Price Line', '#CHANNELS', 'Parallel Channel', 'Price Channel', '#PITCHFORKS', 'Pitchfork']);
   await page.keyboard.press('Escape');
   await openFlyout(page, 'shapes');
   expect(await read()).toEqual(['#BRUSHES', 'Brush', 'Highlighter', '#ARROWS', 'Arrow', 'Arrow Mark Up', 'Arrow Mark Down',
