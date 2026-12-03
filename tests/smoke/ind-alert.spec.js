@@ -94,3 +94,47 @@ test('alert indikator menyala di server → kartu popup berteks TV, lalu di-ack'
   await expect(page.locator('#alertPopStack .alert-pop .apop-msg')).toContainText('RSI (14, close) Crossing Up 70.00 on EURUSD, M5');
   assertNoPageErrors(page);
 });
+
+// MACD (riset TV): dropdown kedua Histogram (default) / MACD / Signal; judul "MACD (12, 26, close, 9)";
+// nilai bersatuan harga; ganti sumber → nilai = nilai garis itu saat ini.
+test('MACD: klik kanan pane MACD → dialog Histogram/MACD/Signal; spec dgn sigType; ganti sumber mengisi nilai terkini', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => { addInd('RSI'); addInd('MACD'); });
+  await expect.poll(() => page.evaluate(() => activeInd.MACD || null)).not.toBeNull();
+  const pt = await page.evaluate(() => {
+    const pid = activeInd.MACD, rect = document.querySelector('#chart').getBoundingClientRect();
+    const v = indAlertCurrent('MACD', 'hist');
+    let p = chart.convertToPixel({ dataIndex: chart.getDataList().length - 20, value: v }, { paneId: pid, absolute: true });
+    if (Array.isArray(p)) p = p[0];
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  });
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.click(pt.x, pt.y, { button: 'right' });
+  const first = page.locator('.ctxmenu .ctxitem').first();
+  await expect(first).toContainText(/^🔔 Add alert on MACD \(12, 26, close, 9\) at -?\d+\.\d{5}…/);
+  await first.click();
+  const m = page.locator('#indAlertModal.show .dmodal');
+  await expect(m.locator('.ia-src option')).toHaveText(['RSI (14, close)', 'MACD (12, 26, close, 9)']);
+  await expect(m.locator('.ia-src')).toHaveValue('MACD');
+  await expect(m.locator('.ia-line option')).toHaveText(['Histogram', 'MACD', 'Signal']);
+  await expect(m.locator('.ia-line')).toHaveValue('hist');
+
+  // ganti ke RSI lalu kembali ke MACD → nilai = histogram terkini (TV)
+  await m.locator('.ia-src').selectOption('RSI');
+  const rsiNow = await page.evaluate(() => indAlertCurrent('RSI', 'rsi').toFixed(2));
+  await expect(m.locator('.ia-val')).toHaveValue(rsiNow);
+  await m.locator('.ia-src').selectOption('MACD');
+  const histNow = await page.evaluate(() => indAlertCurrent('MACD', 'hist').toFixed(priceDecimals()));
+  await expect(m.locator('.ia-val')).toHaveValue(histNow);
+
+  const posted = page.waitForRequest((r) => r.url().endsWith('/api/alerts') && r.method() === 'POST');
+  await m.locator('.ia-line').selectOption('signal');
+  await m.locator('.ia-val').fill('-0.0005');
+  await m.locator('.ia-create').click();
+  const body = JSON.parse((await posted).postData());
+  expect(body.ind).toEqual({ name: 'MACD', line: 'signal', params: [12, 26, 9], src: 'close', maType: 'EMA', sigType: 'EMA' });
+  expect(body.value).toBe(-0.0005);
+  await page.evaluate(() => setAlertsPane(true));
+  await expect(page.locator('#alertList .al-main')).toHaveText('EURUSD · MACD (12, 26, close, 9) · Signal Crossing -0.00050 · M15');
+  assertNoPageErrors(page);
+});

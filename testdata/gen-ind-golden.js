@@ -11,7 +11,7 @@ const pick = (name) => {
   for (; j < src.length; j++) { if (src[j] === '{') depth++; else if (src[j] === '}' && --depth === 0) break; }
   return src.slice(i, j + 1);
 };
-const names = ['tviSma', 'tviSmooth', 'tviRma', 'tviEma', 'tviWma', 'tviMa', 'tviRsi', 'tviSrcAt'];
+const names = ['tviSma', 'tviSmooth', 'tviRma', 'tviEma', 'tviWma', 'tviMa', 'tviRsi', 'tviMacd', 'tviSrcAt'];
 const lib = new Function(names.map(pick).join('\n') + `\nreturn {${names.join(',')}};`)();
 const fx = require(path.join(root, 'tests/fixtures/candles-eurusd-m15.json')).candles
   .map((c) => ({ open: +c.mid.o, high: +c.mid.h, low: +c.mid.l, close: +c.mid.c }));
@@ -20,11 +20,14 @@ const cases = [
   { name: 'RSI', params: [14, 14], src: 'close', maType: 'RMA' },
   { name: 'RSI', params: [7, 9], src: 'hl2', maType: 'EMA' },
   { name: 'RSI', params: [21, 5], src: 'ohlc4', maType: 'WMA' },
+  { name: 'MACD', params: [12, 26, 9], src: 'close', maType: 'EMA', sigType: 'EMA' },
+  { name: 'MACD', params: [8, 21, 5], src: 'hlc3', maType: 'SMA', sigType: 'EMA' },
+  { name: 'MACD', params: [12, 26, 9], src: 'close', maType: 'EMA', sigType: 'SMA' },
 ];
-const out = cases.map((c) => {
-  const rsi = lib.tviRsi(fx.map((k) => lib.tviSrcAt(k, c.src)), c.params[0]);
-  const ma = lib.tviMa(c.maType, rsi, c.params[1]);
-  return { spec: c, lines: { rsi, rsiMa: ma } };
-});
+const calc = {
+  RSI: (src, c) => { const rsi = lib.tviRsi(src, c.params[0]); return { rsi, rsiMa: lib.tviMa(c.maType, rsi, c.params[1]) }; },
+  MACD: (src, c) => lib.tviMacd(src, c.params[0], c.params[1], c.params[2], c.maType, c.sigType),
+};
+const out = cases.map((c) => ({ spec: c, lines: calc[c.name](fx.map((k) => lib.tviSrcAt(k, c.src)), c) }));
 fs.writeFileSync(path.join(__dirname, 'ind_golden.json'), JSON.stringify(out));
 console.log('ind_golden.json:', out.length, 'kasus');
