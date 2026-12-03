@@ -42,6 +42,7 @@ type indDef struct {
 	maTypes   []string // nil = indikator tanpa input MA type
 	sigTypes  []string // nil = indikator tanpa input MA type kedua (signal)
 	fixedSrc  bool     // true = tak punya input Source (Stoch: high/low/close) → src wajib "close"
+	defSrc    string   // Source default bila kosong ("" = close); CCI: hlc3 (TV)
 	// bars = jumlah candle yang diminta agar nilai terakhir sudah konvergen (RMA/EMA butuh pemanasan).
 	bars func(p []float64) int
 	calc func(bars []indBar, sp IndSpec) map[string][]float64
@@ -103,6 +104,16 @@ var indDefs = map[string]indDef{
 			return map[string][]float64{"k": k, "d": smaSeries(k, int(sp.Params[2]))}
 		},
 	},
+	// CCI = tviRegisterCci: [Length 20], Source default hlc3 (TV), satu garis.
+	"CCI": {
+		defParams: []float64{20},
+		lines:     []string{"cci"},
+		defSrc:    "hlc3",
+		bars:      warmBars,
+		calc: func(bars []indBar, sp IndSpec) map[string][]float64 {
+			return map[string][]float64{"cci": cciSeries(srcSeries(bars, sp.Src), int(sp.Params[0]))}
+		},
+	},
 }
 
 // normalize mengisi default (params kurang, src/maType kosong) supaya baris tersimpan selalu lengkap.
@@ -116,6 +127,9 @@ func (sp *IndSpec) normalize() {
 	}
 	if sp.Src == "" {
 		sp.Src = "close"
+		if d.defSrc != "" {
+			sp.Src = d.defSrc
+		}
 	}
 	if d.maTypes != nil && sp.MaType == "" {
 		sp.MaType = d.maTypes[0]

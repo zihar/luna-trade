@@ -22,6 +22,9 @@ const IND_ALERTABLE={
   STOCH:{ lines:[['k','%K'],['d','%D']], dec:()=>2,
     title:(sp)=>`Stoch (${(sp.params||[]).join(', ')})`,
     spec:(name)=>({ params:effParams(name)||[14,1,3], src:'close' }) },
+  // CCI: TV "CCI (20, hlc3)" (judul default), satu garis; Source default hlc3.
+  CCI:{ lines:[['cci','CCI']], dec:()=>2,
+    spec:(name)=>({ params:effParams(name)||[20], src:IND_SRC[indInput(name,'src')]||'hlc3' }) },
 };
 const IND_ALERT_CONDS=[['cross','Crossing'],['up','Crossing Up'],['down','Crossing Down']];
 const IND_ALERT_COND_LABEL=Object.fromEntries(IND_ALERT_CONDS);

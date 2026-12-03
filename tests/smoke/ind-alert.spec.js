@@ -172,3 +172,32 @@ test('Stoch: klik kanan pane Stoch → dialog %K/%D; spec tanpa MA type; daftar 
   await expect(page.locator('#alertList .al-main')).toHaveText('EURUSD · Stoch (14, 1, 3) · %D Crossing Up 20.00 · M15');
   assertNoPageErrors(page);
 });
+
+// CCI (TV): judul "CCI (20, hlc3)" — Source default hlc3; satu garis → dropdown kedua disembunyikan.
+test('CCI: klik kanan pane CCI → dialog satu garis; spec dgn src hlc3', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => addInd('CCI'));
+  await expect.poll(() => page.evaluate(() => activeInd.CCI || null)).not.toBeNull();
+  const pt = await page.evaluate(() => {
+    const pid = activeInd.CCI, rect = document.querySelector('#chart').getBoundingClientRect();
+    let p = chart.convertToPixel({ dataIndex: chart.getDataList().length - 20, value: 0 }, { paneId: pid, absolute: true });
+    if (Array.isArray(p)) p = p[0];
+    return { x: rect.left + p.x, y: rect.top + p.y };
+  });
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.click(pt.x, pt.y, { button: 'right' });
+  const first = page.locator('.ctxmenu .ctxitem').first();
+  await expect(first).toContainText(/^🔔 Add alert on CCI \(20, hlc3\) at -?\d+\.\d\d…/);
+  await first.click();
+  const m = page.locator('#indAlertModal.show .dmodal');
+  await expect(m.locator('.ia-src option')).toHaveText(['CCI (20, hlc3)']);
+  await expect(m.locator('.ia-line')).toBeHidden();
+
+  const posted = page.waitForRequest((r) => r.url().endsWith('/api/alerts') && r.method() === 'POST');
+  await m.locator('.ia-val').fill('-100');
+  await m.locator('.ia-create').click();
+  const body = JSON.parse((await posted).postData());
+  expect(body.ind).toEqual({ name: 'CCI', line: 'cci', params: [20], src: 'hlc3' });
+  expect(body.value).toBe(-100);
+  assertNoPageErrors(page);
+});

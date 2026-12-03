@@ -199,3 +199,23 @@ func stochSeries(bars []indBar, n int) []float64 {
 	}
 	return out
 }
+
+// cciSeries = tviCci: (src − SMA(src,n)) / (0.015 · mean|src − SMA|); deviasi nol → kosong (NaN).
+func cciSeries(src []float64, n int) []float64 {
+	ma := smaSeries(src, n)
+	out := nanSeries(len(src))
+	for i, m := range ma {
+		if math.IsNaN(m) {
+			continue
+		}
+		dev := 0.0
+		for j := i - n + 1; j <= i; j++ {
+			dev += math.Abs(src[j] - m)
+		}
+		dev /= float64(n)
+		if dev != 0 {
+			out[i] = (src[i] - m) / (0.015 * dev)
+		}
+	}
+	return out
+}
