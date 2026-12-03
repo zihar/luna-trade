@@ -26,7 +26,8 @@ const FULL = [
   'tests/helpers/app.js', 'tests/fixtures/**', 'tests/static-server.js', 'tests/global-*.js',
 ];
 
-const SKIP = ['**/*.go', 'go.mod', 'go.sum', 'vendor/**', 'internal/**', 'docs/**', '**/*.md',
+// testdata/** = data tes Go (indmath_test.go); node_modules = symlink di git worktree (untracked → dulu memicu suite penuh).
+const SKIP = ['**/*.go', 'go.mod', 'go.sum', 'vendor/**', 'internal/**', 'testdata/**', 'node_modules', 'docs/**', '**/*.md',
   'deploy/**', 'deploy.sh', 'Dockerfile', 'assets/**', 'scripts/**', '.github/**', '.gitignore',
   'tests/areas.js', 'tests/build-gallery.js', 'tests/helpers/gallery.js', 'tests/integration/**'];
 
