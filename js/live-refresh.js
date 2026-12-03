@@ -58,7 +58,7 @@ async function fetchFormingSeed(forTF){
   // Pasar tutup (akhir pekan/libur): seed tak berubah lagi → cukup SEKALI per TF/instrumen, jangan
   // poll tiap 5 dtk. Tapi sekali itu WAJIB: tanpa seed, bar periode berjalan (MN bulan ini, W/D yg
   // belum tutup) tak pernah tergambar — data awal hanya memuat candle `complete`.
-  if(marketClosed() && formingSeed && formingSeed.tf===tf && formingSeed.inst===inst) return;
+  if(marketClosed() && formingSeed && formingSeed.tf===tf && formingSeed.inst===inst && !formingSeed.synthetic) return;
   try{
     const at=Date.now();
     const r=await fetch(`/api/candles?instrument=${encodeURIComponent(sym)}&granularity=${GRAN[tf]||tf}&count=2`);

@@ -9,7 +9,10 @@
 //   1. seed tersimpan TF tujuan dipakai LANGSUNG saat switchTF (request seed ditahan → tetap ada wick);
 //   2. seed yang periodenya sudah lewat tidak dipakai (tak ada wick karangan dari periode lama);
 //   3. respons request lama yang mendarat belakangan tak menimpa cache yang lebih baru;
-//   4. cache per instrumen: seed pair lain tak dipakai.
+//   4. cache per instrumen: seed pair lain tak dipakai;
+//   5. TF yang BELUM pernah dibuka: wick dirakit dari data TF lain di memori (bar berjalan M15 →
+//      bar berjalan H1), tanpa menunggu request seed; pasar tutup → tak dirakit;
+//   6. seed rakitan tak menahan request seed sungguhan saat pasar tutup.
 
 const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
@@ -37,7 +40,7 @@ function bar(ts, tfMs, complete) {
 /** Stub /api/candles per granularity, data selalu sampai tepi live. Seed (count=2) bisa ditahan. */
 async function installCandles(page) {
   const ctl = { hold: false, held: [] };
-  await page.route('**/api/candles*', (route) => {
+  const handle = (route) => {
     const url = new URL(route.request().url());
     const tfMs = TF_MS[url.searchParams.get('granularity')] || TF_MS.M15;
     const count = +url.searchParams.get('count') || 0;
@@ -45,7 +48,7 @@ async function installCandles(page) {
     const formingOpen = Math.floor(Date.now() / tfMs) * tfMs;
     let candles = [];
     if (count === 2) {
-      if (ctl.hold) { ctl.held.push(route); return undefined; }
+      if (ctl.hold) { ctl.held.push(() => handle(route)); return undefined; }
       candles = [bar(formingOpen - tfMs, tfMs, true), bar(formingOpen, tfMs, false)];
     } else {
       const start = from ? Date.parse(from) : formingOpen - 300 * tfMs;
@@ -53,7 +56,8 @@ async function installCandles(page) {
       candles.push(bar(formingOpen, tfMs, false));
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candles }) });
-  });
+  };
+  await page.route('**/api/candles*', handle);
   return ctl;
 }
 
@@ -102,7 +106,7 @@ test.describe('cache seed bar berjalan per TF', () => {
     expect(r.last.timestamp).toBe(r.forming.timestamp);
     expect(r.last.low, 'wick sudah tergambar di chart').toBe(r.cached.low);
     ctl.hold = false;
-    ctl.held.splice(0).forEach((rt) => rt.fallback());
+    ctl.held.splice(0).forEach((release) => release());
     assertNoPageErrors(page);
   });
 
@@ -113,12 +117,14 @@ test.describe('cache seed bar berjalan per TF', () => {
       const c = formingSeedCache[inst + '|H1'].sd.candle;
       c.timestamp -= 2 * 3600e3; // periode seed sudah tutup
       await switchTF('H1');
-      return { seed: formingSeed, forming: formingBar, wickLow: c.low };
+      return { seed: formingSeed, forming: formingBar, staleTs: c.timestamp };
     });
-    expect(r.seed, 'seed basi tak boleh dipasang').toBeNull();
-    expect(r.forming.low, 'tanpa seed: tak ada wick karangan').toBeGreaterThan(r.wickLow);
+    // Seed basi tak dipasang. Yang boleh ada hanya seed RAKITAN periode kini (dari bar M15 di jam ini).
+    expect(r.seed === null || r.seed.synthetic === true, 'seed basi tak boleh dipasang').toBe(true);
+    expect(r.forming.timestamp, 'bar berjalan di periode kini, bukan periode seed basi').toBe(Math.floor(Date.now() / 3600e3) * 3600e3);
+    expect(r.forming.timestamp).not.toBe(r.staleTs);
     ctl.hold = false;
-    ctl.held.splice(0).forEach((rt) => rt.fallback());
+    ctl.held.splice(0).forEach((release) => release());
     assertNoPageErrors(page);
   });
 
@@ -135,6 +141,54 @@ test.describe('cache seed bar berjalan per TF', () => {
     expect(r.kept).toBe(1);
     expect(r.inst).toBe('EUR_USD');
     expect(r.other, 'seed XAU tak boleh dipakai di EUR').toBeNull();
+    assertNoPageErrors(page);
+  });
+
+  test('TF pertama kali dibuka → wick dirakit dari bar berjalan TF lama, tanpa menunggu seed', async ({ page }) => {
+    const ctl = await boot(page);
+    await tick(page);
+    await page.waitForFunction(() => formingBar && formingBar.timestamp > 0, null, { timeout: 10000 });
+    const m15 = await page.evaluate(() => ({ ...formingBar }));
+    ctl.hold = true;
+    const r = await page.evaluate(async () => {
+      const hadCache = !!cachedFormingSeed('H1');
+      await switchTF('H1');
+      return { hadCache, seed: formingSeed, forming: formingBar, last: chart.getDataList().slice(-1)[0] };
+    });
+    expect(r.hadCache, 'prasyarat: H1 belum pernah punya seed').toBe(false);
+    expect(ctl.held.length, 'prasyarat: request seed H1 tertahan').toBeGreaterThan(0);
+    expect(r.seed && r.seed.synthetic).toBe(true);
+    expect(r.forming.timestamp).toBe(Math.floor(Date.now() / 3600e3) * 3600e3);
+    expect(r.forming.low, 'wick H1 ≤ low bar berjalan M15 (yg ada di dalam jam ini)').toBeLessThanOrEqual(m15.low);
+    expect(r.last.low).toBe(r.forming.low);
+    // Seed OANDA tiba → menggantikan rakitan, wick tak menyusut.
+    ctl.hold = false;
+    ctl.held.splice(0).forEach((release) => release());
+    await page.waitForFunction(() => formingSeed && !formingSeed.synthetic && formingSeed.tf === 'H1', null, { timeout: 10000 });
+    await tick(page);
+    const after = await page.evaluate(() => ({ forming: formingBar, seed: formingSeed.candle }));
+    expect(after.forming.low).toBeLessThanOrEqual(Math.min(r.forming.low, after.seed.low));
+    assertNoPageErrors(page);
+  });
+
+  test('pasar tutup → tak ada seed rakitan; seed rakitan tak menahan request seed', async ({ page }) => {
+    const ctl = await boot(page);
+    await primeH1(page, ctl); // tfData H1 termuat; kembali di M15 dgn request seed tertahan
+    const r = await page.evaluate(() => {
+      const open = synthFormingSeed('H1', [formingBar]);
+      liveTicks[inst] = { ...liveTicks[inst], time: new Date(Date.now() - 3600e3).toISOString() };
+      return { open: !!(open && open.synthetic), closed: synthFormingSeed('H1', [formingBar]) };
+    });
+    expect(r.open, 'prasyarat: pasar buka → rakitan ada').toBe(true);
+    expect(r.closed, 'pasar tutup → tak dirakit').toBeNull();
+    const before = ctl.held.length;
+    await page.evaluate(() => {
+      formingSeed = { tf: currentTF, inst, prevTs: null, synthetic: true, candle: { ...formingSeed.candle } };
+      fetchFormingSeed();
+    });
+    await expect.poll(() => ctl.held.length, { message: 'request seed tetap dikirim' }).toBeGreaterThan(before);
+    ctl.hold = false;
+    ctl.held.splice(0).forEach((release) => release());
     assertNoPageErrors(page);
   });
 });

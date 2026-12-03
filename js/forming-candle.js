@@ -20,7 +20,10 @@ function pushFormingCandle(){
   // Seed diterima bila lebih baru dari candle complete terakhir (bukan lagi cocok-persis
   // dgn grid, yg dulu bikin seed benar terbuang saat openTs grid meleset).
   const seed = (formingSeed && formingSeed.tf===currentTF && formingSeed.inst===inst && formingSeed.candle
-                && formingSeed.candle.timestamp>last.timestamp) ? formingSeed.candle : null;
+                && formingSeed.candle.timestamp>last.timestamp
+                // seed rakitan (synthFormingSeed) tak punya prevTs server → tak boleh dipakai lewat periodenya
+                && !(formingSeed.synthetic && now>=stepBarTs(currentTF, formingSeed.candle.timestamp, 1)))
+               ? formingSeed.candle : null;
   // Pasar tutup (akhir pekan/libur): tak ada tick, jadi bar berjalan HANYA boleh berasal dari seed
   // OANDA apa adanya — mis. bar MN bulan ini / W minggu ini yang belum `complete`. Jalur grid
   // (sintesis last+DUR dari tick) dilarang: ia akan mengarang bar Sabtu dari harga beku Jumat.
@@ -61,6 +64,37 @@ function pushFormingCandle(){
   try{ chart.updateData(formingBar); }catch(e){}
 }
 function clearFormingBar(){ formingBar=null; }
+// Seed RAKITAN utk TF yang belum punya seed sama sekali (pertama kali dibuka sejak halaman dimuat):
+// high/low periode berjalan disusun dari data yang sudah ada di memori — candle TF lain yang open-nya
+// jatuh di periode ini (tfData & seed tersimpan), plus `extra` (bar berjalan TF lama). Tanpa ini bar
+// berjalan tampil tanpa wick sampai request count=2 tiba (beberapa detik).
+// Sah sebagai BATAS BAWAH ekstrem: bar apa pun yang open-nya ≥ awal periode & datanya ≤ sekarang
+// (< akhir periode) seluruhnya berada di dalam periode ini — tak bergantung TF sumbernya selaras.
+// Seed OANDA yang tiba kemudian menggantikannya; high/low bar berjalan monotonik jadi tak menyusut.
+function synthFormingSeed(tf, extra){
+  if(marketClosed()) return null;                 // tanpa tick: bar berjalan hanya boleh dari seed OANDA
+  const a=revealed(tf), last=a.length ? a[a.length-1] : null; if(!last) return null;
+  const now=Date.now(), openTs=stepBarTs(tf, last.timestamp, 1), end=stepBarTs(tf, openTs, 1);
+  // Periode grid harus benar-benar periode kini. Tidak (data ketinggalan, gap akhir pekan, boundary
+  // non-grid D/H4 sesudah weekend) → jangan merakit; jalur lama (roll / tunggu seed) yang menangani.
+  if(now<openTs || now>=end) return null;
+  let hi=-Infinity, lo=Infinity, close=null, closeTs=-Infinity;
+  const take=c=>{
+    if(!c || !(c.timestamp>=openTs && c.timestamp<end) || !isFinite(c.high) || !isFinite(c.low)) return;
+    hi=Math.max(hi,c.high); lo=Math.min(lo,c.low);
+    if(c.timestamp>=closeTs){ closeTs=c.timestamp; close=c.close; }
+  };
+  for(const y in tfData){
+    if(y===tf) continue;
+    const b=tfData[y]; if(!b) continue;
+    for(let i=b.length-1; i>=0 && b[i].timestamp>=openTs; i--) take(b[i]);
+    const s=cachedFormingSeed(y); if(s) take(s.candle);
+  }
+  (extra||[]).forEach(take);
+  if(!(hi>=lo)) return null;                      // tak ada sumber di periode ini
+  return {tf, inst, prevTs:null, synthetic:true,
+    candle:{timestamp:openTs, open:last.close, high:hi, low:lo, close, volume:0}};
+}
 
 function initPriceTimer(){
   chartWmEl=document.createElement('div');
