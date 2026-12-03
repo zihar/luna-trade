@@ -151,6 +151,12 @@ func main() {
 		startAlertMonitor()
 	}
 
+	// Monitor alert indikator (RSI dst.): cukup token — candle diambil lewat handler /api/candles yang
+	// sama dgn chart. Nonaktifkan via INDICATOR_ALERT_MONITOR=0.
+	if os.Getenv("INDICATOR_ALERT_MONITOR") != "0" {
+		startIndicatorAlertMonitor(handlerCandleFetch(withM3(candlesHandler(token))))
+	}
+
 	mux := http.NewServeMux()
 	// Shell statik (index.html, assets/) publik; data di balik sesi (requireUser).
 	mux.Handle("/", noCache(http.FileServer(http.Dir("."))))

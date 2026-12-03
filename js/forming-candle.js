@@ -123,8 +123,12 @@ klinecharts.registerOverlay({
 });
 function drawAlertLines(){
   alerts.forEach(a=>{ if(a.oid){ try{chart.removeOverlay(a.oid);}catch(e){} a.oid=null; } });
-  alerts.filter(a=>a.sym===inst && !a.drawId).forEach(a=>{   // alert garis: objeknya SUDAH jadi garisnya
+  alerts.filter(a=>a.sym===inst && !a.drawId && !a.ind).forEach(a=>{   // alert garis: objeknya SUDAH jadi garisnya
     try{ a.oid=chart.createOverlay({name:'alertLine', points:[{value:a.price}], lock:true}); }catch(e){}
+  });
+  // alert indikator: garis ambang di pane indikatornya (js/ind-alert.js)
+  alerts.filter(a=>a.ind && !a.triggeredAt).forEach(a=>{ const pid=indAlertPane(a); if(!pid) return;
+    try{ a.oid=chart.createOverlay({name:'alertLine', points:[{value:a.value}], lock:true}, pid); }catch(e){}
   });
 }
 // Judul satu baris alert. Alert biasa tetap "Crossing <harga>"; alert garis menyebut kondisi dan
@@ -134,6 +138,7 @@ function drawAlertLines(){
 // bahkan sudah berselisih isinya dgn OBJ_TITLE ("Line" vs "Extended Line").
 function alertTitle(a){
   const cond=COND_LABEL[a.cond||'cross']||COND_LABEL.cross;
+  if(a.ind) return `${dispSym(a.sym)} · ${indAlertText(a)} · ${a.gran}`;
   if(!a.drawId) return `${dispSym(a.sym)} ${cond} ${a.price}`;
   return `${dispSym(a.sym)} · ${drawAlertLabel(a.drawId)} · ${cond}`;
 }
@@ -183,7 +188,7 @@ function createAlertAt(price){
 let replayFiredAlerts = new Set();   // id alert yg sudah bunyi di run replay ini (dedup, non-destruktif)
 function checkAlerts(c){
   if(!replayMode) return;            // LIVE ditangani server monitor → cegah dobel
-  const fired=alerts.filter(a=>a.sym===inst && c.low<=a.price && a.price<=c.high && !replayFiredAlerts.has(a.id));
+  const fired=alerts.filter(a=>a.sym===inst && !a.ind && c.low<=a.price && a.price<=c.high && !replayFiredAlerts.has(a.id));
   if(!fired.length) return;
   fired.forEach(a=>{
     replayFiredAlerts.add(a.id);     // JANGAN hapus alert server (simulasi)
@@ -206,7 +211,7 @@ async function alertPoll(){
     // yg tak ada hubungannya) mem-POST ulang anchor tiap alert garis di instrumen ini, sia-sia.
     const next=(rows||[]).map(a=>({id:a.id, sym:a.instrument, price:a.price, triggeredAt:a.triggeredAt,
       oid:(byId[a.id]&&byId[a.id].oid)||null, cond:a.cond||'cross', drawId:a.drawId||'',
-      t1:a.t1, p1:a.p1, t2:a.t2, p2:a.p2, pOff:a.pOff||0}));
+      t1:a.t1, p1:a.p1, t2:a.t2, p2:a.p2, pOff:a.pOff||0, ind:a.ind||null, gran:a.gran||'', value:a.value}));
     // deteksi triggered baru → toast + Notification + ack (hapus)
     for(const a of rows){
       if(a.triggeredAt!=null && !shownTriggered.has(a.id)){
@@ -219,7 +224,8 @@ async function alertPoll(){
         const zonaCond = a.cond==='enter' || a.cond==='exit';
         const condTxt = (COND_LABEL[a.cond||'cross']||COND_LABEL.cross).toLowerCase();
         // Long/Short (TV): "<objek>: price hits <level> at <harga>. Qty: <n>. PnL: <p&l>".
-        const msg = POS_LEVEL_NAME[a.cond] ? `${dispSym(a.instrument)} — ${drawAlertLabel(a.drawId)}: price hits ${POS_LEVEL_NAME[a.cond]} at ${fmtPx(a.p1)}${posAlertTail(a.drawId, a.cond)}`
+        const msg = a.ind ? indAlertMsg({ind:a.ind, cond:a.cond, value:a.value, sym:a.instrument, gran:a.gran})
+                  : POS_LEVEL_NAME[a.cond] ? `${dispSym(a.instrument)} — ${drawAlertLabel(a.drawId)}: price hits ${POS_LEVEL_NAME[a.cond]} at ${fmtPx(a.p1)}${posAlertTail(a.drawId, a.cond)}`
                   : a.drawId ? `${dispSym(a.instrument)} — ${condTxt}${zonaCond?'':' your line'}`
                              : dispSym(a.instrument)+' crossed '+a.price;
         notifyAlertFired(msg);   // bunyi + kartu yg bertahan (js/alert-notify.js) — toast 3,8 dtk dulu mudah terlewat

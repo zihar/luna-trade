@@ -62,6 +62,7 @@ function toggleFullscreen(){
 function altAddAlert(){
   const o=selectedId!=null ? chart.getOverlayById(selectedId) : null;
   if(o && OBJ_MENU_ALERT.has(o.name) && ALERTABLE.has(o.name)){ openObjSettings(o, innerWidth/2, innerHeight/3, 'alert'); return; }
+  if(indAlertHotkey()) return;   // kursor di pane indikator → alert indikator (js/ind-alert.js)
   openAlertDialog();
 }
 window.addEventListener('keydown',e=>{
