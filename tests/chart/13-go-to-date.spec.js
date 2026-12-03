@@ -72,3 +72,55 @@ test('tanggal lebih lama dari data termuat → history dimuat lalu digeser ke sa
   await expect(page.locator('#gotoDate')).not.toHaveClass(/show/);
   assertNoPageErrors(page);
 });
+
+// Tab Custom range (riset TV): terisi bar pertama & terakhir yang tampak; rentang diterapkan persis,
+// interval tetap; terlalu lebar → ujung akhir dipertahankan; tanggal mendatang mati.
+const visBars = (page) => page.evaluate(() => gtdVisibleBars());
+
+test('Custom range: isi awal = bar tampak; rentang diterapkan persis & interval tetap', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => applyTimezone('UTC'));
+  const tf0 = await page.evaluate(() => currentTF);
+  const v0 = await visBars(page);
+  const ts = await page.evaluate((v) => [chart.getDataList()[v.from].timestamp, chart.getDataList()[v.to].timestamp], v0);
+  await page.keyboard.press('Alt+G');
+  const dlg = page.locator('#gotoDate');
+  await dlg.locator('.gtd-tab[data-tab="range"]').click();
+  await expect(dlg.locator('[data-pane="range"]')).toBeVisible();
+  await expect(dlg.locator('[data-pane="date"]')).toBeHidden();
+  const a = fmt(ts[0]), b = fmt(ts[1]);
+  await expect(dlg.locator('.gtd-from-date')).toHaveValue(a.date);
+  await expect(dlg.locator('.gtd-from-time')).toHaveValue(a.time);
+  await expect(dlg.locator('.gtd-to-date')).toHaveValue(b.date);
+  await expect(dlg.locator('.gtd-to-time')).toHaveValue(b.time);
+  const today = new Date().toISOString().slice(0, 10);
+  expect(await dlg.locator('.gtd-to-date').getAttribute('max')).toBe(today);
+
+  // rentang 48 bar di tengah data → tepat 48 bar tampak, kiri = from, kanan = to
+  const want = await page.evaluate(() => { const dl = chart.getDataList(), i = Math.floor(dl.length * 0.4); return { i0: i, i1: i + 47, from: dl[i].timestamp, to: dl[i + 47].timestamp }; });
+  const f = fmt(want.from), t = fmt(want.to);
+  await dlg.locator('.gtd-from-date').fill(f.date); await dlg.locator('.gtd-from-time').fill(f.time);
+  await dlg.locator('.gtd-to-date').fill(t.date); await dlg.locator('.gtd-to-time').fill(t.time);
+  await dlg.locator('.gtd-go').click();
+  await expect(dlg).not.toHaveClass(/show/);
+  await expect.poll(() => visBars(page)).toEqual({ from: want.i0, to: want.i1 });
+  expect(await page.evaluate(() => currentTF)).toBe(tf0);
+  assertNoPageErrors(page);
+});
+
+test('Custom range terlalu lebar untuk zoom → ujung akhir dipertahankan, awal terpotong', async ({ page }) => {
+  const h = historyRoute(10);
+  await gotoApp(page, { beforeGoto: h.install });
+  const first0 = await page.evaluate(() => chart.getDataList()[0].timestamp);
+  const from = first0 - 3000 * STEP;   // butuh 10 putaran history → ±3500 bar, > lebar plot pada zoom minimum
+  const r = await page.evaluate(async (f) => {
+    const dl0 = chart.getDataList(), toTs = dl0[dl0.length - 20].timestamp;
+    await goToRange(f, toTs);
+    const dl = chart.getDataList();
+    return { i1: dl.findIndex((k) => k.timestamp === toTs), i0: dl.findIndex((k) => k.timestamp === f), vis: gtdVisibleBars() };
+  }, from);
+  expect(r.i0).toBeGreaterThanOrEqual(0);              // history termuat sampai `from`
+  expect(r.vis.to).toBe(r.i1);                         // ujung akhir dipertahankan
+  expect(r.vis.from).toBeGreaterThan(r.i0);            // awal terpotong
+  assertNoPageErrors(page);
+});

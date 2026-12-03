@@ -4,7 +4,12 @@
 // bar pertama yang termuat, history lama dimuat dulu lewat jalur scroll-kiri biasa
 // (js/history-load.js: scrollToDataIndex(0) → loadDataCallback 'forward'), diulang sampai
 // tanggalnya terjangkau, server kehabisan data, atau batas percobaan. Tanggal di masa depan
-// / sesudah bar terakhir → bar terbaru. Tab "Custom range" milik TV belum ada.
+// / sesudah bar terakhir → bar terbaru.
+//
+// Tab "Custom range" (riset TV, docs/tv-gap-research-2026-12-03.md): dua baris tanggal + jam, terisi dari
+// bar pertama & terakhir yang tampak; tanggal mendatang mati. Rentang diterapkan persis (bar `from` di tepi
+// kiri, bar `to` di tepi kanan) dan INTERVAL TIDAK BERUBAH — hanya zoom (barSpace) & scroll. Rentang terlalu
+// lebar untuk zoom minimum → ujung AKHIR dipertahankan, awalnya terpotong (TV).
 
 // wall-clock (y,m,d,h,mi) di zona tz → epoch ms (dua iterasi cukup utk lompatan DST).
 function gtdWallToUtc(y, mo, d, h, mi, tz){
@@ -44,11 +49,8 @@ function gtdCenterIndex(idx){
   }catch(e){}
 }
 let gtdBusy = false;
-async function goToDate(ts){
-  if(gtdBusy) return false;
-  gtdBusy = true;
-  try{
-    // muat history lama sampai tanggalnya terjangkau (maks 20 putaran = 100k bar > HISTORY_MAX_BARS)
+// muat history lama sampai ts terjangkau (maks 20 putaran = 100k bar > HISTORY_MAX_BARS)
+async function gtdLoadUntil(ts){
     for(let i = 0; i < 20; i++){
       const dl = chart.getDataList();
       if(!dl.length || ts >= dl[0].timestamp) break;
@@ -59,6 +61,12 @@ async function goToDate(ts){
       while(chart.getDataList().length === n0 && Date.now() - t0 < 6000) await new Promise(r => setTimeout(r, 60));
       if(chart.getDataList().length === n0) break;
     }
+}
+async function goToDate(ts){
+  if(gtdBusy) return false;
+  gtdBusy = true;
+  try{
+    await gtdLoadUntil(ts);
     const dl = chart.getDataList(); if(!dl.length) return false;
     if(ts >= dl[dl.length - 1].timestamp){ chart.scrollToRealTime(); return true; }
     const idx = gtdIndexAt(dl, ts);
@@ -69,21 +77,79 @@ async function goToDate(ts){
   } finally { gtdBusy = false; }
 }
 
+// indeks bar pertama & terakhir yang PUSATNYA di dalam area plot → {from, to} | null
+function gtdVisibleBars(){
+  const dl = chart.getDataList(), r = chart.getVisibleRange(), w = chart.getSize('candle_pane', 'main').width;
+  const xOf = (i) => chart.convertToPixel({ dataIndex: i }, { paneId: 'candle_pane' }).x;
+  let from = null, to = null;
+  for(let i = Math.max(0, Math.floor(r.realFrom) - 1); i <= Math.min(dl.length - 1, Math.ceil(r.realTo) + 1); i++){
+    const x = xOf(i); if(!(x >= 0 && x <= w)) continue;
+    if(from == null) from = i; to = i;
+  }
+  return from == null ? null : { from, to };
+}
+const gtdBarSpace = () => { const b = chart.getBarSpace(); return (b && typeof b === 'object') ? b.bar : b; };
+// Custom range: bar pertama ≥ fromTs di tepi kiri, bar terakhir ≤ toTs di tepi kanan, interval tetap.
+async function goToRange(fromTs, toTs){
+  if(gtdBusy) return false;
+  if(toTs < fromTs){ const t = fromTs; fromTs = toTs; toTs = t; }
+  gtdBusy = true;
+  try{
+    await gtdLoadUntil(fromTs);
+    const dl = chart.getDataList(); if(!dl.length) return false;
+    const i1 = gtdIndexAt(dl, toTs);
+    let i0 = gtdIndexAt(dl, fromTs);
+    if(dl[i0].timestamp < fromTs && i0 < i1) i0++;   // bar yang dimulai SEBELUM from tak ikut
+    const w = chart.getSize('candle_pane', 'main').width; if(!(w > 0)) return false;
+    chart.setBarSpace(w / (i1 - i0 + 1));             // diklem klinecharts → rentang lebar: awal terpotong
+    chart.scrollToDataIndex(i1);
+    // koreksi per piksel: pusat bar i1 = ½ bar dari tepi kanan plot (ujung akhir selalu dipertahankan)
+    const bs = gtdBarSpace(), x = chart.convertToPixel({ dataIndex: i1 }, { paneId: 'candle_pane' }).x;
+    if(isFinite(x) && bs > 0) chart.scrollByDistance(w - bs / 2 - x);
+    return true;
+  } finally { gtdBusy = false; }
+}
+
 const openGoToDate = (function(){
   const scrim = document.createElement('div'); scrim.className = 'dmodal-scrim'; scrim.id = 'gotoDate';
   scrim.innerHTML = '<div class="dmodal gtd-box" role="dialog" aria-modal="true" aria-label="Go to">'
     + '<div class="dm-head"><span class="dm-title">Go to</span><button class="dm-x" title="Close" aria-label="Close">✕</button></div>'
-    + '<div class="dm-body"><div class="pp-lbl">Date</div><div class="gtd-row">'
+    + '<div class="dm-tabs"><button class="gtd-tab on" data-tab="date">Date</button><button class="gtd-tab" data-tab="range">Custom range</button></div>'
+    + '<div class="dm-body"><div class="gtd-pane" data-pane="date"><div class="pp-lbl">Date</div><div class="gtd-row">'
     + '<input type="date" class="gtd-date" aria-label="Date"><input type="time" class="gtd-time" aria-label="Time">'
     + '</div></div>'
+    + '<div class="gtd-pane" data-pane="range" hidden><div class="pp-lbl">From</div><div class="gtd-row">'
+    + '<input type="date" class="gtd-from-date" aria-label="From date"><input type="time" class="gtd-from-time" aria-label="From time">'
+    + '</div><div class="pp-lbl gtd-lbl2">To</div><div class="gtd-row">'
+    + '<input type="date" class="gtd-to-date" aria-label="To date"><input type="time" class="gtd-to-time" aria-label="To time">'
+    + '</div></div></div>'
     + '<div class="dm-foot"><button class="dm-ghost gtd-cancel">Cancel</button><button class="dm-close gtd-go">Go to</button></div></div>';
   document.body.appendChild(scrim);
   const box = scrim.querySelector('.dmodal'), dIn = scrim.querySelector('.gtd-date'), tIn = scrim.querySelector('.gtd-time');
+  const q = (c) => scrim.querySelector(c);
+  const fD = q('.gtd-from-date'), fT = q('.gtd-from-time'), tD = q('.gtd-to-date'), tT = q('.gtd-to-time');
+  const tz = () => (typeof chartTZ !== 'undefined' && chartTZ) || 'UTC';
+  let tab = 'date';
+  // kelas gtd-* (bukan dm-tab/dm-pane): dialog ini selalu ada di DOM, jadi selector generik modal objek tak boleh ikut menemukannya
+  const setTab = (t) => { tab = t;
+    scrim.querySelectorAll('.gtd-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    scrim.querySelectorAll('.gtd-pane').forEach(p => { p.hidden = p.dataset.pane !== t; });
+    (t === 'range' ? fD : dIn).focus(); };
+  scrim.querySelectorAll('.gtd-tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
   const close = () => scrim.classList.remove('show');
+  // input tanggal+jam → epoch ms (zona chart); null bila tanggal kosong/tak valid
+  const readTs = (d, t) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.value || ''); if(!m) return null;
+    const tm = /^(\d{2}):(\d{2})/.exec(t.value || '') || [0, '00', '00'];
+    return gtdWallToUtc(+m[1], +m[2] - 1, +m[3], +tm[1], +tm[2], tz());
+  };
   const go = () => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dIn.value || ''); if(!m){ dIn.focus(); return; }
-    const tm = /^(\d{2}):(\d{2})/.exec(tIn.value || '') || [0, '00', '00'];
-    const ts = gtdWallToUtc(+m[1], +m[2] - 1, +m[3], +tm[1], +tm[2], (typeof chartTZ !== 'undefined' && chartTZ) || 'UTC');
+    if(tab === 'range'){
+      const a = readTs(fD, fT); if(a == null){ fD.focus(); return; }
+      const b = readTs(tD, tT); if(b == null){ tD.focus(); return; }
+      close(); goToRange(a, b); return;
+    }
+    const ts = readTs(dIn, tIn); if(ts == null){ dIn.focus(); return; }
     close(); goToDate(ts);
   };
   scrim.querySelector('.dm-x').onclick = scrim.querySelector('.gtd-cancel').onclick = close;
@@ -91,11 +157,17 @@ const openGoToDate = (function(){
   scrim.addEventListener('mousedown', e => { if(e.target === scrim) close(); });
   box.addEventListener('keydown', e => { e.stopPropagation();
     if(e.key === 'Enter'){ e.preventDefault(); go(); } else if(e.key === 'Escape'){ e.preventDefault(); close(); } });
+  const fill = (d, t, ts) => { const p = gtdParts(ts, tz()); d.value = p.date; t.value = p.time; };
   return function(){
-    // isi awal = bar di tengah tampilan (TV: tanggal yang sedang dilihat)
-    try{ const dl = chart.getDataList(), r = chart.getVisibleRange();
-      const k = dl[Math.min(dl.length - 1, Math.max(0, Math.round((r.realFrom + r.realTo) / 2)))];
-      if(k){ const p = gtdParts(k.timestamp, (typeof chartTZ !== 'undefined' && chartTZ) || 'UTC'); dIn.value = p.date; tIn.value = p.time; } }catch(e){}
-    scrim.classList.add('show'); dIn.focus();
+    // isi awal: Date = bar di tengah tampilan; Custom range = bar pertama & terakhir yang tampak (TV)
+    try{ const dl = chart.getDataList(), r = chart.getVisibleRange(), last = dl.length - 1;
+      const at = (i) => dl[Math.min(last, Math.max(0, i))];
+      const k = at(Math.round((r.realFrom + r.realTo) / 2));
+      if(k) fill(dIn, tIn, k.timestamp);
+      const vis = gtdVisibleBars();
+      if(vis){ fill(fD, fT, dl[vis.from].timestamp); fill(tD, tT, dl[vis.to].timestamp); }
+      const today = gtdParts(Date.now(), tz()).date;   // tanggal mendatang mati
+      fD.max = tD.max = today; }catch(e){}
+    scrim.classList.add('show'); setTab(tab);
   };
 })();
