@@ -255,12 +255,14 @@ function delHooks(){ return {
         const ts=subBar(o.name) ? null : fidxToTs(ni);
         pts[i]= ts!=null ? {timestamp:ts, value:nv} : {dataIndex:ni, value:nv}; }
     }
+    if(o.name==='anchoredVwap') avwapSnapPoints(pts);   // harga = VWAP jangkar, bukan kursor (js/draw-avwap.js)
     try{ chart.overrideOverlay({id:o.id, points:pts}); }catch(_){}
     return true;                                        // lewati snap bawaan klinecharts
   },
   // scheduleSaveDraws() WAJIB ikut: tanpa itu hasil drag tak tersimpan & tak masuk history undo.
   onPressedMoveEnd:(e)=>{ dragBase=null; cloneArmed=false; cloneDone=false; dragSelDone=false; try{ msDragEnd(); }catch(_){}
-    try{ if(e&&e.overlay) anchorAfterDrag(e.overlay.id); }catch(_){}   // Text ber-anchor: posisi layar baru (js/draw-anchor.js)
+    try{ if(e&&e.overlay) anchorAfterDrag(e.overlay.id); }catch(_){}
+    try{ if(e&&e.overlay&&e.overlay.name==='anchoredVwap') avwapSnapOverlay(e.overlay.id); }catch(_){}   // js/draw-avwap.js   // Text ber-anchor: posisi layar baru (js/draw-anchor.js)
     try{ if(magnetActive()&&e&&e.overlay) refineMagnetPoints(e.overlay.id); }catch(_){}
     try{scheduleSaveDraws();}catch(_){} return false; },
   onDrawStart:(e)=>{ pendingClicks=[]; return false; },   // buang sisa klik dari gambar yg batal
@@ -352,6 +354,7 @@ function delHooks(){ return {
       }
     } }catch(_){}
     pendingClicks=[];
+    if(o && o.name==='anchoredVwap') avwapSnapOverlay(o.id);   // handle menempel ke garis VWAP (TV)
     try{expandPosition(o); expandBox(o); expandEllipse(o); snapshotFibSettings(o); applyTextInput(o);}catch(_){}
     if(magnetActive() && o) refineMagnetPoints(o.id);   // magnet: geser titik ke OHLC M5 presisi (async, on-demand)
     // measure (ephemeral): id-nya dipegang di sini, BUKAN saat di-arm — supaya Esc selama menggambar

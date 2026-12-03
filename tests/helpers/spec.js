@@ -79,6 +79,8 @@ const TOOL_SPEC = [
   // ---- Positions ----
   { name: 'longPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Long Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },
   { name: 'shortPosition', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Short Position', clicks: 1, pointsAfter: 6, anchor: 'bar', anchorWhy: 'entry mendarat di center candle terpilih (index.html pra-Fase-2:3408-3412)', text: null, settings: 'pospopup', coords: null, persist: true },
+  // Anchored VWAP (js/draw-avwap.js): 1 klik, jangkar = waktu candle saja; harga titik = VWAP (bukan klik) → clickAxes x.
+  { name: 'anchoredVwap', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Anchored VWAP', clicks: 1, pointsAfter: 1, clickAxes: ['x'], anchor: 'bar', anchorWhy: 'jangkar = waktu candle yang diklik (TV: hanya waktu)', text: null, settings: 'modal', coords: 'bar', persist: true },
   { name: 'dateRange', group: 'positions', groupTitle: 'Forecasting and measurement tools', title: 'Date Range', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', fill: true, settings: 'modal', coords: 'points', persist: true },
 
   // ---- Measure ----

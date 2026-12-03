@@ -27,7 +27,7 @@ const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
 const { toPixels, toPixel, barSpace, plotWidth, barGrid, nearestCenterX, quarterOffX } = require('../helpers/chart');
 const { drawTool, overlays, hoverableSpot, clickAt } = require('../helpers/draw');
-const { TOOL_SPEC, tolX, snapsCenter, TOL_Y_PX } = require('../helpers/spec');
+const { TOOL_SPEC, tolX, snapsCenter, TOL_Y_PX, axisOf } = require('../helpers/spec');
 
 // Tool yang memang TAK diuji di sini, masing-masing dengan alasannya. Bukan daftar
 // "yang gagal" — daftar "yang jalur drag-nya bukan jalur ini".
@@ -44,6 +44,7 @@ const BODY_SKIP = {
   arrowMarkUp: 'figure mark kecil: tak ada pixel hoverable ≥14px dari handle → badan == titik',
   arrowMarkDown: 'idem arrowMarkUp',
   text: 'kotak teks kecil: idem — semua pixel hoverable ada di dalam radius handle',
+  anchoredVwap: 'satu jangkar waktu; harga = VWAP (bukan kursor) → geser badan == geser jangkar, tercakup blok "titik"',
 };
 
 const DRAGGABLE = TOOL_SPEC.filter((s) => !DRAG_SKIP[s.name]);
@@ -165,7 +166,8 @@ test.describe('drag setelah objek jadi — titik', () => {
 
       const tx = tolX(spec, sp);
       expect(Math.abs(after[moved].x - wantX), `${spec.name}: titik tak mendarat di ${center ? 'tengah candle' : 'kursor'} (X, toleransi ${tx}px, ½bar=${sp / 2}px)`).toBeLessThanOrEqual(tx);
-      expect(Math.abs(after[moved].y - to.y), `${spec.name}: titik tak mendarat di kursor (Y)`).toBeLessThanOrEqual(TOL_Y_PX);
+      // clickAxes 'x' (Anchored VWAP): harga titik turunan data, bukan kursor → Y tak dinilai di sini
+      if (axisOf(spec, moved) === 'xy') expect(Math.abs(after[moved].y - to.y), `${spec.name}: titik tak mendarat di kursor (Y)`).toBeLessThanOrEqual(TOL_Y_PX);
       assertNoPageErrors(page);
     });
   }
@@ -223,9 +225,9 @@ test.describe('cakupan drag', () => {
   test('daftar pengecualian tetap eksplisit & beralasan', async () => {
     // Bukan assertion perilaku — penjaga agar pengecualian tak diam-diam bertambah.
     expect(Object.keys(DRAG_SKIP).sort()).toEqual(['longPosition', 'measure', 'shortPosition']);
-    expect(Object.keys(BODY_SKIP).sort()).toEqual(['arrowMarkDown', 'arrowMarkUp', 'text']);
+    expect(Object.keys(BODY_SKIP).sort()).toEqual(['anchoredVwap', 'arrowMarkDown', 'arrowMarkUp', 'text']);
     expect(DRAGGABLE.length, 'tool yang diuji drag titik').toBe(TOOL_SPEC.length - 3);
-    expect(BODY_DRAGGABLE.length, 'tool yang diuji drag badan').toBe(TOOL_SPEC.length - 6);
+    expect(BODY_DRAGGABLE.length, 'tool yang diuji drag badan').toBe(TOOL_SPEC.length - 7);
     console.log(`  drag titik: ${DRAGGABLE.length} tool · drag badan: ${BODY_DRAGGABLE.length} tool`);
   });
 });

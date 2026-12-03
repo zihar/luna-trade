@@ -4,7 +4,7 @@
 // menahan penyimpanan & efek-samping onDrawEnd selama proses clear/restore programatik.
 let suppressDrawSave=false, drawSaveTimer=null;
 const PERSIST_DRAW={trendline:1,rect:1,fib3:1,text:1,dateRange:1,longPosition:1,shortPosition:1,
-  horizontalStraightLine:1,verticalStraightLine:1,crossLine:1,pitchfork:1,schiffPitchfork:1,modifiedSchiffPitchfork:1,insidePitchfork:1,
+  horizontalStraightLine:1,verticalStraightLine:1,crossLine:1,pitchfork:1,schiffPitchfork:1,modifiedSchiffPitchfork:1,insidePitchfork:1,anchoredVwap:1,
   straightLine:1,rayLine:1,horizontalRayLine:1,priceLine:1,parallelStraightLine:1,priceChannelLine:1,fibonacciLine:1,fibExtension:1,
   circle:1,ellipse:1,arrow:1,path:1,brush:1,highlighter:1,arrowMarkUp:1,arrowMarkDown:1,callout:1};
 // simpleAnnotation & simpleTag sengaja TIDAK di sini (ditarik dari rail, lihat DRAW_GROUPS):
@@ -90,6 +90,7 @@ function buildDrawsFromArray(arr){
       return (lt!=null && pt.vt>lt) ? {dataIndex: tsToFracIndex(pt.vt), value:pt.value}
         : {timestamp:pt.vt, value:pt.value};
     });
+    if(d.name==='anchoredVwap') avwapSnapPoints(pts);   // handle menempel ke VWAP data saat ini (js/draw-avwap.js)
     const base={name:d.name, points:pts};
     if(d.lock) base.lock=true;      // kunci dipulihkan bersama objeknya (js/draw-lock.js)
     const tfv=normTfVis(d.tfv);   // Visibility on intervals (js/draw-object-tree.js)

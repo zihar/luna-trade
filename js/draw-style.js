@@ -26,6 +26,7 @@ const DRAW_DEFAULT = {
   fibExtension:{color:'#4a71ff',size:1,style:'solid',fibTrend:true},
   pitchfork:{color:'#f23645',size:2,style:'solid'}, schiffPitchfork:{color:'#f23645',size:2,style:'solid'},
   modifiedSchiffPitchfork:{color:'#f23645',size:2,style:'solid'}, insidePitchfork:{color:'#f23645',size:2,style:'solid'},   // color = median (TV #F23645, 2px); level: js/draw-pitchfork.js   // trend A→B→C inti alatnya → default tampil
+  anchoredVwap:{color:'#1e88e5',size:1,style:'solid'},   // garis VWAP (TV #1e88e5, 1px); band: js/draw-avwap.js
   // --- shape custom baru ---
   circle:{color:'#4a71ff',size:1,style:'solid',textAlign:'center',textValign:'middle',fillColor:'#4a71ff',fillAlpha:10},
   ellipse:{color:'#4a71ff',size:1,style:'solid',textAlign:'center',textValign:'middle',fillColor:'#4a71ff',fillAlpha:10},

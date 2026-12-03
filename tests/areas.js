@@ -54,7 +54,7 @@ const AREAS = {
   drawing: {
     src: ['js/draw-tools.js', 'js/draw-pointer.js', 'js/draw-anchor.js', 'js/draw-persist.js', 'js/draw-sync.js',
       'js/draw-did.js', 'js/draw-undo.js', 'js/draw-catalog.js', 'js/draw-rail.js', 'js/draw-constrain.js',
-      'js/draw-brush.js', 'js/draw-pitchfork.js', 'js/draw-hover-cursor.js', 'js/draw-obj-menu.js', 'js/overlays-custom.js',
+      'js/draw-brush.js', 'js/draw-pitchfork.js', 'js/draw-avwap.js', 'js/draw-hover-cursor.js', 'js/draw-obj-menu.js', 'js/overlays-custom.js',
       'js/box-resize.js', 'js/magnet-temp.js', 'js/measure.js', 'js/chart-draw-guard.js', 'js/click-guard.js',
       'js/context-menu.js', 'js/keyboard.js', 'css/drawing.css', 'tests/helpers/draw.js', 'tests/helpers/spec.js'],
     specs: ['tests/drawing/**', ...DRAW_SMOKE],

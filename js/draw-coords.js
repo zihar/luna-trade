@@ -21,7 +21,7 @@ const COORD_SPEC={
   // ellipse, path, text sengaja TIDAK ada: dialog TradingView-nya tanpa tab Coordinates (riset 2026-11-27:
   // Ellipse & Path; Text = Text/Visibility).
   horizontalStraightLine:'price', priceLine:'price',   // sumbu X tak bermakna
-  verticalStraightLine:'bar',                          // sumbu Y tak bermakna
+  verticalStraightLine:'bar', anchoredVwap:'bar',      // sumbu Y tak bermakna (AVWAP: harga = VWAP)
   horizontalRayLine:'hray',                            // satu harga + nomor bar (lama: dua)
   crossLine:'hray',                                    // satu titik: Price + Bar (bar dibulatkan, BAR_ANCHOR)
   rect:'box', fib3:'box',                              // 2 sudut, turunan dari 8 titik (writeBox)
