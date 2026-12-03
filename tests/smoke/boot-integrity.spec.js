@@ -45,6 +45,7 @@ const SENTINEL = {
   // PR-1 — ekstraksi ekor (425 baris) ke enam file.
   'multi-chart.js': 'SEC_DEFAULTS',
   'data-window.js': 'toggleDataWin',
+  'chart-heikin.js': 'haWrap',
   'draw-object-tree.js': 'renderObjTree',
   'draw-multi-select.js': 'msReconcile',
   'draw-groups.js': 'grpCreate',

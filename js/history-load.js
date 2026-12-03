@@ -58,7 +58,7 @@ async function loadOlderHistory(done){
   arr.unshift(...fresh);
   lastLen += fresh.length;                        // semua bar baru < T → seluruhnya ikut terungkap
   cl[0] = sealBar(fresh[fresh.length-1], oldFirst);   // sambungan: bar pertama lama kini punya pendahulu
-  done(sealBars(fresh), arr.length < HISTORY_MAX_BARS);
+  done(haPrepend(cl, sealBars(fresh)), arr.length < HISTORY_MAX_BARS);   // HA: deret lama dihitung ulang (js/chart-heikin.js)
   reanchorFuturePoints(snap);                     // titik indeks (termasuk negatif) → posisi bar nyata
   drawIds.forEach(id=>{ try{ parkOutOfRangeTs(id); }catch(_){} });
   try{ repositionNewsMarkers(); }catch(_){}
