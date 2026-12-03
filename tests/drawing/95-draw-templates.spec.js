@@ -83,7 +83,8 @@ test('Template: hapus lewat ikon tempat sampah + konfirmasi; objek terkunci → 
   await expect(dlg.locator('.pc-msg')).toContainText('permanently delete your "X" drawing template');
   await dlg.locator('.tpl-yes').click();
   await expect.poll(() => page.evaluate(async () => (await __templates()).map((t) => t.name))).toEqual(['Y']);
-  expect(await page.evaluate(() => drawTplList('trendline').map((t) => t.name))).toEqual(['Y']);
+  // cache klien baru diperbarui setelah fetch hapus selesai DI HALAMAN — bisa tertinggal dari stub server
+  await expect.poll(() => page.evaluate(() => drawTplList('trendline').map((t) => t.name))).toEqual(['Y']);
   expect(await page.evaluate((id) => drawTplApply(id, { style: { color: '#333333' } }), obj.id)).toBe(false);
 
   // Esc di dialog nama: tak menyimpan, objek tetap
