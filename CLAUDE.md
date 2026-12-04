@@ -79,7 +79,8 @@ di atas.
   Skrip membaca `git diff origin/main` + perubahan lokal, lalu memilih spec lewat **peta kategori
   `tests/areas.js`** (indicator, drawing, drawObjects, drawModal, drawPosition, drawAlert, chart,
   replay, trading, sharedModal, shell). Penjaga integritas modul selalu ikut. File inti (`util.js`,
-  `state.js`, `render.js`, `chart-init.js`, `index.html`, …) atau file yang tak terpetakan → suite penuh.
+  `state.js`, `render.js`, `chart-init.js`, `index.html`, …) → **wakil tiap area** (`coreEngine`/`corePage`),
+  bukan suite penuh. Hanya file yang tak terpetakan → suite penuh (petakan dulu, jangan jalankan).
   Go berubah → `go build/vet/test ./...`; `.github/`/`scripts/`/`deploy/` → uji penjaga rilis
   (`scripts/tests/*.rb`); `tests/areas.js` → penjaga peta. Semuanya otomatis oleh skrip yang sama.
   - PR bertumpuk: `node scripts/test-affected.js --base <branch-induk>`; `--list` = cetak daftar saja.

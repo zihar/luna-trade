@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const { ALWAYS, FULL, SKIP, AREAS } = require(path.join(ROOT, 'tests/areas.js'));
+const { ALWAYS, SKIP, AREAS } = require(path.join(ROOT, 'tests/areas.js'));
 
 function globRe(g) {
   const re = g.replace(/[.+^${}()|[\]\\]/g, '\\$&')
@@ -66,7 +66,6 @@ function select(changed, specs = allSpecs()) {
   const picked = new Set();
   let full = false;
   for (const f of changed) {
-    if (matches(f, FULL)) { full = true; why.push(`${f} → inti (suite penuh)`); continue; }
     if (isSpec(f)) { if (fs.existsSync(path.join(ROOT, f))) picked.add(f); why.push(`${f} → spec itu sendiri`); continue; }
     if (MAP_FILES.includes(f)) { picked.add(MAP_SPEC); why.push(`${f} → peta tes (penjaga peta)`); continue; }
     if (matches(f, SKIP)) { why.push(`${f} → tak memengaruhi e2e`); continue; }

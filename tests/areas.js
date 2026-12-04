@@ -3,7 +3,8 @@
 // Release sebelum go-live — jaring pengaman bila peta ini meleset (lihat CLAUDE.md "Verifikasi").
 //
 // Aturan pemilihan:
-//  - file yang cocok `FULL` (inti yang dipakai semua area) → suite penuh.
+//  - file inti (util.js, state.js, index.html, …) → area `coreEngine`/`corePage`: wakil tiap area, BUKAN
+//    suite penuh. Suite penuh cukup sekali, di workflow Release (dulu jalan 2x: laptop ±30 mnt + Release).
 //  - file yang cocok `SKIP` (Go, docs, deploy) → tak memicu e2e apa pun.
 //  - file sumber lain → union `specs` semua area yang `src`-nya cocok. Satu file boleh masuk
 //    beberapa area (mis. modal bersama di css/order-panel.css).
@@ -18,13 +19,6 @@
 
 const ALWAYS = ['tests/smoke/boot-integrity.spec.js', 'tests/smoke/module-hygiene.spec.js',
   'tests/smoke/test-areas.spec.js'];   // penjaga peta ini sendiri — tanpa browser, ~1 dtk
-
-const FULL = [
-  'index.html', 'js/boot.js', 'js/state.js', 'js/constants.js', 'js/util.js', 'js/render.js',
-  'js/chart-init.js', 'js/load-chart.js', 'css/tokens.css', 'css/layout.css',
-  'playwright.config.js', 'package.json', 'package-lock.json',
-  'tests/helpers/app.js', 'tests/fixtures/**', 'tests/static-server.js', 'tests/global-*.js',
-];
 
 // testdata/** = data tes Go (indmath_test.go); node_modules = symlink di git worktree (untracked → dulu memicu suite penuh).
 const SKIP = ['**/*.go', 'go.mod', 'go.sum', 'vendor/**', 'internal/**', 'testdata/**', 'node_modules', 'docs/**', '**/*.md',
@@ -41,6 +35,29 @@ const DRAW_SMOKE = [
 ].map((n) => `tests/smoke/${n}.spec.js`);
 
 const AREAS = {
+  // inti mesin chart (waktu/anchor, state, render, muat data) + harness tes: dipakai semua area, jadi
+  // yang dijalankan wakilnya. Jangan masukkan tests/drawing/** utuh: itu ±2/3 suite penuh.
+  coreEngine: {
+    src: ['js/util.js', 'js/state.js', 'js/constants.js', 'js/render.js', 'js/chart-init.js', 'js/load-chart.js',
+      'playwright.config.js', 'package.json', 'package-lock.json',
+      'tests/helpers/app.js', 'tests/fixtures/**', 'tests/static-server.js', 'tests/global-*.js'],
+    specs: ['tests/chart/**', 'tests/trading/**', 'tests/smoke/areas.spec.js', 'tests/smoke/draw-*tf*.spec.js',
+      'tests/smoke/monthly-bars.spec.js', 'tests/smoke/gapless-candles.spec.js', 'tests/smoke/load-race.spec.js',
+      'tests/smoke/candles-upstream-error.spec.js', 'tests/smoke/price-axis-stable.spec.js',
+      'tests/smoke/replay-*.spec.js', 'tests/smoke/measure.spec.js', 'tests/smoke/ind-tv.spec.js',
+      'tests/drawing/00-harness.spec.js', 'tests/drawing/30-interaction.spec.js',
+      'tests/drawing/33-anchor-drag-both-axes.spec.js', 'tests/drawing/60-magnet-tf.spec.js',
+      'tests/drawing/85-draw-did.spec.js', 'tests/drawing/87-beyond-loaded-range.spec.js',
+      'tests/drawing/98-vertical-alert.spec.js'],
+  },
+  // inti halaman (markup, boot, state bersama, token & tata letak CSS): panel, modal, rail.
+  corePage: {
+    src: ['index.html', 'js/boot.js', 'js/state.js', 'js/constants.js', 'css/tokens.css', 'css/layout.css'],
+    specs: ['tests/smoke/areas.spec.js', 'tests/smoke/ui-layout-audit.spec.js', 'tests/smoke/no-page-hscroll.spec.js',
+      'tests/smoke/auth-gate.spec.js', 'tests/smoke/*-modal.spec.js', 'tests/smoke/toast.spec.js',
+      'tests/smoke/shortcuts-help.spec.js', 'tests/smoke/data-window.spec.js', 'tests/smoke/object-tree.spec.js',
+      'tests/smoke/watchlist-quotes.spec.js', 'tests/drawing/00-harness.spec.js', 'tests/drawing/50-rail.spec.js'],
+  },
   indicator: {
     // draw-style-modal/draw-object-tree/switch-tf: helper Visibility on intervals dipakai bersama indikator.
     src: ['js/ind-tv.js', 'js/indicators.js', 'tests/helpers/tv-ref.js',
@@ -125,4 +142,4 @@ const AREAS = {
   },
 };
 
-module.exports = { ALWAYS, FULL, SKIP, AREAS };
+module.exports = { ALWAYS, SKIP, AREAS };

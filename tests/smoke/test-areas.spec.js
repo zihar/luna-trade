@@ -3,15 +3,16 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const { ALWAYS, FULL, SKIP, AREAS } = require('../areas');
+const { ALWAYS, SKIP, AREAS } = require('../areas');
 const { select, allSpecs, globRe, checksFor } = require('../../scripts/test-affected');
 
 const ROOT = path.resolve(__dirname, '../..');
 const m = (f, globs) => globs.some((g) => globRe(g).test(f));
 const srcFiles = () => ['js', 'css'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((n) => /\.(js|css)$/.test(n)).map((n) => `${d}/${n}`));
+const testFiles = () => fs.readdirSync(path.join(ROOT, 'tests'), { recursive: true }).map((n) => `tests/${n}`);
 
-test('setiap js/*.js & css/*.css terpetakan (inti atau minimal satu area)', () => {
-  const lost = srcFiles().filter((f) => !m(f, FULL) && !Object.values(AREAS).some((a) => m(f, a.src)));
+test('setiap js/*.js & css/*.css terpetakan (minimal satu area)', () => {
+  const lost = srcFiles().filter((f) => !Object.values(AREAS).some((a) => m(f, a.src)));
   expect(lost, 'tambahkan ke tests/areas.js').toEqual([]);
 });
 
@@ -22,8 +23,8 @@ test('setiap spec hermetik masuk minimal satu area', () => {
 });
 
 test('setiap glob specs/src area cocok dengan minimal satu file (tak ada yang basi)', () => {
-  const specs = allSpecs(), src = srcFiles().concat(['tests/helpers/tv-ref.js', 'tests/helpers/draw.js',
-    'tests/helpers/spec.js', 'tests/helpers/chart.js', 'tests/helpers/ui-audit.js']);
+  const specs = allSpecs(), src = srcFiles().concat(['index.html', 'playwright.config.js', 'package.json', 'package-lock.json']
+    .filter((f) => fs.existsSync(path.join(ROOT, f))), testFiles());
   const stale = [];
   Object.entries(AREAS).forEach(([a, d]) => {
     d.specs.forEach((g) => { if (!specs.some((s) => globRe(g).test(s))) stale.push(`${a}.specs ${g}`); });
@@ -33,12 +34,19 @@ test('setiap glob specs/src area cocok dengan minimal satu file (tak ada yang ba
   expect(stale).toEqual([]);
 });
 
-test('pemilihan: indikator → spec indikator + penjaga; inti → penuh; Go/docs → none; tak terpetakan → penuh', () => {
+test('pemilihan: indikator → spec indikator + penjaga; inti → wakil tiap area, bukan penuh; Go/docs → none; tak terpetakan → penuh', () => {
   const ind = select(['js/ind-tv.js']);
   expect(ind.mode).toBe('some');
   expect(ind.specs).toEqual(expect.arrayContaining(['tests/smoke/ind-tv.spec.js', ...ALWAYS]));
   expect(ind.specs.some((s) => s.startsWith('tests/drawing/'))).toBe(false);
-  expect(select(['js/util.js']).mode).toBe('all');
+  const total = allSpecs().length;
+  ['js/util.js', 'js/state.js', 'index.html', 'package.json', 'tests/helpers/app.js'].forEach((f) => {
+    const r = select([f]);
+    expect(r.mode, f).toBe('some');
+    expect(r.specs.length, `${f}: suite penuh hanya di workflow Release`).toBeLessThan(total / 2);
+  });
+  expect(select(['js/util.js']).specs).toEqual(expect.arrayContaining(
+    ['tests/drawing/87-beyond-loaded-range.spec.js', 'tests/smoke/draw-cross-tf.spec.js']));
   expect(select(['api.go', 'docs/x.md']).mode).toBe('none');
   expect(select(['js/fitur-baru-belum-dipetakan.js']).mode).toBe('all');
   expect(select(['tests/smoke/toast.spec.js']).specs).toContain('tests/smoke/toast.spec.js');
