@@ -78,6 +78,7 @@ const SENTINEL = {
 
   // PR-9 — potongan 797-1540 (744 baris) ke lima file.
   'box-resize.js': 'BOX_TOOLS',
+  'fib-level-text.js': 'fibLevelTextFigs',
   'overlays-custom.js': 'arrowMarkFigures',
   'chart-styles.js': 'AXIS_FONT',
   'ny-time.js': 'nyParts',
