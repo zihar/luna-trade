@@ -11,8 +11,8 @@
 
 const { test, expect } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
-const { toPixels } = require('../helpers/chart');
-const { drawTool, overlays, commitTextEditor, hoverableSpot } = require('../helpers/draw');
+const { chartRect, toPixels } = require('../helpers/chart');
+const { armTool, dragPoint, drawTool, overlays, commitTextEditor, hoverableSpot } = require('../helpers/draw');
 const { TOOL_SPEC, byName } = require('../helpers/spec');
 
 /**
@@ -266,6 +266,52 @@ test.describe('teks inline', () => {
     expect(objs[0].extendData).toContain('dari placeholder');
     assertNoPageErrors(page);
   });
+
+  for (const len of [40, 90]) {
+    test(`trendline pendek ${len}px: selesai gambar tak membuka editor, bisa digeser; klik undangan baru mengetik`, async ({ page }) => {
+      await gotoApp(page);
+      const rect = await chartRect(page);
+      const ta = page.locator('textarea.text-editor');
+      const click = async (x, y) => {
+        await page.mouse.move(rect.x + x, rect.y + y, { steps: 6 });
+        await page.mouse.down();
+        await page.mouse.up();
+        await page.waitForTimeout(600);   // > jeda dblclick & timer editor 220ms
+      };
+      // Bukan drawTool: helper itu menekan Escape di akhir → editor yang salah terbuka ikut tertutup.
+      await armTool(page, 'trendline');
+      await click(300, 250);
+      await click(300 + len, 265);
+      await expect(ta, 'klik penutup gambar bukan klik "Add text"').toHaveCount(0);
+
+      // Langsung digeser dari tengah garis (tepat di atas label).
+      const before = (await overlays(page))[0];
+      let px = await toPixels(page, before.points);
+      const mid = () => ({ x: (px[0].x + px[1].x) / 2, y: (px[0].y + px[1].y) / 2 });
+      await dragPoint(page, rect, mid(), { x: mid().x + 60, y: mid().y + 40 });
+      await page.waitForTimeout(600);
+      await expect(ta, 'geser tak boleh membuka editor').toHaveCount(0);
+      const moved = (await overlays(page))[0];
+      px = await toPixels(page, moved.points);
+      for (const i of [0, 1]) expect(moved.points[i].dataIndex, `titik ${i} ikut bergeser`).toBeGreaterThan(before.points[i].dataIndex);
+
+      // Terpilih + klik di ujung = memegang handle, bukan mengetik.
+      await click(px[1].x, px[1].y);
+      await expect(ta, 'klik di handle ujung tak boleh membuka editor').toHaveCount(0);
+
+      // Belum terpilih: klik pertama di label hanya memilih; klik berikutnya mengetik.
+      await page.keyboard.press('Escape');
+      await expect.poll(() => page.evaluate(() => selectedId)).toBe(null);
+      await click(mid().x, mid().y);
+      await expect.poll(() => page.evaluate(() => selectedId)).toBe(moved.id);
+      await expect(ta, 'klik pertama hanya memilih').toHaveCount(0);
+      await click(mid().x, mid().y);
+      await expect(ta).toBeVisible();
+      await commitTextEditor(page, 'garis');
+      expect((await overlays(page))[0].extendData).toBe('garis');
+      assertNoPageErrors(page);
+    });
+  }
 
   test('rect kecil: undangan "+ Add text" & hit-area-nya mati, teks tetap lewat modal', async ({ page }) => {
     // Kotak yang lebih sempit dari labelnya (~66px) membuat "+ Add text" meluber & menutupi

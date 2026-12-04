@@ -370,7 +370,9 @@ function delHooks(){ return {
     if(msModClick()) return false;
     // klik pada undangan "+ Add text" objek KOSONG → editor INLINE (bukan modal). Timer 220ms:
     // double-click (buka modal) akan membatalkannya lewat clearTimeout di onDoubleClick.
-    if(o && ADDTEXT_CLICK.has(o.name) && !(o.extendData&&String(o.extendData).trim()) && overPlaceholder(o)){
+    // wasSel WAJIB (ala TV): klik PENUTUP gambar juga memicu onClick ini — di garis pendek ia jatuh di
+    // area undangan, editor langsung terbuka & menutupi garis yang mau digeser.
+    if(o && wasSel && ADDTEXT_CLICK.has(o.name) && !(o.extendData&&String(o.extendData).trim()) && overPlaceholder(o)){
       clearTimeout(addTextTimer);
       addTextTimer=setTimeout(()=>{ const c=chart.getOverlayById(o.id); if(c && !(c.extendData&&String(c.extendData).trim())) openOverlayTextEditor(c,false); }, 220);
     }
