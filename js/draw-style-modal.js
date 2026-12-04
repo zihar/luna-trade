@@ -7,7 +7,7 @@ const DM_AUX_TEXT=Object.keys(AUX_TEXT);     // teks pelengkap (Fib, penanda pan
 const DM_TEXT_OBJS=new Set(['text','callout','trendline',...DM_BOX_TEXT,...DM_LINE_TEXT,...DM_AUX_TEXT]);
 // callout selalu kiri-atas & penanda panah selalu di tengah ekornya → tanpa chip align
 const DM_ALIGN_OBJS=new Set(['text','trendline',...DM_BOX_TEXT,...DM_LINE_TEXT,'fib3','fibonacciLine']);
-const ADDTEXT_CLICK=new Set(['rect','trendline','callout']);   // klik saat kosong → langsung tambah teks (undangan "+ Add text" di canvas)
+const ADDTEXT_CLICK=new Set(['rect','trendline','callout','horizontalStraightLine','verticalStraightLine','rayLine','straightLine','arrow','circle','ellipse']);   // klik saat kosong → langsung tambah teks (undangan "+ Add text" di canvas)
 // judul objek utk header modal (diambil dari daftar tool; definisi belakang menang → arrow=shape)
 const OBJ_TITLE=(()=>{ const m={}; try{ DRAW_GROUPS.forEach(g=>g.tools.forEach(t=>{ m[t.name]=t.title; })); }catch(e){} return m; })();
 // ikon tipe objek utk header modal (SVG dari daftar tool → header memberi tahu objek apa yg diedit)

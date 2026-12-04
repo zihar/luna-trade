@@ -74,8 +74,8 @@ function posRerender(o){ try{
   if(!o||o.id===inProgressId||!o.points) return;
   if((o.name==='longPosition'||o.name==='shortPosition')&&o.points.length>=6) chart.overrideOverlay({id:o.id,points:o.points});
   else if(FIB_TOOLS[o.name]&&o.points.length>=2) chart.overrideOverlay({id:o.id,points:o.points});  // toggle penanda harga Y saat aktif
-  // rect/trendline kosong: paksa redraw saat hover/select → undangan "+ Add text" muncul/hilang seketika
-  else if((o.name==='rect'||o.name==='trendline')&&o.points.length>=2&&!(o.extendData&&String(o.extendData).trim())) chart.overrideOverlay({id:o.id,points:o.points});
+  // objek ADDTEXT_CLICK kosong: paksa redraw saat hover/select → undangan "+ Add text" muncul/hilang seketika
+  else if(ADDTEXT_CLICK.has(o.name)&&o.name!=='callout'&&o.points.length&&!(o.extendData&&String(o.extendData).trim())) chart.overrideOverlay({id:o.id,points:o.points});
 }catch(_){} }
 // Keep drawing mode: setelah objek SELESAI, arm ulang tool yang sama.
 //

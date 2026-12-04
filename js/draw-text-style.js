@@ -76,6 +76,23 @@ function wireTextStylePane(panel, o){
   const ci=panel.querySelector('[data-tcol-in]');
   if(ci) ci.oninput=()=>{ setObjStyle(o.id,{[k.color]:ci.value}); offAll(); ci.closest('.sw').classList.add('on'); };
 }
+// Undangan "Add text" objek KOSONG (ala TV) untuk semua pemakai lineTextFigs/boxTextFigs yang terdaftar di
+// ADDTEXT_CLICK. Posisinya (pixel pane) dicatat di addTextAt: area klik (overPlaceholder) & letak editor
+// (overlayTextAnchor) = persis label yang sedang tampak; tak ada label → tak ada area klik.
+const addTextAt={};
+function addTextHintFigs(overlay, x, y, box){
+  if(!ADDTEXT_CLICK.has(overlay.name) || !showAddTextHint(overlay) || (box && (box.w<ADDTEXT_MIN_W || box.h<ADDTEXT_MIN_H))){ delete addTextAt[overlay.id]; return []; }
+  addTextAt[overlay.id]={x,y};
+  return [{type:'text', attrs:{x, y, text:box?'+ Add text':'Add text', align:'center', baseline:'middle'},
+    styles:{color:drawTextMuted,size:box?12:10,family:AXIS_FONT,backgroundColor:'transparent',borderColor:'transparent',paddingLeft:0,paddingRight:0,paddingTop:0,paddingBottom:0}}];
+}
+// Potong ruas ke tinggi pane: ray/extended bawaan hanya dibatasi lebar pane, jadi pada garis curam titik
+// tengahnya (= letak teks & undangan) bisa di luar layar.
+function clipSegY(seg, h){
+  if(!seg||seg.length<2) return seg;
+  const [a,b]=seg, at=(p)=>{ const y=Math.max(0,Math.min(h,p.y)); return (y===p.y||a.y===b.y) ? p : {x:a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y), y}; };
+  return Math.max(a.y,b.y)<0 || Math.min(a.y,b.y)>h ? seg : [at(a),at(b)];
+}
 // Teks pada GARIS: seg = 2 ujung ruas yang TAMPAK (pixel pane) — utk ray/extended itu ujung di tepi pane,
 // bukan titik objek, jadi Left/Right menempel di tepi yang kelihatan. Teks tak diputar (sama dgn trendline):
 //   garis non-vertikal → Horizontal = posisi sepanjang garis (ujung kiri/tengah/ujung kanan),
@@ -86,7 +103,8 @@ function wireTextStylePane(panel, o){
 function lineTextFigs(overlay, seg){
   if(!overlay||!seg||seg.length<2||!seg[0]||!seg[1]) return [];
   const t=objText(overlay);
-  if(t.trim()==='') return [];
+  if(t.trim()==='') return addTextHintFigs(overlay, (seg[0].x+seg[1].x)/2, (seg[0].y+seg[1].y)/2);
+  delete addTextAt[overlay.id];
   const st=dstyle(overlay), ts=textStyle(overlay), ha=st.textAlign||'center', va=st.textValign||'top';
   const lines=t.split('\n'), lh=ts.lh, H=lines.length*lh, off=4, pad=6;
   const [a,b]=seg[0].x<=seg[1].x?[seg[0],seg[1]]:[seg[1],seg[0]];
@@ -108,7 +126,8 @@ function lineTextFigs(overlay, seg){
 // Horizontal/Vertical = posisi di dalam kotak; multi-baris ditumpuk per lh.
 function boxTextFigs(overlay, box){
   const t=objText(overlay);
-  if(t==='') return [];
+  if(t==='') return addTextHintFigs(overlay, box.x+box.w/2, box.y+box.h/2, box);
+  delete addTextAt[overlay.id];
   const st=dstyle(overlay), ts=textStyle(overlay), ha=st.textAlign||'center', va=st.textValign||'middle';
   const {x,y,w,h}=box, pad=4, lines=t.split('\n'), lh=ts.lh;
   const cx = ha==='left' ? x+pad : ha==='right' ? x+w-pad : x+w/2;

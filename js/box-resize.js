@@ -63,7 +63,7 @@ function expandBox(o){
 }
 
 // Undangan "+ Add text" (ala TradingView) hanya muncul saat objek SUDAH JADI & sedang
-// di-hover atau terpilih — bukan saat digambar. Dipakai rect & trendline saat teks kosong.
+// di-hover atau terpilih — bukan saat digambar. Dipakai objek ADDTEXT_CLICK saat teks kosong.
 function showAddTextHint(overlay){ return overlay && overlay.id!==inProgressId && overlay.id!==editingTextId && (overlay.id===hoverId || overlay.id===selectedId); }
 // Undangan hanya muat di kotak yg cukup besar: label "+ Add text" ~66px lebar pada
 // 12px/AXIS_FONT, plus ~12px napas per sisi. Di bawah ambang ini kotak dibiarkan BERSIH,
@@ -83,9 +83,11 @@ function overPlaceholder(o){ try{ const a=overlayTextAnchor(o); if(!a) return fa
     // toleransi ±16 melampaui tingginya → klik persis di handle tepi atas/bawah salah
     // terbaca "tambah teks". Gerbang ukuran di atas menjamin sisanya positif.
     hw=Math.min(hw, b.w/2-ADDTEXT_PAD); hh=Math.min(hh, b.h/2-ADDTEXT_PAD); }
-  // trendline: selebar label "Add text" 10px (~40px) saja, dan handle ujung selalu menang — di garis
+  if(BOX_TEXT[o.name] && o.name!=='rect'){ if(!addTextAt[o.id]) return false; hw=36; hh=10; }
+  // garis: selebar label "Add text" 10px (~40px) saja, dan handle ujung selalu menang — di garis
   // pendek labelnya menutupi kedua ujung.
-  if(o.name==='trendline'){ hw=24; hh=10;
+  if(o.name==='trendline' || LINE_TEXT[o.name]){ hw=24; hh=10;
+    if(o.name!=='trendline' && !addTextAt[o.id]) return false;
     if(o.points.some(p=>{ const c=ptToClientPx(p); return c && Math.hypot(lastPtr.x-c.x,lastPtr.y-c.y)<=ADDTEXT_PAD; })) return false; }
   return Math.abs(lastPtr.x-a.x)<=hw && Math.abs(lastPtr.y-a.y)<=hh;
 }catch(e){ return false; } }
