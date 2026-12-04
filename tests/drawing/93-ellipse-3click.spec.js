@@ -57,8 +57,14 @@ test('ellipse: 3 klik → 4 handle DI KURVA (ujung kedua sumbu); klik ke-2 belum
   // ujung sumbu di kurva → bisa di-hover; pusat bukan area hit (#258)
   await page.mouse.move(rect.x + px[2].x, rect.y + px[2].y, { steps: 4 });
   expect(await page.evaluate((id) => hoverId === id, o.id)).toBe(true);
+  // terpilih: hanya label "+ Add text" di pusat yang bisa diklik, isi ellipse di luarnya tidak
   await page.mouse.move(rect.x + 5, rect.y + 5, { steps: 2 });
-  await page.mouse.move(rect.x + g.c.x, rect.y + g.c.y, { steps: 4 });
+  await page.mouse.move(rect.x + g.c.x, rect.y + g.c.y + 30);
+  expect(await page.evaluate((id) => [selectedId === id, hoverId === id], o.id), 'isi ellipse di luar label bukan area hit').toEqual([true, false]);
+  await page.mouse.move(rect.x + 5, rect.y + 5, { steps: 2 });
+  await page.evaluate(() => deselectOverlay());
+  await page.waitForTimeout(100);
+  await page.mouse.move(rect.x + g.c.x, rect.y + g.c.y);
   expect(await page.evaluate((id) => hoverId === id, o.id), 'pusat ellipse bukan area hit').toBe(false);
   assertNoPageErrors(page);
 });
