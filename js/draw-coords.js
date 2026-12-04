@@ -14,7 +14,7 @@
 // (+ satu kolom `coords` di tests/helpers/spec.js).
 const COORD_SPEC={
   trendline:'points', rayLine:'points', straightLine:'points', arrow:'points',
-  circle:'points', fibonacciLine:'points', fibExtension:'points', dateRange:'points',
+  circle:'points', fibonacciLine:'points', fibExtension:'points', fibTimeZone:'points', dateRange:'points',
   parallelStraightLine:'points', priceChannelLine:'points', pitchfork:'points',
   schiffPitchfork:'points', modifiedSchiffPitchfork:'points', insidePitchfork:'points',
   xabcd:'points', abcd:'points',
