@@ -83,5 +83,9 @@ function overPlaceholder(o){ try{ const a=overlayTextAnchor(o); if(!a) return fa
     // toleransi ±16 melampaui tingginya → klik persis di handle tepi atas/bawah salah
     // terbaca "tambah teks". Gerbang ukuran di atas menjamin sisanya positif.
     hw=Math.min(hw, b.w/2-ADDTEXT_PAD); hh=Math.min(hh, b.h/2-ADDTEXT_PAD); }
+  // trendline: selebar label "Add text" 10px (~40px) saja, dan handle ujung selalu menang — di garis
+  // pendek labelnya menutupi kedua ujung.
+  if(o.name==='trendline'){ hw=24; hh=10;
+    if(o.points.some(p=>{ const c=ptToClientPx(p); return c && Math.hypot(lastPtr.x-c.x,lastPtr.y-c.y)<=ADDTEXT_PAD; })) return false; }
   return Math.abs(lastPtr.x-a.x)<=hw && Math.abs(lastPtr.y-a.y)<=hh;
 }catch(e){ return false; } }
