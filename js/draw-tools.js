@@ -382,6 +382,12 @@ function delHooks(){ return {
       clearTimeout(addTextTimer);
       addTextTimer=setTimeout(()=>{ const c=chart.getOverlayById(o.id); if(c && selectedId===c.id) openOverlayTextEditor(c,true); }, 220);
     }
+    // teks per level Fibonacci (js/fib-level-text.js): aturan klik kedua yang sama
+    else if(o && wasSel && FIB_TOOLS[o.name] && !o.lock){
+      const t=fibTextHit(o);
+      if(t){ clearTimeout(addTextTimer);
+        addTextTimer=setTimeout(()=>{ const c=chart.getOverlayById(o.id); if(c && selectedId===c.id) openFibLevelText(c,t); }, 220); }
+    }
     return false; },
   // return true → cegah hapus default klinecharts; popup setting tetap via handler contextmenu DOM.
   // Objek yang MASIH digambar sengaja tak di-select: klik kanan di atasnya = batal (diurus handler

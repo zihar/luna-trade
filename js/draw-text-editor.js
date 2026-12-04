@@ -40,21 +40,23 @@ function overlayTextAnchor(o){
   const p=pts[0]; if(!p) return null; const px=toPx(p);
   return {x:rect.left+(px?px.x:rect.width/2), y:rect.top+(px?px.y:rect.height/2)};
 }
-function openOverlayTextEditor(o, removeIfEmpty){
+// part (opsional) = teks BAGIAN objek, satu baris: {value,x,y,max,color,save(v)} — extendData tak disentuh
+// (level Fibonacci, js/fib-level-text.js).
+function openOverlayTextEditor(o, removeIfEmpty, part){
   if(!o) return;
-  const a=overlayTextAnchor(o); if(!a) return;
+  const a=part||overlayTextAnchor(o); if(!a) return;
   const x=a.x, y=a.y;
 
   if(textEditorEl){ try{textEditorEl.remove();}catch(e){} textEditorEl=null; }
   const ta=document.createElement('textarea');
-  ta.className='text-editor'; ta.value=o.extendData||''; ta.rows=1;
+  ta.className='text-editor'; ta.value=part?part.value:(o.extendData||''); ta.rows=1; if(part) ta.maxLength=part.max;
   ta.placeholder='Add text'; ta.wrap='off';   // wrap off → auto-size lebar ikut baris terpanjang
   // WYSIWYG: editor pakai font/ukuran/warna/align PERSIS seperti figure canvas yang di-render
   // (lihat createPointFigures tiap overlay) → tak ada "loncatan" gaya saat commit.
   const st=dstyle(o), name=o.name;
   const ts=textStyle(o);   // js/draw-text-style.js — sumber yang sama dgn render canvas
-  const mir = { size:ts.size, color:ts.color, lh:ts.lh,
-    align: name==='callout' ? 'left' : (st.textAlign||(name==='text'?'left':'center')) };
+  const mir = { size:ts.size, color:part?part.color:ts.color, lh:ts.lh,
+    align: part ? 'center' : name==='callout' ? 'left' : (st.textAlign||(name==='text'?'left':'center')) };
   ta.style.fontFamily=AXIS_FONT;
   ta.style.fontWeight=ts.bold?'bold':'normal';
   ta.style.fontStyle=ts.italic?'italic':'normal';
@@ -85,6 +87,7 @@ function openOverlayTextEditor(o, removeIfEmpty){
     try{ta.remove();}catch(e){} if(textEditorEl===ta) textEditorEl=null;
     editingTextId=null;   // tampilkan kembali teks overlay (commit di bawah akan me-render ulang)
     const v=ta.value;
+    if(part){ part.save(v); return; }
     if(v.trim()===''){ if(removeIfEmpty){ try{chart.removeOverlay(o.id);}catch(e){} } else { try{chart.overrideOverlay({id:o.id,extendData:''});}catch(e){} } }
     else { try{chart.overrideOverlay({id:o.id,extendData:v});}catch(e){} }
     scheduleSaveDraws();
@@ -95,7 +98,7 @@ function openOverlayTextEditor(o, removeIfEmpty){
   ta.addEventListener('input',grow); grow();
   ta.addEventListener('keydown',ev=>{
     ev.stopPropagation();                              // Enter = baris baru (perilaku textarea default)
-    if(ev.key==='Escape'){ ev.preventDefault(); close(); }
+    if(ev.key==='Escape' || (part && ev.key==='Enter' && !ev.isComposing)){ ev.preventDefault(); close(); }
   });
   ta.addEventListener('blur',close);                   // simpan saat klik ke tempat lain
 }

@@ -52,9 +52,13 @@ function drawTplApply(id, data){
   const o=chart.getOverlayById(id); if(!o || blockedByLock(id)) return false;
   const st=(data&&data.style&&typeof data.style==='object')?data.style:{};
   const fa=objStyle[id]&&objStyle[id].fibAlert;   // level alert Fib bukan gaya → tak ikut diganti
+  // teks level Fib hanya diganti bila template membawanya (js/fib-level-text.js)
+  const hasTxt=(L)=>Array.isArray(L)&&L.some(l=>l&&l.text);
+  const lv=FIB_TOOLS[o.name] && hasTxt(fibLevelsOf(o)) && !hasTxt(st.fibLevels)
+    ? keepFibTexts(o, normFibLevels(st.fibLevels)||fibDefaultFor(o)) : null;
   Object.keys(objStyle[id]||{}).forEach(k=>delete objStyle[id][k]);
   if(data && typeof data.text==='string' && o.name!=='fib3') setObjText(o, data.text);
-  const nx=JSON.parse(JSON.stringify(st)); delete nx.fibAlert; if(fa) nx.fibAlert=fa;
+  const nx=JSON.parse(JSON.stringify(st)); delete nx.fibAlert; if(fa) nx.fibAlert=fa; if(lv) nx.fibLevels=lv;
   setObjStyle(id, nx);
   try{ objTreeDirty(); }catch(_){}
   return true;
@@ -64,8 +68,8 @@ function drawTplApplyDefault(id){
   const o=chart.getOverlayById(id); if(!o || blockedByLock(id)) return false;
   const keep=(o.name==='fib3' && objStyle[id] && objStyle[id].textBody!=null) ? {textBody:objStyle[id].textBody} : {};
   if(objStyle[id] && objStyle[id].fibAlert) keep.fibAlert=objStyle[id].fibAlert;   // bukan gaya (js/draw-alert.js)
+  if(FIB_TOOLS[o.name]) keep.fibLevels=keepFibTexts(o,defaultFibLevels(o));   // teks level = teks, bukan gaya
   objStyle[id]={};
-  if(FIB_TOOLS[o.name]) keep.fibLevels=defaultFibLevels(o);
   setObjStyle(id, keep);
   try{ snapshotFibSettings(o); }catch(_){}
   try{ snapshotPosSettings(o); }catch(_){}

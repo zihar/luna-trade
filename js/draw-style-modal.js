@@ -375,7 +375,7 @@ function wireFibPane(panel, o){
   wireRows();
   pane.querySelector('#fpAdd').onclick=()=>{ const L=cur(); L.push({value:0.618,color:fibColor(0.618,L.length),on:true}); setFibLevels(o,L); rerender();
     const last=list.querySelector('.fp-row:last-child .fp-val'); if(last){ last.focus(); last.select(); } };
-  pane.querySelector('#fpReset').onclick=()=>{ setFibLevels(o,defaultFibLevels(o)); rerender(); };
+  pane.querySelector('#fpReset').onclick=()=>{ setFibLevels(o,keepFibTexts(o,defaultFibLevels(o))); rerender(); };
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ cancelDrawModal(); chartSet.classList.remove('show'); } });
 

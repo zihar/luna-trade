@@ -406,7 +406,7 @@ const FIB_DEFAULT_LEGACY=[0,0.5,1];
 const FIB_COLORS={0:'#787b86',0.236:'#f23645',0.382:'#ff9800',0.5:'#4caf50',0.618:'#089981',0.786:'#00bcd4',1:'#787b86',1.272:'#f23645',1.414:'#ff9800',1.618:'#4caf50',2:'#787b86',2.618:'#089981'};
 const FIB_PALETTE=['#787b86','#f23645','#ff9800','#4caf50','#089981','#00bcd4','#2962ff','#9c27b0'];
 function fibColor(Lv,i){ return FIB_COLORS[Lv]!=null?FIB_COLORS[Lv]:FIB_PALETTE[i%FIB_PALETTE.length]; }
-// tiap level: {value, color, on}. on=false = level disimpan tapi tak digambar (checkbox ala TV)
+// tiap level: {value, color, on, text?} (text: js/fib-level-text.js). on=false = level disimpan tapi tak digambar (checkbox ala TV)
 // Trend-Based Fib Extension: default level ala TradingView (proyeksi C + (B−A)·Lv)
 const FIB_EXT_DEFAULT=[0,0.236,0.382,0.5,0.618,0.786,1,1.618,2.618,3.618,4.236];
 const isFibExt=(o)=>!!o&&o.name==='fibExtension';
@@ -415,7 +415,8 @@ function normFibLevels(raw){
   if(!Array.isArray(raw)||!raw.length) return null;
   // migrasi skema lama (array angka) → array objek {value,color,on}
   const out=raw.map((it,i)=> (typeof it==='number') ? {value:it,color:fibColor(it,i),on:true}
-    : {value:+it.value, color:it.color||fibColor(+it.value,i), on:it.on!==false}).filter(l=>isFinite(l.value));
+    : Object.assign({value:+it.value, color:it.color||fibColor(+it.value,i), on:it.on!==false},
+        it.text?{text:String(it.text)}:null)).filter(l=>isFinite(l.value));
   return out.length?out:null;
 }
 let fibLevels;   // DEFAULT level utk Fib baru (& Fib lama tanpa snapshot)
@@ -463,7 +464,7 @@ function snapshotFibSettings(o){
 }
 // tulis level/background ke objek DAN default (Fib berikutnya mewarisi setelan terakhir)
 function setFibLevels(o, levels){
-  const L=normFibLevels(levels)||defaultFibLevels(o), copy=L.map(l=>Object.assign({},l));
+  const L=normFibLevels(levels)||defaultFibLevels(o), copy=L.map(({value,color,on})=>({value,color,on}));   // default global tanpa teks level
   if(isFibExt(o)){ fibExtLevels=copy; try{localStorage.setItem('br_fibExtLevels',JSON.stringify(copy));}catch(e){} }
   else { fibLevels=copy; try{localStorage.setItem('br_fibLevels',JSON.stringify(copy));}catch(e){} }
   if(o) setObjStyle(o.id,{fibLevels:L.map(l=>Object.assign({},l))});
@@ -526,7 +527,7 @@ function fibRowsOf(overlay,coordinates){
     if(lv.on===false) return null;
     const Lv=lv.value;
     const f = z0 ? Lv : (1-Lv);                 // 0 di atas / di bawah sesuai arah tarik
-    return { Lv, y: yTop+(yBot-yTop)*f, price: vTop+(vBot-vTop)*f, color: st.fibOneColor || lv.color || fibColor(Lv,i) };
+    return { i, Lv, y: yTop+(yBot-yTop)*f, price: vTop+(vBot-vTop)*f, color: st.fibOneColor || lv.color || fibColor(Lv,i) };
   }).filter(Boolean).sort((a,b)=>a.y-b.y);
   // trend line: dari titik awal tarikan (100%) ke titik akhir (0%) — tak terpengaruh Reverse
   const trend={x0:startLeft?xL:xR, y0:zeroTop?yBot:yTop, x1:startLeft?xR:xL, y1:zeroTop?yTop:yBot};
@@ -568,6 +569,7 @@ klinecharts.registerOverlay({
     // teks pengguna (tab Text) di dalam kotak antar level terluar
     const ys=rows.map(r=>r.y), yT=Math.min(...ys), yB=Math.max(...ys);
     figs.push(...boxTextFigs(overlay,{x:Math.min(xL,xR), y:yT, w:Math.abs(xR-xL), h:yB-yT}));
+    figs.push(...fibLevelTextFigs(overlay,rows,xL,xR));
     return figs;
   },
   // penanda harga di sumbu Y untuk tiap level — hanya saat fib aktif (terpilih/hover)
@@ -597,7 +599,7 @@ function fibExtRowsOf(overlay, coordinates, yAxis){
   const rows=fibLevelsOf(overlay).map((lv,i)=>{
     if(lv.on===false) return null;
     const price=P[2].value+d*lv.value;
-    return { Lv:lv.value, y:toY(price), price, color: st.fibOneColor || lv.color || fibColor(lv.value,i) };
+    return { i, Lv:lv.value, y:toY(price), price, color: st.fibOneColor || lv.color || fibColor(lv.value,i) };
   }).filter(Boolean).sort((a,b)=>a.y-b.y);
   return {rows, xL:Math.min(C[1].x,C[2].x), xR:Math.max(C[1].x,C[2].x), C, st};
 }
@@ -634,6 +636,7 @@ klinecharts.registerOverlay({
     // teks pengguna (tab Text, extendData) di dalam kotak antar level terluar, selebar rentang B..C
     const ys=rows.map(r=>r.y), yT=Math.min(...ys), yB=Math.max(...ys);
     figs.push(...boxTextFigs(overlay,{x:Math.min(xL,xR), y:yT, w:Math.abs(xR-xL), h:yB-yT}));
+    figs.push(...fibLevelTextFigs(overlay,rows,xL,xR));
     return figs;
   },
   createYAxisFigures:({overlay,coordinates,bounding,yAxis})=>{

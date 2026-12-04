@@ -27,7 +27,7 @@ const SKIP = ['**/*.go', 'go.mod', 'go.sum', 'vendor/**', 'internal/**', 'testda
 
 const DRAW_SMOKE = [
   'aux-text', 'brush-tool', 'chart-draw-guard', 'coords-tab', 'date-range', 'draw-cross-tf', 'draw-tf-switch-h1-m5', 'draw-groups',
-  'fib-extension', 'fib-levels-modal', 'group-hotkey', 'groups', 'keep-drawing', 'line-text', 'lock-drawing',
+  'fib-extension', 'fib-level-text', 'fib-levels-modal', 'group-hotkey', 'groups', 'keep-drawing', 'line-text', 'lock-drawing',
   'marquee', 'measure', 'multi-copy', 'multi-select', 'nested-groups', 'object-tree-dnd', 'object-tree',
   'objtree-other-symbols', 'objtree-search', 'path-tool', 'position-inputs', 'position-sltp-input',
   'position-style', 'shape-fill-text', 'text-pane', 'alert-modal', 'keyboard-nav', 'arrow-nudge',
@@ -87,10 +87,10 @@ const AREAS = {
   },
   // modal Settings objek gambar: tab Style/Text/Coordinates/Visibility, template.
   drawModal: {
-    src: ['js/draw-style-modal.js', 'js/draw-style.js', 'js/draw-text-style.js', 'js/draw-text-editor.js',
+    src: ['js/draw-style-modal.js', 'js/draw-style.js', 'js/draw-text-style.js', 'js/draw-text-editor.js', 'js/fib-level-text.js',
       'js/draw-coords.js', 'js/draw-templates.js'],
     specs: ['tests/smoke/text-pane.spec.js', 'tests/smoke/line-text.spec.js', 'tests/smoke/aux-text.spec.js',
-      'tests/smoke/shape-fill-text.spec.js', 'tests/smoke/fib-levels-modal.spec.js', 'tests/smoke/coords-tab.spec.js',
+      'tests/smoke/shape-fill-text.spec.js', 'tests/smoke/fib-level*.spec.js', 'tests/smoke/coords-tab.spec.js',
       'tests/smoke/position-*.spec.js', 'tests/smoke/path-tool.spec.js', 'tests/smoke/object-tree.spec.js',
       'tests/smoke/ui-layout-audit.spec.js', 'tests/drawing/4*.spec.js', 'tests/drawing/95-draw-templates.spec.js',
       'tests/drawing/96-text-anchor.spec.js', 'tests/drawing/88-obj-context-menu.spec.js'],
