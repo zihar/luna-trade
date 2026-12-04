@@ -129,6 +129,56 @@ function fracAnchorFromPx(x){
 function barAnchorFromPx(x){ const fa=fracAnchorFromPx(x); return fa&&isFinite(fa.dataIndex)?{dataIndex:Math.round(fa.dataIndex)}:fa; }
 // pixel-x → pixel-x pusat candle terdekat (dipakai Shift-lock supaya sudut tetap pas sesudah snap).
 function snapPxToBar(x){ const a=barAnchorFromPx(x); const p=a?idxToPx(a.dataIndex):null; return p!=null?p:x; }
+// ---- kiri data: ekstrapolasi yang sadar jam tutup pasar ----
+// Titik yang lebih tua dari bar pertama TF ini ditaruh di indeks negatif. Membagi selisih waktu dengan
+// DUR[tf] menghitung akhir pekan sebagai bar (±576 bar M5 per minggu), jadi trendline H1 yang berawal
+// di luar ~17 hari data M5 salah kemiringan di M5. Pola satu MINGGU bar nyata yang sudah dimuat diulang
+// ke kiri; berlaku untuk forex maupun saham tanpa tabel jam bursa. Minggu dengan bar terbanyak dipilih
+// supaya hari libur tak ikut terulang. Data < 1 minggu (M1): pola disusun dari jadwal pasar. MN: linear.
+// Disimpan per bar pertama: bar baru di kanan tak boleh mengubah pemetaan titik yang sudah terpasang.
+const WEEK_MS = 6048e5, leftWeeks = new Map();
+function lowerBar(a, t){ let lo=0,hi=a.length; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<t) lo=m+1; else hi=m; } return lo; }
+// Pola minggu untuk data yang tak memuat satu minggu penuh: tutup Jumat 17:00–Minggu 17:00 NY, plus jam NY
+// yang tak pernah berisi bar (jeda harian metal/indeks). Crypto buka terus → null (linear).
+function schedWeek(src, tf){
+  const first=src[0].timestamp, dur=DUR[tf], HR=36e5;
+  if(dur>HR || src[src.length-1].timestamp-first<864e5 || ipkMeta(inst).grp==='Crypto') return null;
+  const hours=new Set(), out=[];
+  for(let i=0, h=null; i<src.length; i++){ const k=Math.floor(src[i].timestamp/HR); if(k!==h){ h=k; hours.add(nyParts(k*HR).h); } }
+  for(let o=0, h=null, open=true; o<WEEK_MS; o+=dur){
+    const k=Math.floor((first-WEEK_MS+o)/HR);
+    if(k!==h){ h=k; const p=nyParts(k*HR); open=hours.has(p.h) && !(p.dow===7 || (p.dow===6 && p.h>=17) || (p.dow===1 && p.h<17)); }
+    if(open || !o) out.push(o);
+  }
+  out.push(WEEK_MS); return out;
+}
+function leftWeek(a, tf){
+  const first=a[0].timestamp, key=inst+'|'+tf+'|'+first;
+  if(leftWeeks.has(key)) return leftWeeks.get(key);
+  const full=tfData[tf], src=(full && full.length && full[0].timestamp===first) ? full : a;   // `a` bisa potongan Replay
+  let best=null;
+  if(tf!=='MN') for(let b=first, i=0; b+WEEK_MS<=src[src.length-1].timestamp; b+=WEEK_MS){
+    const j=lowerBar(src, b+WEEK_MS);
+    if(j>i && (!best || j-i>best.length-1)){
+      best=src.slice(i,j).map(c=>c.timestamp-b); best[0]=0; best.push(WEEK_MS);   // offset dalam minggu + penutup
+    }
+    i=j;
+  }
+  if(!best) best=schedWeek(src, tf);
+  leftWeeks.set(key, best); return best;
+}
+// Jumlah bar (pecahan, ≤0) dari bar pertama ke waktu `vt` di kirinya, dan kebalikannya.
+function leftSteps(a, tf, vt){
+  const w=leftWeek(a, tf), d=vt-a[0].timestamp; if(!w) return barStepsFrom(tf, a[0].timestamp, vt);
+  const k=Math.floor(d/WEEK_MS), u=d-k*WEEK_MS;
+  let lo=0,hi=w.length-2; while(lo<hi){ const m=(lo+hi+1)>>1; if(w[m]<=u) lo=m; else hi=m-1; }
+  return k*(w.length-1) + lo + (u-w[lo])/(w[lo+1]-w[lo]);
+}
+function leftTs(a, tf, steps){
+  const w=leftWeek(a, tf); if(!w) return tsAfterSteps(tf, a[0].timestamp, steps);
+  const n=w.length-1, k=Math.floor(steps/n), r=steps-k*n, i=Math.min(n-1, Math.floor(r));
+  return a[0].timestamp + k*WEEK_MS + w[i] + (r-i)*(w[i+1]-w[i]);
+}
 // fractional dataIndex → wall-clock ms. In-data: interpolasi antar 2 bar tetangga (anti-gap
 // weekend). Future (idx>=li): ekstrapolasi linear DUR. Kebalikan dari tsToFracIndex.
 // SEBELUM bar pertama (idx<0) juga DIEKSTRAPOLASI, bukan dijepit ke bar 0: tiap TF hanya memuat
@@ -139,7 +189,7 @@ function fidxToTs(idx){
   const a=revealed(currentTF); if(!a.length||idx==null) return null;
   const li=a.length-1;
   if(idx>=li) return Math.round(tsAfterSteps(currentTF, a[li].timestamp, idx-li));
-  if(idx<=0) return Math.round(tsAfterSteps(currentTF, a[0].timestamp, idx));
+  if(idx<=0) return Math.round(leftTs(a, currentTF, idx));
   const i=Math.floor(idx), f=idx-i, t0=a[i].timestamp, t1=a[Math.min(i+1,li)].timestamp;
   return Math.round(t0 + f*(t1-t0));
 }
@@ -149,7 +199,7 @@ function tsToFracIndex(vt){
   const a=revealed(currentTF); if(!a.length||vt==null) return null;
   const li=a.length-1, lt=a[li].timestamp;
   if(vt>=lt) return li + barStepsFrom(currentTF, lt, vt);
-  if(vt<=a[0].timestamp) return barStepsFrom(currentTF, a[0].timestamp, vt);   // ≤0: kiri data
+  if(vt<=a[0].timestamp) return leftSteps(a, currentTF, vt);   // ≤0: kiri data
   let lo=0,hi=li; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<vt) lo=m+1; else hi=m; }
   const i=Math.max(0,lo-1), t0=a[i].timestamp, t1=a[Math.min(i+1,li)].timestamp;
   const fr=(t1>t0)?(vt-t0)/(t1-t0):0; return i+fr;
@@ -166,7 +216,7 @@ function slotTs(a, tf, idx){
   if(!a||!a.length||idx==null||!isFinite(idx)) return null;
   const li=a.length-1, k=Math.floor(idx+0.5);
   if(k>=li) return Math.round(tsAfterSteps(tf, a[li].timestamp, idx-li+0.5));
-  if(idx<=-0.5) return Math.round(tsAfterSteps(tf, a[0].timestamp, idx+0.5));   // kiri data: ekstrapolasi
+  if(idx<=-0.5) return Math.round(leftTs(a, tf, idx+0.5));   // kiri data: ekstrapolasi
   const t0=a[k].timestamp, t1=a[k+1].timestamp;
   return Math.round(t0 + (idx+0.5-k)*(t1-t0));
 }
@@ -174,7 +224,7 @@ function slotIdx(a, tf, vt){
   if(!a||!a.length||vt==null) return null;
   const li=a.length-1, lt=a[li].timestamp;
   if(vt>=lt) return li-0.5 + barStepsFrom(tf, lt, vt);
-  if(vt<=a[0].timestamp) return -0.5 + barStepsFrom(tf, a[0].timestamp, vt);
+  if(vt<=a[0].timestamp) return -0.5 + leftSteps(a, tf, vt);
   let lo=0,hi=li; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<=vt) lo=m+1; else hi=m; }
   const k=lo-1, t0=a[k].timestamp, t1=a[k+1].timestamp;
   return k-0.5 + (t1>t0 ? (vt-t0)/(t1-t0) : 0);
@@ -190,7 +240,7 @@ function isCenterIdx(idx){ return idx!=null && isFinite(idx) && Math.abs(idx-Mat
 function barOpenTs(a, tf, k){
   if(!a||!a.length||k==null||!isFinite(k)) return null;
   const li=a.length-1; k=Math.round(k);
-  if(k<0) return Math.round(tsAfterSteps(tf, a[0].timestamp, k));
+  if(k<0) return Math.round(leftTs(a, tf, k));
   if(k<=li) return a[k].timestamp;
   return Math.round(tsAfterSteps(tf, a[li].timestamp, k-li));
 }
@@ -198,7 +248,7 @@ function barIdxAt(a, tf, vt){
   if(!a||!a.length||vt==null) return null;
   const li=a.length-1, lt=a[li].timestamp;
   if(vt>=lt) return li + Math.floor(barStepsFrom(tf, lt, vt) + 1e-6);
-  if(vt<a[0].timestamp) return Math.floor(barStepsFrom(tf, a[0].timestamp, vt) + 1e-6);   // kiri data: negatif
+  if(vt<a[0].timestamp) return Math.floor(leftSteps(a, tf, vt) + 1e-6);   // kiri data: negatif
   let lo=0,hi=li; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<=vt) lo=m+1; else hi=m; }
   return lo-1;
 }

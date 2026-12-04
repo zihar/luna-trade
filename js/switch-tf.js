@@ -104,8 +104,15 @@ async function switchTF(tf){
     try{ tfData[tf]=await fetchCandles(tf,opt); if(liveMode) markTfFresh(tf); }
     catch(e){ chartLoad.hide(loadTok); setStatus('Failed TF '+tf+': '+e.message,true); return; }
   }
+  // Bar parsial Replay disiapkan SEBELUM apa pun ditukar. Dulu di-await di antara snapshot titik gambar
+  // dan pemetaan ulangnya: selama fetch itu currentTF sudah TF baru tapi titik masih berindeks TF lama,
+  // jadi ganti TF cepat (H1 → M15 → M5) atau autosave di sela itu menggeser gambar secara permanen.
+  let partial=null; const sym=inst;
+  if(replayMode){ try{ partial=await buildReplayPartial(tf); }catch(e){} }
+  if(sym!==inst){ if(loadTok!=null) chartLoad.hide(loadTok); return; }   // pair keburu diganti → data TF ini milik pair lama
   // TF diganti lagi selama menunggu fetch → panggilan yang lebih baru yang menggambar.
   if(gen!==switchTF._gen){ if(loadTok!=null) chartLoad.hide(loadTok); return; }
+  // Dari sini sampai reanchorFuturePoints TIDAK boleh ada await.
   const futSnap=snapshotFuturePoints();         // rekam waktu wall-clock titik future (TF lama)
   // Live: kursor ikut bar terbaru TF BARU. T warisan TF lama bisa tertinggal (H1→M15: s/d 1 jam)
   // atau jatuh SEBELUM tutup bar TF kasar (M15→W saat weekend: Jumat 17:00 NY < tutup W 18:00 NY)
@@ -117,8 +124,7 @@ async function switchTF(tf){
   // Seed TF baru: yang barusan tiba dipertahankan; kalau belum, pakai seed tersimpan TF itu (periode
   // masih sama) supaya wick bar berjalan langsung tampil — tak menunggu request count=2 (js/live-refresh.js).
   if(!(formingSeed && formingSeed.tf===tf && formingSeed.inst===inst)) formingSeed=liveMode ? cachedFormingSeed(tf) : null;
-  replayPartial=null;
-  if(replayMode){ try{ const c=await buildReplayPartial(tf); if(c) replayPartial={tf,candle:c}; }catch(e){} }
+  replayPartial=(replayMode && partial) ? {tf,candle:partial} : null;
   lastLen=-1; render(true);
   // TF yang belum pernah punya seed (pertama kali dibuka): rakit dari data TF lain di memori.
   if(liveMode && !formingSeed){ try{ formingSeed=synthFormingSeed(tf, [prevForming]); }catch(_){} }

@@ -82,6 +82,8 @@ for (const [shape, mkPts] of Object.entries(SHAPES)) {
 
 test('di M5 trendline H1 yang lebih tua dari data tergambar dari luar layar, tidak menyusut ke bar pertama', async ({ page }) => {
   await gotoApp(page);
+  // Data sintetis ini tak punya jeda akhir pekan → pakai pasar 24/7 (forex dilompati akhir pekannya, lihat schedWeek).
+  await page.evaluate(() => { inst = 'BTC_USD'; });
   await setupWindows(page);
   const r = await page.evaluate(async () => {
     const a = revealed('H1'), li = a.length - 1;
