@@ -32,7 +32,7 @@ const SKIP = ['**/*.go', 'go.mod', 'go.sum', 'vendor/**', 'internal/**', 'testda
   'tests/areas.js', 'tests/build-gallery.js', 'tests/helpers/gallery.js', 'tests/integration/**'];
 
 const DRAW_SMOKE = [
-  'aux-text', 'brush-tool', 'chart-draw-guard', 'coords-tab', 'date-range', 'draw-cross-tf', 'draw-groups',
+  'aux-text', 'brush-tool', 'chart-draw-guard', 'coords-tab', 'date-range', 'draw-cross-tf', 'draw-tf-switch-h1-m5', 'draw-groups',
   'fib-extension', 'fib-levels-modal', 'group-hotkey', 'groups', 'keep-drawing', 'line-text', 'lock-drawing',
   'marquee', 'measure', 'multi-copy', 'multi-select', 'nested-groups', 'object-tree-dnd', 'object-tree',
   'objtree-other-symbols', 'objtree-search', 'path-tool', 'position-inputs', 'position-sltp-input',
@@ -96,7 +96,7 @@ const AREAS = {
     specs: ['tests/chart/**', 'tests/smoke/candle-tooltip.spec.js', 'tests/smoke/candles-upstream-error.spec.js',
       'tests/smoke/gapless-candles.spec.js', 'tests/smoke/load-race.spec.js', 'tests/smoke/monthly-bars.spec.js',
       'tests/smoke/price-axis-stable.spec.js', 'tests/smoke/chart-settings-modal.spec.js',
-      'tests/smoke/draw-cross-tf.spec.js', 'tests/smoke/chart-draw-guard.spec.js', 'tests/smoke/areas.spec.js'],
+      'tests/smoke/draw-cross-tf.spec.js', 'tests/smoke/draw-tf-switch-h1-m5.spec.js', 'tests/smoke/chart-draw-guard.spec.js', 'tests/smoke/areas.spec.js'],
   },
   replay: {
     src: ['js/replay-*.js', 'css/replay.css'],
