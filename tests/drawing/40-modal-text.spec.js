@@ -313,6 +313,46 @@ test.describe('teks inline', () => {
     });
   }
 
+  // TradingView: objek-objek ini punya undangan "Add text" seperti Trend Line & Rectangle.
+  for (const spec of TOOL_SPEC.filter((t) => t.inline)) {
+    test(`${spec.name}: klik pertama hanya memilih, klik kedua di "Add text" mengetik`, async ({ page }) => {
+      await gotoApp(page);
+      const { obj, rect } = await drawTool(page, spec.name);
+      const ta = page.locator('textarea.text-editor');
+      await page.evaluate(() => deselectOverlay());
+      const spot = await hoverableSpot(page, obj, rect);
+      expect(spot, 'objek harus bisa di-hover').toBeTruthy();
+      await page.mouse.click(rect.x + spot.x, rect.y + spot.y);
+      await expect.poll(() => page.evaluate(() => selectedId)).toBe(obj.id);
+      await page.waitForTimeout(600);   // > jeda dblclick & timer editor 220ms
+      await expect(ta, 'klik pertama hanya memilih').toHaveCount(0);
+
+      const a = await page.evaluate((id) => overlayTextAnchor(chart.getOverlayById(id)), obj.id);
+      await page.mouse.move(a.x + 14, a.y, { steps: 6 });   // +14: di label, di luar handle yang mungkin di tengah
+      await page.mouse.down();
+      await page.mouse.up();
+      await expect(ta, 'klik kedua di undangan membuka editor').toBeVisible({ timeout: 3000 });
+      await commitTextEditor(page, 'catatan');
+      expect((await overlays(page))[0].extendData).toBe('catatan');
+      assertNoPageErrors(page);
+    });
+  }
+
+  for (const name of ['rayLine', 'straightLine']) {
+    test(`${name} curam: "Add text" tetap di dalam layar`, async ({ page }) => {
+      // Ruas bawaan hanya dibatasi lebar pane: titik tengah garis curam jatuh jauh di luar layar.
+      await gotoApp(page);
+      const box = await page.locator('#chart').boundingBox();
+      const { obj } = await drawTool(page, name, { targets: [{ x: box.width * 0.4, y: box.height * 0.6 }, { x: box.width * 0.4 + 40, y: box.height * 0.3 }] });
+      await page.evaluate((id) => { selectedId = id; posRerender(chart.getOverlayById(id)); }, obj.id);
+      await expect.poll(() => page.evaluate((id) => !!addTextAt[id], obj.id)).toBe(true);
+      const a = await page.evaluate((id) => overlayTextAnchor(chart.getOverlayById(id)), obj.id);
+      expect(a.y).toBeGreaterThan(box.y);
+      expect(a.y).toBeLessThan(box.y + box.height);
+      assertNoPageErrors(page);
+    });
+  }
+
   test('rect kecil: undangan "+ Add text" & hit-area-nya mati, teks tetap lewat modal', async ({ page }) => {
     // Kotak yang lebih sempit dari labelnya (~66px) membuat "+ Add text" meluber & menutupi
     // handle → kotak susah dilebarkan (ADDTEXT_MIN_W/H di index.html). Placeholder digambar

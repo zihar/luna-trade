@@ -338,7 +338,8 @@ klinecharts.registerOverlay({
       const c=args.coordinates[0]; args=Object.assign({}, args, {coordinates:[c, {x:c.x+1, y:c.y}]});
     }
     const figs=base.createPointFigures(args)||[], ln=figs.find(f=>f&&f.type==='line');
-    return ln ? figs.concat(lineTextFigs(args.overlay, ln.attrs&&ln.attrs.coordinates)) : figs;
+    const seg=ln&&ln.attrs&&ln.attrs.coordinates;
+    return ln ? figs.concat(lineTextFigs(args.overlay, (name==='rayLine'||name==='straightLine')&&args.bounding ? clipSegY(seg,args.bounding.height) : seg)) : figs;
   };
   if(name==='horizontalRayLine' && tpl.performEventPressedMove){   // bawaan menyentuh points[1] tanpa cek
     const pm=tpl.performEventPressedMove; tpl.performEventPressedMove=(a)=>{ if(a&&a.points&&a.points.length>=2) pm(a); };

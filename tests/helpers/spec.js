@@ -26,6 +26,7 @@
 //               'line' = teks pada garis (LINE_TEXT, js/draw-text-style.js). Tab awal dialog = tab terakhir
 //                        yang dipakai, global (DM_TAB_KEY, js/draw-style-modal.js), bukan per tool
 //               'aux'  = sama dgn 'line' utk objek yang intinya bukan garis: Fib & penanda panah (AUX_TEXT)
+// inline      = true → undangan "Add text" di canvas; klik kedua di situ = editor inline (ADDTEXT_CLICK)
 // fill        = true → tab Style punya Background (warna + opacity) (FILL_OBJS, js/draw-style-modal.js)
 // autoEditor  = true bila editor teks inline terbuka sendiri setelah objek jadi
 //               (applyTextInput → editTextOverlay, index.html pra-Fase-2:3306) → test wajib menutupnya.
@@ -42,13 +43,13 @@
 const TOOL_SPEC = [
   // ---- Trend Lines ----
   { name: 'trendline', group: 'trend', groupTitle: 'Trend tools', title: 'Trend Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal+inline', settings: 'modal', coords: 'points', persist: true, sc: 'T' },
-  { name: 'rayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Ray', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true, sc: 'Y', builtin: true },
-  { name: 'straightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Extended Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true, sc: 'E', builtin: true },
-  { name: 'horizontalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'price', persist: true, sc: 'H' },
+  { name: 'rayLine', inline: true, group: 'trend', groupTitle: 'Trend tools', title: 'Ray', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true, sc: 'Y', builtin: true },
+  { name: 'straightLine', inline: true, group: 'trend', groupTitle: 'Trend tools', title: 'Extended Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true, sc: 'E', builtin: true },
+  { name: 'horizontalStraightLine', inline: true, group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'price', persist: true, sc: 'H' },
   // Horizontal Ray: 1 klik = 1 jangkar, sinar selalu ke kanan (TradingView). Muatan lama 2 titik
   // (klik ke-2 = penentu arah, Y diabaikan) tetap dirender — lihat tests/drawing/92-hray-one-click.
   { name: 'horizontalRayLine', group: 'trend', groupTitle: 'Trend tools', title: 'Horizontal Ray', sc: 'J', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'hray', persist: true, builtin: true },
-  { name: 'verticalStraightLine', group: 'trend', groupTitle: 'Trend tools', title: 'Vertical Line', clicks: 1, pointsAfter: 1, anchor: 'bar', anchorWhy: 'penanda waktu = waktu candle yang diklik (index.html pra-Fase-2:590)', text: 'line', settings: 'modal', coords: 'bar', persist: true, sc: 'V' },
+  { name: 'verticalStraightLine', inline: true, group: 'trend', groupTitle: 'Trend tools', title: 'Vertical Line', clicks: 1, pointsAfter: 1, anchor: 'bar', anchorWhy: 'penanda waktu = waktu candle yang diklik (index.html pra-Fase-2:590)', text: 'line', settings: 'modal', coords: 'bar', persist: true, sc: 'V' },
   // Cross Line (TV ⌥C): 1 klik, waktu = candle (BAR_ANCHOR spt Vertical Line), tanpa teks & alert.
   { name: 'crossLine', group: 'trend', groupTitle: 'Trend tools', title: 'Cross Line', clicks: 1, pointsAfter: 1, anchor: 'bar', anchorWhy: 'garis vertikalnya = waktu candle yang diklik (sama dgn Vertical Line)', text: null, settings: 'modal', coords: 'hray', persist: true, sc: 'C' },
   { name: 'priceLine', group: 'trend', groupTitle: 'Trend tools', title: 'Price Line', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'line', settings: 'modal', coords: 'price', persist: true, builtin: true },
@@ -70,12 +71,12 @@ const TOOL_SPEC = [
   { name: 'fibonacciLine', group: 'fib', groupTitle: 'Gann and Fibonacci tools', title: 'Fib Line', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'aux', settings: 'modal', coords: 'points', persist: true, builtin: true },
 
   // ---- Shapes ----
-  { name: 'arrow', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Arrow', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true },
+  { name: 'arrow', inline: true, group: 'shapes', groupTitle: 'Geometric shapes', title: 'Arrow', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'line', settings: 'modal', coords: 'points', persist: true },
   { name: 'arrowMarkUp', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Arrow Mark Up', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'aux', settings: 'modal', coords: 'points', persist: true },
   { name: 'arrowMarkDown', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Arrow Mark Down', clicks: 1, pointsAfter: 1, anchor: 'center', text: 'aux', settings: 'modal', coords: 'points', persist: true },
   { name: 'rect', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Rectangle', clicks: 2, pointsAfter: 8, anchor: 'center', text: 'modal+inline', fill: true, settings: 'modal', coords: 'box', persist: true, sc: 'R', scShift: true },
-  { name: 'circle', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Circle', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true, sc: 'O' },
-  { name: 'ellipse', group: 'shapes', groupTitle: 'Geometric shapes', title: 'Ellipse', clicks: 3, pointsAfter: 4, clickAxes: ['xy', 'xy', 'none'], dragIdx: 1, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: null, persist: true },
+  { name: 'circle', inline: true, group: 'shapes', groupTitle: 'Geometric shapes', title: 'Circle', clicks: 2, pointsAfter: 2, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: 'points', persist: true, sc: 'O' },
+  { name: 'ellipse', inline: true, group: 'shapes', groupTitle: 'Geometric shapes', title: 'Ellipse', clicks: 3, pointsAfter: 4, clickAxes: ['xy', 'xy', 'none'], dragIdx: 1, anchor: 'center', text: 'modal', fill: true, settings: 'modal', coords: null, persist: true },
 
   // ---- Patterns ---- (js/draw-patterns.js; dialog TV: Style/Coordinates/Visibility, tanpa Text)
   { name: 'xabcd', group: 'patterns', groupTitle: 'Patterns', title: 'XABCD Pattern', clicks: 5, pointsAfter: 5, anchor: 'center', text: null, settings: 'modal', coords: 'points', persist: true, fill: true },

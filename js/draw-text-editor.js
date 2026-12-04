@@ -31,7 +31,8 @@ function rectBoxPx(o){
 function overlayTextAnchor(o){
   const rect=$('#chart').getBoundingClientRect();
   const toPx=p=>{ let px=null; try{ px=chart.convertToPixel(Object.assign(keyOf(p),{value:p.value}),{paneId:'candle_pane',absolute:true}); }catch(e){} if(Array.isArray(px)) px=px[0]; return px; };
-  const pts=o.points||[];
+  const pts=o.points||[], at=addTextAt[o.id];
+  if(at) return {x:rect.left+at.x, y:rect.top+at.y};   // label yang sedang tampak (js/draw-text-style.js)
   if(o.name==='trendline' && pts.length>=2){ const a=toPx(pts[0]), b=toPx(pts[1]); if(a&&b) return {x:rect.left+(a.x+b.x)/2, y:rect.top+(a.y+b.y)/2}; }
   // rect: tengah kotak (2 sudut berlawanan — TL & BR bila sudah 8 titik, atau 2 titik awal)
   if(o.name==='rect'){ const b=rectBoxPx(o); if(b) return {x:b.cx, y:b.cy}; }
