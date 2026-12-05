@@ -102,7 +102,7 @@ const AREAS = {
   },
   drawAlert: {
     src: ['js/draw-alert.js', 'js/alert-notify.js', 'js/ind-alert.js'],
-    specs: ['tests/smoke/alert-modal.spec.js', 'tests/smoke/alert-notify.spec.js', 'tests/smoke/ind-alert.spec.js', 'tests/drawing/86-alert-garis.spec.js', 'tests/drawing/97-fib-alert.spec.js',
+    specs: ['tests/smoke/alert-modal.spec.js', 'tests/smoke/alert-notify.spec.js', 'tests/smoke/ind-alert.spec.js', 'tests/smoke/alert-trigger.spec.js', 'tests/drawing/86-alert-garis.spec.js', 'tests/drawing/97-fib-alert.spec.js',
       'tests/drawing/98-vertical-alert.spec.js', 'tests/drawing/101-position-alert.spec.js'],
   },
   chart: {

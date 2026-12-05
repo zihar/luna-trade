@@ -213,7 +213,7 @@ func evalAlert(a AlertRow, prev, cur float64, now int64, lvlTrack levelTracker) 
 }
 
 // startAlertMonitor menjalankan goroutine tunggal yang memantau harga & menandai
-// price alert triggered (one-shot). Aman dipanggil sekali saat startup (lihat main.go).
+// price alert triggered. Aman dipanggil sekali saat startup (lihat main.go).
 func startAlertMonitor() {
 	if hub == nil || store == nil {
 		return
@@ -266,7 +266,8 @@ func startAlertMonitor() {
 				// Posisi yang target/stop-nya kena di tick INI: baris saudaranya di cache masih aktif
 				// sampai reload, jadi dilewati di sini supaya celah harga besar tak menyalakan keduanya.
 				posEnded := map[string]bool{}
-				for _, a := range cache {
+				for i := range cache {
+					a := &cache[i]
 					if !strings.EqualFold(a.Instrument, string(t.Instrument)) {
 						continue
 					}
@@ -274,11 +275,12 @@ func startAlertMonitor() {
 					if isPosCond(a.Cond) && posEnded[posKey] {
 						continue
 					}
-					lvl, hit := evalAlert(a, prev, mid, now, lvlTrack)
+					lvl, hit := evalTrigger(*a, prev, mid, now, lvlTrack)
 					if hit {
 						if err := store.MarkAlertTriggered(a.ID, now); err == nil {
 							log.Printf("alert monitor: triggered #%d %s @ %.5f (level %.5f, cond %s)", a.ID, a.Instrument, mid, lvl, a.Cond)
 							hitAny = true
+							a.FiredAt = now // pembatas alert berulang tak boleh bergantung pada reload yang bisa gagal
 							if isPosExit(a.Cond) {
 								posEnded[posKey] = true
 								if err := store.EndPositionAlerts(a.UserID, a.DrawID, a.ID); err != nil {
@@ -289,7 +291,7 @@ func startAlertMonitor() {
 					}
 				}
 				if hitAny {
-					reload() // ada yg triggered → segarkan cache (one-shot)
+					reload() // ada yg triggered → segarkan cache
 				}
 			}
 		}

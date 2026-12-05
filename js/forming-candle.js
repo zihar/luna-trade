@@ -180,20 +180,20 @@ function renderAlertList(){
   const el=$('#alertList'); if(!el) return;
   el.innerHTML = alerts.length
     ? alerts.map((a,i)=>`<div class="al-item"><div class="al-main">${alertTitle(a)}</div>`
-        +`<div class="al-sub">${dispSym(a.sym)} · <span class="al-st${a.triggeredAt?' trig':''}">${a.triggeredAt?'Triggered':'Active'}</span></div>`
+        +`<div class="al-sub">${dispSym(a.sym)} · <span class="al-st${a.triggeredAt?' trig':''}">${a.triggeredAt?'Triggered':'Active'}</span>${alertRepeats(a)?' · '+alertTrigText(a):''}</div>`
         +`<button class="al-x" data-i="${i}" title="Delete">✕</button></div>`).join('')
     : '<div class="al-empty">No alerts yet. Click + to add.</div>';
   el.querySelectorAll('.al-x').forEach(b=>b.onclick=()=>removeAlert(+b.dataset.i));
 }
-async function createServerAlert(price){
+async function createServerAlert(price, trig='once'){
   askAlertNotifPerm();   // semua jalur pembuatan alert lewat sini (dialog, klik-kanan) — dulu cuma klik-kanan yg bertanya
   const p=+(+price).toFixed(priceDecimals()); if(!p||p<=0) return null;
   try{
     const r=await fetch('/api/alerts',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({instrument:inst, price:p})});
+      body:JSON.stringify({instrument:inst, price:p, trig})});
     if(!r.ok) return null;
     const a=await r.json();
-    alerts.push({id:a.id, sym:a.instrument, price:a.price, triggeredAt:null, oid:null});
+    alerts.push({id:a.id, sym:a.instrument, price:a.price, triggeredAt:null, oid:null, trig:a.trig});
     track('alert',{inst}); renderAlertList(); drawAlertLines(); return a;
   }catch(e){ return null; }
 }
@@ -202,6 +202,7 @@ function openAlertDialog(){
   $('#amInst').textContent=dispSym(inst);
   const m=liveMid?liveMid():null, cur=currentCandle();
   $('#amPrice').value=(m!=null?m:(cur?cur.close:'')) || '';
+  $('#amTrig').value='once';
   $('#alertModal').classList.add('show'); setTimeout(()=>$('#amPrice').focus(),0);
 }
 function closeAlertDialog(){ $('#alertModal').classList.remove('show'); }
@@ -219,17 +220,48 @@ function createAlertAt(price){
   createServerAlert(price).then(a=>{ if(a) toast('Alert set @ '+fmt(a.price),'success'); });
 }
 // alert berbunyi saat candle simbol aktif menembus level — REPLAY ONLY (live ditangani server monitor)
-let replayFiredAlerts = new Set();   // id alert yg sudah bunyi di run replay ini (dedup, non-destruktif)
+let replayFiredAlerts = new Set();   // alert yg sudah bunyi di run replay ini (dedup, non-destruktif)
+// alert sekali = satu kali per run; alert berulang = satu kali per candle
+function replayAlertKey(a, c){ return alertRepeats(a) ? a.id+':'+c.timestamp : a.id; }
 function checkAlerts(c){
   if(!replayMode) return;            // LIVE ditangani server monitor → cegah dobel
-  const fired=alerts.filter(a=>a.sym===inst && !a.ind && c.low<=a.price && a.price<=c.high && !replayFiredAlerts.has(a.id));
+  const fired=alerts.filter(a=>a.sym===inst && !a.ind && c.low<=a.price && a.price<=c.high && !replayFiredAlerts.has(replayAlertKey(a,c)));
   if(!fired.length) return;
   fired.forEach(a=>{
-    replayFiredAlerts.add(a.id);     // JANGAN hapus alert server (simulasi)
+    replayFiredAlerts.add(replayAlertKey(a,c));     // JANGAN hapus alert server (simulasi)
     notifyAlertFired(dispSym(a.sym)+' touched '+a.price, {title:'Alert (replay)'});
   });
 }
-// poll ~2s: surface alert yg ditrigger server (LIVE) → toast + Web Notification, lalu ack (hapus) — one-shot.
+// Pesan notifikasi untuk satu baris alert dari server.
+function alertFiredMsg(a){
+  // Peta kondisi yang sama (COND_LABEL, js/draw-alert.js) — di kalimat ini bentuknya huruf
+  // kecil, jadi diturunkan dari peta itu alih-alih ditulis ulang jadi salinan ketiga.
+  //
+  // Kondisi zona sudah memuat kata "zone" ("Entering zone"), jadi ia TAK boleh diakhiri
+  // "your line" — kalimatnya akan jadi "entering zone your line". Objeknya pun bukan garis.
+  const zonaCond = a.cond==='enter' || a.cond==='exit';
+  const condTxt = (COND_LABEL[a.cond||'cross']||COND_LABEL.cross).toLowerCase();
+  // Long/Short (TV): "<objek>: price hits <level> at <harga>. Qty: <n>. PnL: <p&l>".
+  return a.ind ? indAlertMsg({ind:a.ind, cond:a.cond, value:a.value, sym:a.instrument, gran:a.gran})
+            : POS_LEVEL_NAME[a.cond] ? `${dispSym(a.instrument)} — ${drawAlertLabel(a.drawId)}: price hits ${POS_LEVEL_NAME[a.cond]} at ${fmtPx(a.p1)}${posAlertTail(a.drawId, a.cond)}`
+            : a.drawId ? `${dispSym(a.instrument)} — ${condTxt}${zonaCond?'':' your line'}`
+                       : dispSym(a.instrument)+' crossed '+a.price;
+}
+// Alert berulang tak dihapus sesudah menyala, jadi "sudah ditampilkan" dicatat per waktu menyala. Di
+// localStorage supaya reload (atau tab kedua) tak mengulang notifikasi yang sama.
+let firedSeen={};
+function notifyRepeats(rows){
+  try{ firedSeen=JSON.parse(localStorage.getItem('br_alertFired'))||{}; }catch(e){}
+  const next={};
+  const fresh=rows.filter(a=>{
+    if(!alertRepeats(a) || !a.firedAt) return false;
+    next[a.id]=a.firedAt; return a.firedAt>(firedSeen[a.id]||0);
+  });
+  firedSeen=next;
+  try{ localStorage.setItem('br_alertFired', JSON.stringify(next)); }catch(e){}
+  fresh.forEach(a=>notifyAlertFired(alertFiredMsg(a)));
+}
+// poll ~2s: surface alert yg ditrigger server (LIVE) → toast + Web Notification, lalu ack (hapus). Alert berulang: notifyRepeats.
 let alertPollTimer=null;
 const shownTriggered=new Set();     // id alert triggered yg sudah ditampilkan (anti-dobel)
 async function alertPoll(){
@@ -245,24 +277,13 @@ async function alertPoll(){
     // yg tak ada hubungannya) mem-POST ulang anchor tiap alert garis di instrumen ini, sia-sia.
     const next=(rows||[]).map(a=>({id:a.id, sym:a.instrument, price:a.price, triggeredAt:a.triggeredAt,
       oid:(byId[a.id]&&byId[a.id].oid)||null, cond:a.cond||'cross', drawId:a.drawId||'',
-      t1:a.t1, p1:a.p1, t2:a.t2, p2:a.p2, pOff:a.pOff||0, ind:a.ind||null, gran:a.gran||'', value:a.value}));
+      t1:a.t1, p1:a.p1, t2:a.t2, p2:a.p2, pOff:a.pOff||0, ind:a.ind||null, gran:a.gran||'', value:a.value, trig:a.trig||'once'}));
+    notifyRepeats(rows||[]);
     // deteksi triggered baru → toast + Notification + ack (hapus)
     for(const a of rows){
       if(a.triggeredAt!=null && !shownTriggered.has(a.id)){
         shownTriggered.add(a.id);
-        // Peta kondisi yang sama (COND_LABEL, js/draw-alert.js) — di kalimat ini bentuknya huruf
-        // kecil, jadi diturunkan dari peta itu alih-alih ditulis ulang jadi salinan ketiga.
-        //
-        // Kondisi zona sudah memuat kata "zone" ("Entering zone"), jadi ia TAK boleh diakhiri
-        // "your line" — kalimatnya akan jadi "entering zone your line". Objeknya pun bukan garis.
-        const zonaCond = a.cond==='enter' || a.cond==='exit';
-        const condTxt = (COND_LABEL[a.cond||'cross']||COND_LABEL.cross).toLowerCase();
-        // Long/Short (TV): "<objek>: price hits <level> at <harga>. Qty: <n>. PnL: <p&l>".
-        const msg = a.ind ? indAlertMsg({ind:a.ind, cond:a.cond, value:a.value, sym:a.instrument, gran:a.gran})
-                  : POS_LEVEL_NAME[a.cond] ? `${dispSym(a.instrument)} — ${drawAlertLabel(a.drawId)}: price hits ${POS_LEVEL_NAME[a.cond]} at ${fmtPx(a.p1)}${posAlertTail(a.drawId, a.cond)}`
-                  : a.drawId ? `${dispSym(a.instrument)} — ${condTxt}${zonaCond?'':' your line'}`
-                             : dispSym(a.instrument)+' crossed '+a.price;
-        notifyAlertFired(msg);   // bunyi + kartu yg bertahan (js/alert-notify.js) — toast 3,8 dtk dulu mudah terlewat
+        notifyAlertFired(alertFiredMsg(a));   // bunyi + kartu yg bertahan (js/alert-notify.js) — toast 3,8 dtk dulu mudah terlewat
         try{ await fetch('/api/alerts/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:a.id})}); }catch(e){}
       }
     }
@@ -291,7 +312,7 @@ $('#alertsClose').onclick=()=>setAlertsPane(false);   // tombol ✕ di header pa
 try{ if(localStorage.getItem('br_alertsPane')==='1') setAlertsPane(true); }catch(e){}
 $('#amClose').onclick=closeAlertDialog; $('#amCancel').onclick=closeAlertDialog;
 $('#amCreate').onclick=async()=>{ const p=+$('#amPrice').value; if(!(p>0)){ setStatus('Enter a valid price.',true); return; }
-  const a=await createServerAlert(p);
+  const a=await createServerAlert(p, $('#amTrig').value);
   if(a){ closeAlertDialog(); toast('Alert created @ '+fmt(a.price),'success'); }
   else { setStatus('Could not create alert. Try again.',true); } };
 $('#alertModal').addEventListener('mousedown',e=>{ if(e.target===$('#alertModal')) closeAlertDialog(); });

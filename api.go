@@ -155,8 +155,10 @@ type alertView struct {
 	P2          *float64 `json:"p2"`
 	POff        *float64 `json:"pOff"`            // zona: jarak harga ke batas kedua; 0/absen = bukan zona
 	Ind         *IndSpec `json:"ind,omitempty"`   // alert indikator: apa yang diawasi
-	Gran        string   `json:"gran,omitempty"`  // alert indikator: TF yang diawasi
+	Gran        string   `json:"gran,omitempty"`  // TF yang diawasi (alert indikator & alert gambar per bar)
 	Value       *float64 `json:"value,omitempty"` // alert indikator: ambang
+	Trig        string   `json:"trig"`            // pemicu: lihat alert_trigger.go
+	FiredAt     int64    `json:"firedAt,omitempty"`
 }
 
 // toAlertView mengubah baris Alert (store) jadi alertView (JSON FE). Anchor garis
@@ -171,6 +173,9 @@ func toAlertView(a Alert) alertView {
 		TriggeredAt: a.TriggeredAt,
 		Cond:        a.Cond,
 		DrawID:      a.DrawID,
+		Trig:        a.Trig,
+		Gran:        a.Gran,
+		FiredAt:     a.FiredAt,
 	}
 	if a.An != nil {
 		v.T1, v.P1, v.T2, v.P2 = &a.An.T1, &a.An.P1, &a.An.T2, &a.An.P2
@@ -217,6 +222,7 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		Ind        *IndSpec `json:"ind"`
 		Gran       string   `json:"gran"`
 		Value      *float64 `json:"value"`
+		Trig       string   `json:"trig"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "bad json")
@@ -226,8 +232,11 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "instrument required")
 		return
 	}
+	if req.Trig == "" {
+		req.Trig = trigOnce
+	}
 	if req.Ind != nil {
-		createIndicatorAlert(w, uid, req.Instrument, req.Cond, *req.Ind, req.Gran, req.Value)
+		createIndicatorAlert(w, uid, req.Instrument, req.Cond, *req.Ind, req.Gran, req.Value, req.Trig)
 		return
 	}
 	var an *LineAnchors
@@ -267,6 +276,13 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "unknown alert condition")
 		return
 	}
+	if !trigPerBar(req.Trig) {
+		req.Gran = "" // TF hanya bermakna untuk pemicu per bar
+	}
+	if !validTrig(req.Trig, req.Gran, cond, an != nil) {
+		writeErr(w, http.StatusBadRequest, "unsupported alert trigger")
+		return
+	}
 	// Kondisi & bentuk harus sepadan. Dicek di sini (bukan cuma diandalkan ke store) supaya
 	// pesannya bahasa Inggris — alasan yang sama dengan penolakan vertikal & tanpa-waktu-dagang.
 	// `cond` yang dipakai, bukan req.Cond mentah, karena "" sudah dinormalkan jadi "cross" di atas.
@@ -284,7 +300,7 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 	// `cond` (bukan req.Cond mentah) — store menormalkan "" jadi "cross" juga, jadi hasilnya
 	// sama, tapi memakai satu variabel yang sudah tervalidasi menghindari kesan ada dua sumber
 	// kebenaran (baris tersimpan vs respons) di satu titik panggil.
-	id, err := store.CreateAlert(uid, req.Instrument, req.Price, now, cond, req.DrawID, an)
+	id, err := store.CreateAlertTrig(uid, req.Instrument, req.Price, now, cond, req.DrawID, an, req.Trig, req.Gran)
 	if err != nil {
 		// Jaring pengaman: KETIGA penolakan VALIDASI store sudah dicegah di atas, tapi kalau ia
 		// tetap terjadi, itu memang salah pemanggil → 400. Kegagalan LAIN (mis. database mati)
@@ -309,12 +325,14 @@ func handleAlertCreate(w http.ResponseWriter, r *http.Request) {
 		Cond:       cond,
 		DrawID:     req.DrawID,
 		An:         an,
+		Trig:       req.Trig,
+		Gran:       req.Gran,
 	}))
 }
 
 // createIndicatorAlert = cabang alert indikator dari POST /api/alerts. Pesan galat berbahasa Inggris
 // dibuat di sini (pesan store berbahasa Indonesia tak boleh sampai ke body HTTP).
-func createIndicatorAlert(w http.ResponseWriter, uid int64, inst, cond string, sp IndSpec, gran string, value *float64) {
+func createIndicatorAlert(w http.ResponseWriter, uid int64, inst, cond string, sp IndSpec, gran string, value *float64, trig string) {
 	if cond == "" {
 		cond = "cross"
 	}
@@ -330,20 +348,24 @@ func createIndicatorAlert(w http.ResponseWriter, uid int64, inst, cond string, s
 		writeErr(w, http.StatusBadRequest, "unknown interval")
 		return
 	}
+	if !validTrig(trig, gran, cond, true) {
+		writeErr(w, http.StatusBadRequest, "unsupported alert trigger")
+		return
+	}
 	sp.normalize()
 	if err := sp.validate(); err != nil {
 		writeErr(w, http.StatusBadRequest, "indicator not supported for alerts")
 		return
 	}
 	now := time.Now().UnixMilli()
-	ia := IndAlert{Spec: sp, Gran: gran, Value: *value}
+	ia := IndAlert{Spec: sp, Gran: gran, Value: *value, Trig: trig}
 	id, err := store.CreateIndicatorAlert(uid, inst, now, cond, ia)
 	if err != nil {
 		log.Printf("alert create (indikator): %v", err)
 		writeErr(w, http.StatusInternalServerError, "could not create alert")
 		return
 	}
-	writeJSON(w, http.StatusOK, toAlertView(Alert{ID: id, Instrument: inst, Active: true, CreatedAt: now, Cond: cond, Ind: &ia}))
+	writeJSON(w, http.StatusOK, toAlertView(Alert{ID: id, Instrument: inst, Active: true, CreatedAt: now, Cond: cond, Ind: &ia, Trig: trig}))
 }
 
 // handleAlertDelete menghapus (ack) satu price alert milik user.

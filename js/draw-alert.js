@@ -170,13 +170,26 @@ function anchorsOf(overlayId, cond){
 const COND_LABEL={cross:'Crossing', up:'Crossing up', down:'Crossing down',
   enter:'Entering zone', exit:'Exiting zone', time:'Crossing',
   pos_entry:'Hits entry', pos_tp:'Hits target', pos_sl:'Hits stop'};
+
+// Pemicu alert ala TradingView (aturan server: alert_trigger.go). Alert gambar & indikator memakai
+// empat pilihan ini; alert harga hanya Only once / Every time (#amTrig, index.html).
+const ALERT_TRIGS=[['once','Once only'],['bar','Once per bar'],['bar_close','Once per bar close'],['minute','Once per minute']];
+const ALERT_TRIG_LABEL=Object.assign({every:'Every time'}, Object.fromEntries(ALERT_TRIGS));
+const ALERT_TRIG_OPTIONS=ALERT_TRIGS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+const ALERT_TRIG_ROW=`<label class="da-row"><span>Trigger</span><select class="da-trig">${ALERT_TRIG_OPTIONS}</select></label>`;
+function alertRepeats(a){ return !!a.trig && a.trig!=='once'; }
+// "Once per bar, M15"; '' untuk alert sekali. TF alert indikator sudah ada di judulnya.
+function alertTrigText(a){
+  if(!alertRepeats(a)) return '';
+  const perBar=a.trig==='bar'||a.trig==='bar_close';
+  return ALERT_TRIG_LABEL[a.trig]+(perBar && !a.ind ? `, ${a.gran}` : '');
+}
 const POS_COND_TEXT='Hits entry, stop, or target level';
 
 // Kondisi yang ditawarkan per keluarga objek. Zona memakai TRANSISI keadaan (masuk/keluar pita),
-// bukan persilangan satu level — dan namanya mengikuti TradingView. TV juga punya Inside/Outside,
-// tapi keduanya di sana bergantung pada periodicity (Once Per Bar / Every Time) yang Luna tak
-// punya: alert di sini one-shot, jadi "Outside" akan menyala beberapa detik sesudah dibuat karena
-// harga hampir selalu sedang di luar zona. Keduanya menunggu alert berulang, bukan dilupakan.
+// bukan persilangan satu level — dan namanya mengikuti TradingView. TV juga punya Inside/Outside;
+// keduanya menilai keadaan, bukan transisi, dan belum didukung server: dengan pemicu sekali,
+// "Outside" menyala beberapa detik sesudah dibuat karena harga hampir selalu di luar zona.
 const COND_OPTS={line:['cross','up','down'], zone:['enter','exit'], fib:['cross','up','down','enter','exit']};
 // Fib memakai istilah TV "channel" utk pita antar level; kode kondisinya tetap enter/exit.
 const FIB_COND_LABEL=Object.assign({}, COND_LABEL, {enter:'Entering channel', exit:'Exiting channel'});
@@ -205,6 +218,7 @@ function fibAlertPaneHTML(o){
     +`<label class="da-row da-fib-line"><span>Level</span>${fibLvSelect('da-lv', opts, fibAlertDefault(opts, 0.5, 0))}</label>`
     +`<label class="da-row da-fib-ch" hidden><span>Upper bound</span>${fibLvSelect('da-up', opts, fibAlertDefault(opts, 0.5, 0))}</label>`
     +`<label class="da-row da-fib-ch" hidden><span>Lower bound</span>${fibLvSelect('da-lo', opts, fibAlertDefault(opts, 0.618, 1))}</label>`
+    +ALERT_TRIG_ROW
     +`<button class="da-create" type="button">Create alert</button></div>`;
 }
 
@@ -241,7 +255,7 @@ function alertForDid(did){ return did ? alerts.find(a=>a.drawId===did) : null; }
 // Isi tab Alert. Teks UI bahasa Inggris.
 function alertPaneHTML(o){
   const did=objDid[o.id], ex=alertForDid(did);
-  if(ex) return `<div class="dm-pane" data-pane="alert"><div class="da-has">Alert active — ${POS_ALERT.has(o.name)?POS_COND_TEXT:(FIB_ALERT.has(o.name)?FIB_COND_LABEL:COND_LABEL)[ex.cond]||'Crossing'}</div>`
+  if(ex) return `<div class="dm-pane" data-pane="alert"><div class="da-has">Alert active — ${POS_ALERT.has(o.name)?POS_COND_TEXT:(FIB_ALERT.has(o.name)?FIB_COND_LABEL:COND_LABEL)[ex.cond]||'Crossing'}${alertRepeats(ex)?' · '+alertTrigText(ex):''}</div>`
     +`<button class="da-del" type="button">Delete alert</button></div>`;
   if(FIB_ALERT.has(o.name)) return fibAlertPaneHTML(o);
   // TV: kondisi & trigger tetap (dropdown nonaktif), tiap level memicu sekali.
@@ -258,6 +272,7 @@ function alertPaneHTML(o){
     .map(c=>`<option value="${c}">${COND_LABEL[c]}</option>`).join('');
   return `<div class="dm-pane" data-pane="alert">`
     +`<label class="da-row"><span>Condition</span><select class="da-cond">${opts}</select></label>`
+    +ALERT_TRIG_ROW
     +`<button class="da-create" type="button">Create alert</button></div>`;
 }
 
@@ -285,7 +300,7 @@ function refreshAlertPane(panel, o){
 function wireAlertPane(panel, o){
   const pane=panel.querySelector('.dm-pane[data-pane="alert"]'); if(!pane) return;
   const btn=pane.querySelector('.da-create');
-  const fib=FIB_ALERT.has(o.name), condSel=pane.querySelector('.da-cond');
+  const fib=FIB_ALERT.has(o.name), condSel=pane.querySelector('.da-cond'), trigSel=pane.querySelector('.da-trig');
   // Fib: baris Level utk operator garis, Upper/Lower bound utk operator channel (TV).
   const isCh=()=>condSel&&(condSel.value==='enter'||condSel.value==='exit');
   const syncRows=()=>{ pane.querySelectorAll('.da-fib-line').forEach(r=>{ r.hidden=isCh(); });
@@ -300,7 +315,7 @@ function wireAlertPane(panel, o){
       if(Object.values(sel).some(x=>x==null||!isFinite(x))){ toast('This drawing cannot be used for an alert','warn'); return; }
       setObjStyle(o.id, {fibAlert:sel});
     }
-    const a=await createLineAlert(o.id, (condSel&&condSel.value)||'cross'); if(a) refreshAlertPane(panel, o); };
+    const a=await createLineAlert(o.id, (condSel&&condSel.value)||'cross', trigSel?trigSel.value:'once'); if(a) refreshAlertPane(panel, o); };
   const del=pane.querySelector('.da-del');
   if(del) del.onclick=async ()=>{ await deleteAlertsForDid(objDid[o.id]); refreshAlertPane(panel, o); };
 }
@@ -324,20 +339,20 @@ function timeoutAfter(ms){ return new Promise(res=>setTimeout(res, ms)); }
 // ATAU timer yang menang keduanya tetap lanjut membuat alert (drawId sudah pasti diminta lewat
 // didOf) drpd memblokir pengguna — jaring pengamannya (unload/visibilitychange) sudah ada di
 // draw-sync.js.
-async function createLineAlert(overlayId, cond){
+async function createLineAlert(overlayId, cond, trig='once'){
   const an=anchorsOf(overlayId, cond); if(!an){ toast('This drawing cannot be used for an alert','warn'); return null; }
   // Vertical Line yang sudah lewat akan langsung menyala — tak ada yang ditunggu (server juga menolak).
   if(cond==='time' && an.t1<=Date.now()){ toast('This vertical line is in the past','warn'); return null; }
-  const did=didOf(overlayId);
+  const did=didOf(overlayId), gran=currentTF;   // TF saat Create diklik; dipakai server hanya utk pemicu per bar
   askAlertNotifPerm();
   try{ saveDraws(); await Promise.race([flushPendingPushFor(inst), timeoutAfter(ALERT_FLUSH_TIMEOUT_MS)]); }catch(_){}
   try{
     const r=await fetch('/api/alerts',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(Object.assign({instrument:inst, cond, drawId:did}, an))});
+      body:JSON.stringify(Object.assign({instrument:inst, cond, drawId:did, trig, gran}, an))});
     if(!r.ok){ toast('Could not create alert','error'); return null; }
     const a=await r.json();
     alerts.push({id:a.id, sym:a.instrument, price:a.price, triggeredAt:null, oid:null,
-      cond:a.cond, drawId:a.drawId, t1:a.t1, p1:a.p1, t2:a.t2, p2:a.p2, pOff:a.pOff||0});
+      cond:a.cond, drawId:a.drawId, t1:a.t1, p1:a.p1, t2:a.t2, p2:a.p2, pOff:a.pOff||0, trig:a.trig, gran:a.gran||''});
     track('alert',{inst, cond, from:'drawing'});
     renderAlertList(); return a;
   // Kegagalan jaringan (fetch menolak) dulu balik diam-diam padahal cabang !r.ok bertoast:
