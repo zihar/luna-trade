@@ -1,7 +1,7 @@
 // ===================== Alert pada indikator (ala TradingView) =====================
 // Klik kanan di pane indikator → "Add alert on RSI (14, close) at 55.23…" → dialog: sumber (indikator +
-// garisnya), operator (Crossing / Crossing Up / Crossing Down), nilai, interval (= TF chart), trigger Once
-// only. Dipantau SERVER (indicator_alert.go) — tetap menyala walau Luna ditutup, sama dgn alert harga.
+// garisnya), operator (Crossing / Crossing Up / Crossing Down), nilai, interval (= TF chart), trigger
+// (sekali / berulang). Dipantau SERVER (indicator_alert.go) — tetap menyala walau Luna ditutup, sama dgn alert harga.
 // Riset TV: docs/tv-gap-research-2026-12-03.md ("Alert pada indikator").
 //
 // Indikator yang bisa dijadikan alert harus punya padanan rumus di server (indDefs, indicator_alert.go);
@@ -84,7 +84,7 @@ function iaBuild(){
       <div class="pp-lbl am-gap">Interval</div>
       <div class="am-cond ia-tf">Same as chart</div>
       <div class="pp-lbl am-gap">Trigger</div>
-      <div class="am-cond">Once only</div>
+      <div class="ia-row"><select class="ia-trig" aria-label="Trigger">${ALERT_TRIG_OPTIONS}</select></div>
     </div>
     <div class="dm-foot"><button class="dm-ghost ia-cancel">Cancel</button><button class="dm-close ia-create">Create</button></div>
   </div>`;
@@ -123,7 +123,7 @@ function openIndAlertDialog(name, value){
   if(!names.includes(name)) names.unshift(name);
   q('.ia-src').innerHTML=names.map(n=>`<option value="${n}">${indAlertTitle(indAlertSpec(n))}</option>`).join('');
   q('.ia-src').value=name; iaFillLines();
-  q('.ia-cond').value='cross';
+  q('.ia-cond').value='cross'; q('.ia-trig').value='once';
   q('.ia-val').value=indAlertFmt({name}, value);
   q('.ia-tf').textContent=`Same as chart (${(typeof TF_HUMAN!=='undefined'&&TF_HUMAN[currentTF])||currentTF})`;
   m.classList.add('show'); setTimeout(()=>q('.ia-val').focus(),0);
@@ -133,19 +133,19 @@ async function iaSubmit(){
   const q=(s)=>iaModal.querySelector(s);
   const v=q('.ia-val').value.trim();
   if(v==='' || !isFinite(+v)){ setStatus('Enter a valid value.',true); return; }
-  const a=await createIndAlert(indAlertSpec(q('.ia-src').value, q('.ia-line').value), q('.ia-cond').value, +v);
+  const a=await createIndAlert(indAlertSpec(q('.ia-src').value, q('.ia-line').value), q('.ia-cond').value, +v, q('.ia-trig').value);
   if(a){ closeIndAlertDialog(); toast('Alert created: '+indAlertText(a),'success'); }
   else setStatus('Could not create alert. Try again.',true);
 }
-async function createIndAlert(spec, cond, value){
+async function createIndAlert(spec, cond, value, trig){
   askAlertNotifPerm();
   try{
     const r=await fetch('/api/alerts',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({instrument:inst, cond, ind:spec, gran:currentTF, value})});
+      body:JSON.stringify({instrument:inst, cond, ind:spec, gran:currentTF, value, trig})});
     if(!r.ok) return null;
     const a=await r.json();
     const row={id:a.id, sym:a.instrument, price:0, triggeredAt:null, oid:null, cond:a.cond, drawId:'',
-      ind:a.ind, gran:a.gran, value:a.value};
+      ind:a.ind, gran:a.gran, value:a.value, trig:a.trig};
     alerts.push(row);
     track('alert',{inst, ind:spec.name}); renderAlertList(); drawAlertLines(); return row;
   }catch(e){ return null; }

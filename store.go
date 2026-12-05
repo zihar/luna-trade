@@ -93,6 +93,10 @@ func (s *Store) migrate() error {
 	s.addColumnIfMissing("price_alerts", "ind", "TEXT")
 	s.addColumnIfMissing("price_alerts", "gran", "TEXT")
 	s.addColumnIfMissing("price_alerts", "ind_value", "REAL")
+	// Pemicu alert (alert_trigger.go): trig NULL = "once"; fired_at = terakhir menyala. Untuk alert gambar
+	// yang dihitung per bar, `gran` di atas menyimpan TF-nya.
+	s.addColumnIfMissing("price_alerts", "trig", "TEXT")
+	s.addColumnIfMissing("price_alerts", "fired_at", "INTEGER")
 	return nil
 }
 
@@ -797,6 +801,9 @@ type Alert struct {
 	DrawID      string       // did objek gambar; "" untuk alert harga biasa
 	An          *LineAnchors // nil untuk alert harga biasa
 	Ind         *IndAlert    // nil kecuali alert indikator
+	Trig        string       // lihat alert_trigger.go
+	Gran        string       // TF alert gambar ber-trig "bar"/"bar_close"; alert indikator memakai Ind.Gran
+	FiredAt     int64        // terakhir menyala; 0 = belum
 }
 
 // AlertRow = baris alert aktif lintas-user, dipakai monitor harga.
@@ -808,6 +815,9 @@ type AlertRow struct {
 	Cond       string       // 'cross' | 'up' | 'down'
 	DrawID     string       // did objek gambar; "" untuk alert harga biasa
 	An         *LineAnchors // nil untuk alert harga biasa
+	Trig       string
+	Gran       string
+	FiredAt    int64
 }
 
 // Dua penolakan VALIDASI dari CreateAlert, dijadikan sentinel supaya pemanggil HTTP bisa
@@ -874,6 +884,12 @@ func validAnchors(instrument, cond string, an LineAnchors) error {
 // cond kosong dinormalkan jadi "cross" supaya pemanggil lama tak perlu tahu soal kondisi.
 func (s *Store) CreateAlert(uid int64, instrument string, price float64, createdAt int64,
 	cond, drawID string, an *LineAnchors) (int64, error) {
+	return s.CreateAlertTrig(uid, instrument, price, createdAt, cond, drawID, an, trigOnce, "")
+}
+
+// CreateAlertTrig = CreateAlert dengan pemicu pilihan pengguna (alert_trigger.go).
+func (s *Store) CreateAlertTrig(uid int64, instrument string, price float64, createdAt int64,
+	cond, drawID string, an *LineAnchors, trig, gran string) (int64, error) {
 	if cond == "" {
 		cond = "cross"
 	}
@@ -883,6 +899,9 @@ func (s *Store) CreateAlert(uid int64, instrument string, price float64, created
 	// "time" (Vertical Line) & pos_* (Long/Short) hanya bermakna utk alert terikat objek gambar.
 	if condNeedsAnchors(cond) && an == nil {
 		return 0, fmt.Errorf("%w: %s butuh anchor", ErrAlertCond, cond)
+	}
+	if !validTrig(trig, gran, cond, an != nil) {
+		return 0, fmt.Errorf("%w: pemicu %s", ErrAlertCond, trig)
 	}
 	var t1, t2 any
 	var p1, p2, pOff any
@@ -894,9 +913,9 @@ func (s *Store) CreateAlert(uid int64, instrument string, price float64, created
 		}
 		t1, p1, t2, p2, pOff = an.T1, an.P1, an.T2, an.P2, an.POff
 	}
-	res, err := s.db.Exec(`INSERT INTO price_alerts(user_id,instrument,price,active,created_at,cond,draw_id,t1,p1,t2,p2,p_off)
-		VALUES(?,?,?,1,?,?,?,?,?,?,?,?)`,
-		uid, instrument, price, createdAt, cond, nullIfEmpty(drawID), t1, p1, t2, p2, pOff)
+	res, err := s.db.Exec(`INSERT INTO price_alerts(user_id,instrument,price,active,created_at,cond,draw_id,t1,p1,t2,p2,p_off,trig,gran)
+		VALUES(?,?,?,1,?,?,?,?,?,?,?,?,?,?)`,
+		uid, instrument, price, createdAt, cond, nullIfEmpty(drawID), t1, p1, t2, p2, pOff, trig, nullIfEmpty(gran))
 	if err != nil {
 		return 0, err
 	}
@@ -959,7 +978,7 @@ func (s *Store) DeleteAlertsByDrawing(uid int64, instrument, drawID string) (int
 func (s *Store) ListAlerts(uid int64) ([]Alert, error) {
 	rows, err := s.db.Query(`SELECT id,instrument,price,active,created_at,triggered_at,
 		COALESCE(cond,'cross'),COALESCE(draw_id,''),t1,p1,t2,p2,COALESCE(p_off,0),
-		COALESCE(ind,''),COALESCE(gran,''),COALESCE(ind_value,0)
+		COALESCE(ind,''),COALESCE(gran,''),COALESCE(ind_value,0),COALESCE(trig,'once'),COALESCE(fired_at,0)
 		FROM price_alerts WHERE user_id=? AND (active=1 OR triggered_at IS NOT NULL)
 		ORDER BY created_at DESC`, uid)
 	if err != nil {
@@ -976,11 +995,13 @@ func (s *Store) ListAlerts(uid int64) ([]Alert, error) {
 		var pOff, indVal float64
 		var ind, gran string
 		if err := rows.Scan(&a.ID, &a.Instrument, &a.Price, &act, &a.CreatedAt, &trig,
-			&a.Cond, &a.DrawID, &t1, &p1, &t2, &p2, &pOff, &ind, &gran, &indVal); err != nil {
+			&a.Cond, &a.DrawID, &t1, &p1, &t2, &p2, &pOff, &ind, &gran, &indVal, &a.Trig, &a.FiredAt); err != nil {
 			return nil, err
 		}
 		if ind != "" {
 			a.Ind = parseIndAlert(ind, gran, indVal)
+		} else {
+			a.Gran = gran
 		}
 		a.Active = act == 1
 		a.TriggeredAt = trig
@@ -1008,7 +1029,8 @@ func (s *Store) DeleteAlert(uid, id int64) error {
 // AllActiveAlerts mengembalikan semua alert aktif lintas-user, dipakai monitor harga.
 func (s *Store) AllActiveAlerts() ([]AlertRow, error) {
 	rows, err := s.db.Query(`SELECT user_id,id,instrument,price,
-		COALESCE(cond,'cross'),COALESCE(draw_id,''),t1,p1,t2,p2,COALESCE(p_off,0) FROM price_alerts WHERE active=1 AND ind IS NULL`)
+		COALESCE(cond,'cross'),COALESCE(draw_id,''),t1,p1,t2,p2,COALESCE(p_off,0),
+		COALESCE(trig,'once'),COALESCE(gran,''),COALESCE(fired_at,0) FROM price_alerts WHERE active=1 AND ind IS NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -1019,7 +1041,8 @@ func (s *Store) AllActiveAlerts() ([]AlertRow, error) {
 		var t1, t2 *int64
 		var p1, p2 *float64
 		var pOff float64
-		if err := rows.Scan(&r.UserID, &r.ID, &r.Instrument, &r.Price, &r.Cond, &r.DrawID, &t1, &p1, &t2, &p2, &pOff); err != nil {
+		if err := rows.Scan(&r.UserID, &r.ID, &r.Instrument, &r.Price, &r.Cond, &r.DrawID, &t1, &p1, &t2, &p2, &pOff,
+			&r.Trig, &r.Gran, &r.FiredAt); err != nil {
 			return nil, err
 		}
 		if t1 != nil && t2 != nil && p1 != nil && p2 != nil {
@@ -1035,6 +1058,7 @@ type IndAlert struct {
 	Spec  IndSpec
 	Gran  string
 	Value float64
+	Trig  string // "" = "once"
 }
 
 // parseIndAlert membaca kolom ind/gran/ind_value. Spec yang tak terbaca tetap dikembalikan (kosong)
@@ -1052,9 +1076,10 @@ type IndAlertRow struct {
 	Instrument string
 	Cond       string
 	Ind        IndAlert
+	FiredAt    int64
 }
 
-// CreateIndicatorAlert membuat alert indikator (one-shot, aktif sejak dibuat). Spec harus lolos
+// CreateIndicatorAlert membuat alert indikator (aktif sejak dibuat). Spec harus lolos
 // validasi (indicator_alert.go) — dijaga di sini juga, bukan cuma di HTTP, supaya baris yang tak bisa
 // dihitung monitor tak pernah masuk DB.
 func (s *Store) CreateIndicatorAlert(uid int64, instrument string, createdAt int64, cond string, ia IndAlert) (int64, error) {
@@ -1070,12 +1095,18 @@ func (s *Store) CreateIndicatorAlert(uid int64, instrument string, createdAt int
 	if !validGran(ia.Gran) {
 		return 0, fmt.Errorf("%w: %s", ErrIndSpec, ia.Gran)
 	}
+	if ia.Trig == "" {
+		ia.Trig = trigOnce
+	}
+	if !validTrig(ia.Trig, ia.Gran, cond, true) {
+		return 0, fmt.Errorf("%w: pemicu %s", ErrAlertCond, ia.Trig)
+	}
 	js, err := json.Marshal(ia.Spec)
 	if err != nil {
 		return 0, err
 	}
-	res, err := s.db.Exec(`INSERT INTO price_alerts(user_id,instrument,price,active,created_at,cond,ind,gran,ind_value)
-		VALUES(?,?,0,1,?,?,?,?,?)`, uid, instrument, createdAt, cond, string(js), ia.Gran, ia.Value)
+	res, err := s.db.Exec(`INSERT INTO price_alerts(user_id,instrument,price,active,created_at,cond,ind,gran,ind_value,trig)
+		VALUES(?,?,0,1,?,?,?,?,?,?)`, uid, instrument, createdAt, cond, string(js), ia.Gran, ia.Value, ia.Trig)
 	if err != nil {
 		return 0, err
 	}
@@ -1084,8 +1115,8 @@ func (s *Store) CreateIndicatorAlert(uid int64, instrument string, createdAt int
 
 // AllActiveIndicatorAlerts mengembalikan semua alert indikator aktif lintas-user.
 func (s *Store) AllActiveIndicatorAlerts() ([]IndAlertRow, error) {
-	rows, err := s.db.Query(`SELECT user_id,id,instrument,COALESCE(cond,'cross'),ind,COALESCE(gran,''),COALESCE(ind_value,0)
-		FROM price_alerts WHERE active=1 AND ind IS NOT NULL`)
+	rows, err := s.db.Query(`SELECT user_id,id,instrument,COALESCE(cond,'cross'),ind,COALESCE(gran,''),COALESCE(ind_value,0),
+		COALESCE(trig,'once'),COALESCE(fired_at,0) FROM price_alerts WHERE active=1 AND ind IS NOT NULL`)
 	if err != nil {
 		return nil, err
 	}
@@ -1093,12 +1124,13 @@ func (s *Store) AllActiveIndicatorAlerts() ([]IndAlertRow, error) {
 	var out []IndAlertRow
 	for rows.Next() {
 		var r IndAlertRow
-		var ind, gran string
+		var ind, gran, trig string
 		var v float64
-		if err := rows.Scan(&r.UserID, &r.ID, &r.Instrument, &r.Cond, &ind, &gran, &v); err != nil {
+		if err := rows.Scan(&r.UserID, &r.ID, &r.Instrument, &r.Cond, &ind, &gran, &v, &trig, &r.FiredAt); err != nil {
 			return nil, err
 		}
 		r.Ind = *parseIndAlert(ind, gran, v)
+		r.Ind.Trig = trig
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -1116,9 +1148,13 @@ func (s *Store) EndPositionAlerts(uid int64, drawID string, exceptID int64) erro
 	return err
 }
 
-// MarkAlertTriggered menonaktifkan alert (one-shot) & mencatat waktu trigger.
+// MarkAlertTriggered mencatat alert menyala. Alert "once" dinonaktifkan; yang berulang tetap aktif dan
+// triggered_at-nya SENGAJA tetap kosong: browser menghapus alert begitu melihat triggeredAt terisi.
 func (s *Store) MarkAlertTriggered(id, triggeredAt int64) error {
-	_, err := s.db.Exec(`UPDATE price_alerts SET active=0, triggered_at=? WHERE id=? AND active=1`, triggeredAt, id)
+	_, err := s.db.Exec(`UPDATE price_alerts SET fired_at=?1,
+		active=CASE WHEN COALESCE(trig,'once')='once' THEN 0 ELSE 1 END,
+		triggered_at=CASE WHEN COALESCE(trig,'once')='once' THEN ?1 END
+		WHERE id=?2 AND active=1`, triggeredAt, id)
 	return err
 }
 

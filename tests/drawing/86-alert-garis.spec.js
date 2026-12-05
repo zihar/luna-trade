@@ -113,7 +113,7 @@ test.describe('alert garis: tab & pembuatan', () => {
       const { obj } = await drawTool(page, name);
       await page.evaluate((id) => openObjSettings(chart.getOverlayById(id), 300, 300, 'alert'), obj.id);
       await expect(page.locator('.dm-tab[data-tab="alert"]')).toBeVisible();
-      const opts = await page.$$eval('.dm-pane[data-pane="alert"] select option', (os) => os.map((o) => o.value));
+      const opts = await page.$$eval('.dm-pane[data-pane="alert"] .da-cond option', (os) => os.map((o) => o.value));
       expect(opts).toEqual(['enter', 'exit']);
       assertNoPageErrors(page);
     });

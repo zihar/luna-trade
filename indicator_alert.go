@@ -271,11 +271,16 @@ func indAlertTick(rows []IndAlertRow, fetch indFetchFunc, tr indTracker, now int
 			continue
 		}
 		for _, r := range g.rows {
-			v, ok := indLastValue(bars, r.Ind.Spec)
+			in := bars
+			if r.Ind.Trig == trigBarClose {
+				in = closedBars(bars)
+			}
+			v, ok := indLastValue(in, r.Ind.Spec)
 			if !ok {
 				continue
 			}
-			if evalIndAlert(r, v, tr) {
+			// evalIndAlert selalu dijalankan: baseline-nya harus ikut maju walau alert sedang dibatasi.
+			if evalIndAlert(r, v, tr) && canFire(r.Ind.Trig, r.FiredAt, now, in[len(in)-1].T) {
 				if err := mark(r.ID, now); err == nil {
 					log.Printf("indicator alert: triggered #%d %s %s %s=%.4f (ambang %.4f, cond %s)",
 						r.ID, r.Instrument, r.Ind.Gran, r.Ind.Spec.Name, v, r.Ind.Value, r.Cond)
@@ -287,23 +292,30 @@ func indAlertTick(rows []IndAlertRow, fetch indFetchFunc, tr indTracker, now int
 	return hits
 }
 
-// startIndicatorAlertMonitor menjalankan goroutine tunggal pemantau alert indikator.
+// startIndicatorAlertMonitor menjalankan goroutine tunggal pemantau alert berbasis candle: indikator,
+// dan alert gambar "Once per bar close".
 func startIndicatorAlertMonitor(fetch indFetchFunc) {
 	if store == nil {
 		return
 	}
 	go func() {
 		tr := indTracker{}
+		seen := map[int64]int64{}
 		t := time.NewTicker(indPollEvery)
 		defer t.Stop()
 		log.Printf("indicator alert monitor: aktif (tiap %s)", indPollEvery)
 		for range t.C {
-			rows, err := store.AllActiveIndicatorAlerts()
-			if err != nil {
+			if rows, err := store.AllActiveIndicatorAlerts(); err != nil {
 				log.Printf("indicator alert monitor: reload gagal: %v", err)
-				continue
+			} else {
+				indAlertTick(rows, fetch, tr, time.Now().UnixMilli(), store.MarkAlertTriggered)
 			}
-			indAlertTick(rows, fetch, tr, time.Now().UnixMilli(), store.MarkAlertTriggered)
+			// Alert gambar "Once per bar close" juga butuh candle, jadi menumpang di sini.
+			if rows, err := store.AllActiveAlerts(); err != nil {
+				log.Printf("bar close alert monitor: reload gagal: %v", err)
+			} else {
+				barCloseTick(rows, fetch, seen, time.Now().UnixMilli(), store.MarkAlertTriggered)
+			}
 		}
 	}()
 }

@@ -38,7 +38,7 @@ test('klik kanan pane RSI → Add alert on RSI…; dialog mengirim spec indikato
   await m.locator('.ia-val').fill('30');
   await m.locator('.ia-create').click();
   const body = JSON.parse((await posted).postData());
-  expect(body).toEqual({ instrument: 'EUR_USD', cond: 'down', gran: 'M15', value: 30,
+  expect(body).toEqual({ instrument: 'EUR_USD', cond: 'down', gran: 'M15', value: 30, trig: 'once',
     ind: { name: 'RSI', line: 'rsi', params: [14, 14], src: 'close', maType: 'SMA' } });
   await expect(page.locator('#indAlertModal.show')).toHaveCount(0);
 

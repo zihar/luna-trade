@@ -183,7 +183,9 @@ async function installStubs(page) {
             cond: body.cond || 'cross',
             drawId: body.drawId || '',
             t1: body.t1 ?? null, p1: body.p1 ?? null, t2: body.t2 ?? null, p2: body.p2 ?? null,
-            ...(body.ind ? { ind: body.ind, gran: body.gran, value: body.value } : {}),   // alert indikator (api.go)
+            pOff: body.pOff || 0,
+            trig: body.trig || 'once', gran: body.gran || '', firedAt: 0,
+            ...(body.ind ? { ind: body.ind, value: body.value } : {}),   // alert indikator (api.go)
           };
           state.alerts.push(a);
           return json(route, a);
