@@ -11,8 +11,8 @@
 // ditempel di depan (js/history-load.js → haPrepend) atau saat tipe chart diganti (haReapplyAll).
 const HA_TYPE = 'heikin_ashi';
 function haOn(){ try{ return chartType === HA_TYPE; }catch(_){ return false; } }   // chartType: js/chart-settings.js
-// tipe candle yang dipahami klinecharts (HA digambar sebagai candle biasa)
-function klcCandleType(){ return haOn() ? 'candle_solid' : chartType; }
+// tipe candle yang dipahami klinecharts (HA digambar sebagai candle biasa; Line = area tanpa isi, js/chart-settings.js)
+function klcCandleType(){ return haOn() ? 'candle_solid' : chartType === 'line' ? 'area' : chartType; }
 
 const haRawOf = (b) => b && b.haRaw ? {...b, ...b.haRaw, haRaw:undefined} : b;
 function haBar(b, prev){

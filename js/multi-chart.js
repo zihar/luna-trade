@@ -27,7 +27,7 @@ function makeSecondary(slot){
   const light=document.body.classList.contains('light');
   const c=klinecharts.init(cdiv,{styles:light?lightStyles:darkStyles, decimalFoldThreshold:12, timezone:chartTZ, customApi:{formatDate:chartFormatDate}});
   haWrap(c);                                                                     // Heikin Ashi (js/chart-heikin.js)
-  try{ c.setStyles({candle:{type:klcCandleType(), bar:candleBarCfg()}}); }catch(e){}   // ikut warna & tipe candle kustom user
+  try{ c.setStyles({candle:candleStyleCfg()}); }catch(e){}   // ikut warna & tipe candle kustom user
   fixClickSwallow(c, cdiv);                                                      // drawing bisa pindah ke panel ini → butuh penawar klik-tertelan yg sama
   attachPriceScale(cdiv, c);    // skala harga via scroll di sumbu (sama spt panel utama)
   const ro=new ResizeObserver(()=>{ try{c.resize();}catch(e){} }); ro.observe(cdiv);
