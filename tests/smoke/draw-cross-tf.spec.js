@@ -401,3 +401,61 @@ test('trendline tersimpan (Senin) dibuka di Daily yang sudah punya bar berjalan:
   expect(r.saved).toEqual(MON_PTS);
   assertNoPageErrors(page);
 });
+
+// Audit 2026-12-07 (kelanjutan bar berjalan di atas): jumlah bar di chart berubah tanpa ganti TF —
+// Replay mundur/maju, atau banyak bar tutup masuk sekaligus (tab tidur lewat weekend). Indeks di
+// kanan bar terakhir = ekstrapolasi LINEAR yang menghitung jam weekend sebagai bar; begitu bar nyata
+// masuk, dataIndex yang sama berarti waktu lain. Kini render() memetakan ulang titik lewat waktunya.
+const iso = (t) => new Date(t).toISOString();
+test('Replay mundur: simpan selagi replay tak menulis waktu ekstrapolasi (Senin → Sabtu), balik ke candle asli', async ({ page }) => {
+  await gotoApp(page);
+  await setupWeekendDaily(page);
+  const r = await page.evaluate(async (vts) => {
+    const h = revealed('H1'), [i1, i2] = [Date.parse('2026-12-04T10:00:00Z'), vts[0]].map((vt) => h.findIndex((b) => b.timestamp === vt));
+    const id = chart.createOverlay({ name: 'trendline', points: [{ dataIndex: i1, value: 1.1 }, { dataIndex: i2, value: 1.101 }] }); drawIds.push(id);
+    const before = serializeDraws()[0].points.map((p) => p.vt);
+    replayMode = true; live = false; T = Date.parse('2026-12-02T12:00:00Z'); lastLen = -1; render(true);
+    const inReplay = serializeDraws()[0].points.map((p) => p.vt);
+    T = Date.parse('2026-12-07T15:00:00Z'); render();
+    const back = chart.getOverlayById(id).points.map((p) => p.dataIndex);
+    return { before, inReplay, back, want: [i1, i2] };
+  }, MON_PTS);
+  expect(r.inReplay.map(iso)).toEqual(r.before.map(iso));
+  expect(r.back, 'replay sampai ujung → kembali di candle aslinya').toEqual(r.want);
+  assertNoPageErrors(page);
+});
+
+test('Replay maju melewati weekend: titik future Senin 03:00 tetap Senin 03:00', async ({ page }) => {
+  await gotoApp(page);
+  await setupWeekendDaily(page);
+  const r = await page.evaluate(async (vts) => {
+    replayMode = true; live = false; T = Date.parse('2026-12-04T12:00:00Z'); lastLen = -1; render(true);
+    const li = revealed('H1').length - 1, fi = barOpenTsToIdx(vts[0]);
+    const id = chart.createOverlay({ name: 'trendline', points: [{ dataIndex: li, value: 1.1 }, { dataIndex: fi, value: 1.101 }] }); drawIds.push(id);
+    const before = serializeDraws()[0].points.map((p) => p.vt);
+    for (let t = T + 3600e3; t <= Date.parse('2026-12-07T15:00:00Z'); t += 3600e3) { T = t; render(); }   // Play per bar
+    const b = revealed('H1'), p = chart.getOverlayById(id).points[1];
+    return { before, after: serializeDraws()[0].points.map((p) => p.vt), barAt: b[p.dataIndex] && b[p.dataIndex].timestamp };
+  }, MON_PTS);
+  expect(r.after.map(iso)).toEqual(r.before.map(iso));
+  expect(iso(r.barAt), 'titik duduk di candle Senin 03:00').toBe(iso(MON_PTS[0]));
+  assertNoPageErrors(page);
+});
+
+test('Live: tab tidur lewat weekend lalu banyak bar masuk sekaligus → titik future tak bergeser', async ({ page }) => {
+  await gotoApp(page);
+  await setupWeekendDaily(page);
+  const r = await page.evaluate(async (vts) => {
+    const full = tfData.H1.slice(), cut = full.findIndex((b) => b.timestamp === Date.parse('2026-12-04T21:00:00Z'));
+    tfData.H1 = full.slice(0, cut + 1); T = Date.parse('2026-12-04T22:00:00Z'); lastLen = -1; render(true);
+    const li = revealed('H1').length - 1;
+    const id = chart.createOverlay({ name: 'trendline', points: [{ dataIndex: li - 5, value: 1.1 }, { dataIndex: barOpenTsToIdx(vts[1]), value: 1.101 }] }); drawIds.push(id);
+    const before = serializeDraws()[0].points.map((p) => p.vt);
+    tfData.H1 = full; T = Date.parse('2026-12-07T15:00:00Z'); render();   // liveRefresh: bar tutup baru di-append
+    const b = revealed('H1'), p = chart.getOverlayById(id).points[1];
+    return { before, after: serializeDraws()[0].points.map((p) => p.vt), barAt: b[p.dataIndex].timestamp };
+  }, MON_PTS);
+  expect(r.after.map(iso)).toEqual(r.before.map(iso));
+  expect(r.barAt).toBe(MON_PTS[1]);
+  assertNoPageErrors(page);
+});

@@ -185,7 +185,12 @@ function leftTs(a, tf, steps){
 // diekstrapolasi linear dari bar TUTUP terakhir — di D melintasi weekend (Jumat → Minggu 17:00 NY)
 // → trendline H1 hari ini dibuka di Daily jatuh 2 bar di KANAN candle hari ini (keluhan 2026-12-07).
 // Ditambahkan hanya bila chart memuat tepat SATU bar lebih (sinkron); selain itu revealed() apa adanya.
+// drawBarsAt: dipasang remapDrawTail (js/forming-candle.js) selama snapshot — data chart SEBELUM
+// berubah. Indeks titik relatif ke data yang tampak itu, bukan ke revealed() yang (mis. di render)
+// sudah mengikuti T/tfData baru.
+let drawBarsAt=null;
 function drawBars(){
+  if(drawBarsAt && drawBarsAt.length) return drawBarsAt;
   const a=revealed(currentTF); if(!a.length) return a;
   let cl=null; try{ cl=chart.getDataList(); }catch(_){}
   const t=(cl && cl.length===a.length+1) ? cl[cl.length-1] : null;
