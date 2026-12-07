@@ -129,6 +129,20 @@ test.describe('tab Coordinates: menulis balik ke objek', () => {
     assertNoPageErrors(page);
   });
 
+  // Keluhan 2026-12-07 (lanjutan PR #362): nomor bar pecahan di area future dulu dipakai apa adanya
+  // → garis vertikal di antara dua candle. Kini dibulatkan ke candle virtual, seperti di dalam data.
+  test('verticalStraightLine: nomor bar pecahan di area future dibulatkan ke candle', async ({ page }) => {
+    await gotoApp(page);
+    const { obj, rect } = await drawTool(page, 'verticalStraightLine');
+    const modal = await openCoords(page, obj, rect);
+    const li = await page.evaluate(() => revealed(currentTF).length - 1);
+    const inp = await setField(modal, 'b0', li + 3.4);
+    const p = await page.evaluate((id) => chart.getOverlayById(id).points[0], obj.id);
+    expect(p.dataIndex, 'harus indeks bulat candle virtual terdekat').toBe(li + 3);
+    await expect(inp).toHaveValue(String(li + 3));
+    assertNoPageErrors(page);
+  });
+
   test('koma diterima sebagai pemisah desimal', async ({ page }) => {
     // Field-nya type=text justru KARENA type=number dilokalkan Chrome (di locale koma-desimal
     // nilainya tampil "1,08900" dan "1.09" ditolak diam-diam). Parser sendiri menerima keduanya.
