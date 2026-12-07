@@ -70,6 +70,12 @@ var candles = newCandleCache(80)
 // dan browser ikut menunggu. 30 dtk cukup lapang untuk count=5000.
 var oandaHTTP = &http.Client{Timeout: 30 * time.Second}
 
+// candleCacheKey = key cache respons /api/candles "terbaru". Dipakai jalur OANDA biasa DAN komponen
+// DXY, jadi DXY berbagi entri dengan EUR_USD/USD_JPY/… yang dibuka pengguna lain.
+func candleCacheKey(inst, gran, count, from string) string {
+	return inst + "|" + gran + "|" + count + "||" + from
+}
+
 // writeCandleBody meneruskan respons upstream. Body non-JSON (mis. "error code: 504" berformat
 // Cloudflare dari OANDA saat gangguan, 2026-11-18) dibungkus jadi {"errorMessage":…} — dulu body
 // mentah itu dikirim dgn Content-Type JSON, dan browser menampilkan
@@ -272,7 +278,7 @@ func candlesHandler(token string) http.HandlerFunc {
 		var status int
 		var err error
 		if cacheable {
-			key := inst + "|" + gran + "|" + count + "||" + q.Get("from")
+			key := candleCacheKey(inst, gran, count, q.Get("from"))
 			body, status, err = candles.fetch(key, 5*time.Second, loader)
 		} else {
 			body, status, err = loader()
