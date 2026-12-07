@@ -139,7 +139,7 @@ function fibAnchorsOf(overlayId){
 // Harga tak dipakai monitor utk kondisi `time`; diisi harga titiknya sekadar informatif.
 function vlineAnchorsOf(overlayId){
   const o=chart.getOverlayById(overlayId); if(!o||!o.points||!o.points.length) return null;
-  const t=tsOf(o.points[0]); if(t==null||!isFinite(t)) return null;
+  const t=snapTimeOf(overlayId, 0, o.points[0]); if(t==null||!isFinite(t)) return null;   // menit asli, bukan waktu-buka candle TF kasar
   const p=o.points[0].value!=null ? o.points[0].value : 0;
   return {t1:t, p1:p, t2:t+1, p2:p};
 }

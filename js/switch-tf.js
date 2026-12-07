@@ -7,11 +7,13 @@ function snapshotFuturePoints(){
   drawIds.forEach(id=>{ try{ const o=chart.getOverlayById(id); if(!o||!o.points) return;
     // Tool sub-bar lewat pemetaan SLOT (js/util.js slotTs) — titik di kiri candle B tetap di periode
     // B pada TF baru. BAR_ANCHOR (titik future posisi/vline) tetap pemetaan lama.
-    const slot=subBar(o.name);
+    const slot=subBar(o.name), snapT=!!SNAP_TIME_TOOLS[o.name];
     // Pusat candle (indeks bulat) lewat WAKTU-BUKA bar (js/util.js barOpenTs): H1 10:00 → M5 10:00.
+    // Garis vertikal/silang selalu lewat jalur pusat candle: waktu M15 08:30 di area future H1 →
+    // candle 08:00, bukan dataIndex pecahan di antara dua candle (tak bisa diklik/digeser).
     o.points.forEach((p,i)=>{ if(p&&p.timestamp==null&&p.dataIndex!=null){
-      const bc=slot&&isCenterIdx(p.dataIndex);
-      const vt=bc?centerTsOf(id,i,p.dataIndex):slot?fidxToSlotTs(p.dataIndex):tsOf(p); if(vt!=null) snap.push({id,i,vt,slot,bc}); } });
+      const bc=(slot&&isCenterIdx(p.dataIndex))||snapT;
+      const vt=snapT?snapTimeOf(id,i,p):bc?centerTsOf(id,i,p.dataIndex):slot?fidxToSlotTs(p.dataIndex):tsOf(p); if(vt!=null) snap.push({id,i,vt,slot,bc}); } });
   }catch(e){} });
   return snap;
 }

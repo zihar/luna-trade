@@ -228,3 +228,62 @@ test('rect Daily lewat M15 → Weekly → Daily tak mundur ke minggu sebelumnya'
   expect(r.after, 'titik Daily tertimpa waktu-buka candle Weekly').toEqual(r.before);
   assertNoPageErrors(page);
 });
+
+// Keluhan 2026-12-07: "vertical line jam 8.30, di TF 1H jadi di tengah antara candle 8 dan 9, tak bisa
+// diklik/dipindah; di TV masuk ke candle jam 8". Akar: garis di dekat tepi live — di M15 candle 08:30
+// sudah ada, di H1 candle 08:00 masih forming (di luar data) → dipetakan ke dataIndex PECAHAN li+1.5.
+// Kini garis vertikal/silang selalu duduk di candle yang MEMUAT waktunya; menit aslinya diingat.
+async function setupEdgeWindows(page) {
+  await page.evaluate(async () => {
+    const H = 3600e3, END = Date.parse('2026-11-25T08:45:00Z');
+    const intra = (s, n, end) => { const o = []; for (let t = end - s; o.length < n; t -= s) o.unshift(t); return o; };
+    const bars = (ts) => ts.map((t) => ({ timestamp: t, open: 1.1, high: 1.102, low: 1.098, close: 1.1005, volume: 1 }));
+    // H1 berhenti di 07:00 (candle 08:00 masih forming); M15 sudah punya 08:30.
+    tfData.M15 = bars(intra(900e3, 1500, END)); tfData.H1 = bars(intra(H, 800, Date.parse('2026-11-25T08:00:00Z')));
+    T = END;
+    fetchCandles = async (tf) => tfData[tf];
+    await switchTF('M15');
+    drawIds.slice().forEach((id) => chart.removeOverlay(id)); drawIds.length = 0;
+  });
+}
+const H1_0800 = Date.parse('2026-11-25T08:00:00Z');
+
+for (const [name, at] of [['verticalStraightLine', '08:30'], ['crossLine', '08:30'], ['verticalStraightLine', '06:45']]) {
+  test(`${name} M15 ${at} → H1: di candle yang memuatnya (bukan di antara dua candle), balik M15 tetap ${at}`, async ({ page }) => {
+    await gotoApp(page);
+    await setupEdgeWindows(page);
+    const r = await page.evaluate(async ({ name, vt }) => {
+      const id = chart.createOverlay({ name, points: [{ timestamp: vt, value: 1.1 }] }); drawIds.push(id);
+      await switchTF('H1');
+      const a = revealed('H1'), p = chart.getOverlayById(id).points[0];
+      const want = a.findIndex((b) => b.timestamp === Math.floor(vt / 3600e3) * 3600e3);
+      const wantIdx = want >= 0 ? want : a.length;   // 08:00 = candle forming → indeks virtual li+1
+      const onH1 = { idx: p.dataIndex, wantIdx, saved: serializeDraws()[0].points[0].vt, alert: snapTimeOf(id, 0, p) };
+      await switchTF('M15');
+      const q = chart.getOverlayById(id).points[0], m = revealed('M15');
+      return { onH1, backTs: q.timestamp != null ? q.timestamp : m[q.dataIndex] && m[q.dataIndex].timestamp };
+    }, { name, vt: Date.parse(`2026-11-25T${at}:00Z`) });
+    const vt = Date.parse(`2026-11-25T${at}:00Z`);
+    expect(r.onH1.idx, 'H1: harus indeks bulat candle yang memuat waktunya').toBe(r.onH1.wantIdx);
+    expect(r.onH1.saved, 'simpan di H1 tak boleh membuang menitnya').toBe(vt);
+    expect(r.onH1.alert, 'anchor alert tetap waktu asli').toBe(vt);
+    expect(r.backTs, 'kembali ke M15 di candle aslinya').toBe(vt);
+    assertNoPageErrors(page);
+  });
+}
+
+test('verticalStraightLine tersimpan 08:30 dibuka langsung di H1 → candle 08:00 (forming), indeks bulat', async ({ page }) => {
+  await gotoApp(page);
+  await setupEdgeWindows(page);
+  const r = await page.evaluate(async () => {
+    await switchTF('H1');
+    const vt = Date.parse('2026-11-25T08:30:00Z');
+    buildDrawsFromArray([{ name: 'verticalStraightLine', points: [{ vt, value: 1.1 }] }]);
+    const p = chart.getOverlayById(drawIds[0]).points[0];
+    return { idx: p.dataIndex, li: revealed('H1').length - 1, saved: serializeDraws()[0].points[0].vt, vt };
+  });
+  expect(r.idx).toBe(r.li + 1);
+  expect(r.saved).toBe(r.vt);
+  expect(H1_0800).toBeLessThan(r.vt);
+  assertNoPageErrors(page);
+});
