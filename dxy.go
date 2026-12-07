@@ -13,12 +13,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 	"sync"
+	"time"
 )
 
 const dxyConst = 50.14348112
@@ -91,23 +93,60 @@ type oandaCandles struct {
 	Candles     []oandaCandle `json:"candles"`
 }
 
-// fetchOandaCandles mengambil satu seri candle dari OANDA. p sudah berisi
+// dxyRetryDelay = jeda sebelum mencoba ulang komponen yang gagal sementara (var: tes memendekkannya).
+var dxyRetryDelay = 400 * time.Millisecond
+
+// fetchOandaCandles mengambil satu seri candle (komponen DXY) dari OANDA. p sudah berisi
 // granularity/price/count/to/from (tanpa instrument).
+//
+// DXY butuh 6 seri SEKALIGUS dan satu saja gagal = seluruh DXY 502, jadi tiap komponen dilindungi
+// sama seperti instrumen biasa — dulu jalur ini langsung ke OANDA tanpa apa pun, dan ganti TF di DXY
+// berujung "market data temporarily unavailable" (produksi 2026-12-07):
+//   - permintaan "terbaru" (tanpa `to`) lewat cache candle: singleflight + TTL 5 dtk + stale-if-error,
+//     berbagi entri dgn EUR_USD/USD_JPY/… yang dibuka langsung. Poll seed 5 dtk DXY tak lagi 6 request;
+//   - gangguan sementara (jaringan/5xx/429) dicoba ulang sekali sebelum menyerah.
 func fetchOandaCandles(token, inst string, p url.Values) (*oandaCandles, error) {
 	target := host() + "/v3/instruments/" + url.PathEscape(inst) + "/candles?" + p.Encode()
-	req, _ := http.NewRequest(http.MethodGet, target, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept-Datetime-Format", "RFC3339")
-	resp, err := oandaHTTP.Do(req)
+	once := func() ([]byte, int, error) {
+		req, _ := http.NewRequest(http.MethodGet, target, nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Accept-Datetime-Format", "RFC3339")
+		resp, err := oandaHTTP.Do(req)
+		if err != nil {
+			return nil, 0, err
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, 0, err
+		}
+		return body, resp.StatusCode, nil
+	}
+	load := func() ([]byte, int, error) {
+		body, status, err := once()
+		if err != nil || status >= 500 || status == http.StatusTooManyRequests {
+			time.Sleep(dxyRetryDelay)
+			body, status, err = once()
+		}
+		return body, status, err
+	}
+	var body []byte
+	var status int
+	var err error
+	if p.Get("to") == "" {
+		key := candleCacheKey(inst, p.Get("granularity"), p.Get("count"), p.Get("from"))
+		body, status, err = candles.fetch(key, 5*time.Second, load)
+	} else {
+		body, status, err = load()
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("OANDA %s → HTTP %d", inst, resp.StatusCode)
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("OANDA %s → HTTP %d", inst, status)
 	}
 	var out oandaCandles
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

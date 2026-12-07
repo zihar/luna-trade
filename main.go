@@ -68,7 +68,27 @@ var candles = newCandleCache(80)
 // oandaHTTP = client untuk ambil candle OANDA. http.DefaultClient tak punya timeout sama sekali:
 // saat OANDA tersendat, request menggantung sampai upstream memutus sendiri — handler, singleflight,
 // dan browser ikut menunggu. 30 dtk cukup lapang untuk count=5000.
-var oandaHTTP = &http.Client{Timeout: 30 * time.Second}
+//
+// Transport sendiri, bukan DefaultTransport: default-nya hanya menyimpan 2 koneksi idle per host,
+// padahal kita menembak OANDA berbarengan (DXY = 6 seri paralel, /api/quotes = 8 paralel tiap
+// menit). Sisa koneksi dibuang lalu dibuka ulang (TLS handshake baru) di lonjakan berikutnya —
+// OANDA membatasi pembukaan koneksi baru per detik, dan lonjakan inilah yang membuat satu komponen
+// DXY gagal → seluruh DXY 502 (produksi 2026-12-07, ganti TF di DXY). Simpan cukup koneksi.
+var oandaHTTP = &http.Client{Timeout: 30 * time.Second, Transport: oandaTransport()}
+
+func oandaTransport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.MaxIdleConns = 64
+	t.MaxIdleConnsPerHost = 32
+	t.IdleConnTimeout = 90 * time.Second
+	return t
+}
+
+// candleCacheKey = key cache respons /api/candles "terbaru". Dipakai jalur OANDA biasa DAN komponen
+// DXY, jadi DXY berbagi entri dengan EUR_USD/USD_JPY/… yang dibuka pengguna lain.
+func candleCacheKey(inst, gran, count, from string) string {
+	return inst + "|" + gran + "|" + count + "||" + from
+}
 
 // writeCandleBody meneruskan respons upstream. Body non-JSON (mis. "error code: 504" berformat
 // Cloudflare dari OANDA saat gangguan, 2026-11-18) dibungkus jadi {"errorMessage":…} — dulu body
@@ -272,7 +292,7 @@ func candlesHandler(token string) http.HandlerFunc {
 		var status int
 		var err error
 		if cacheable {
-			key := inst + "|" + gran + "|" + count + "||" + q.Get("from")
+			key := candleCacheKey(inst, gran, count, q.Get("from"))
 			body, status, err = candles.fetch(key, 5*time.Second, loader)
 		} else {
 			body, status, err = loader()
