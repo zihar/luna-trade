@@ -66,17 +66,24 @@ function pushFormingCandle(){
   else{ try{ chart.updateData(formingBar); }catch(e){} }
 }
 function clearFormingBar(){ formingBar=null; }
-// Bar berjalan muncul/hilang di ekor chart → indeks li+1 berganti arti (bar virtual linear ↔ bar
-// berjalan yang open-nya bisa sesudah weekend). Titik gambar ber-dataIndex dipetakan ulang lewat
-// WAKTU-nya (js/util.js drawBars) supaya tetap di candle yang memuatnya — seed D tiba async sesudah
-// ganti TF, jadi titiknya sempat dipetakan tanpa bar berjalan. Ditahan selama switchTF: di sana
-// titik masih berindeks TF lama sampai reanchorFuturePoints-nya sendiri.
+// Data chart berubah (bar berjalan muncul/hilang, bar tutup baru masuk, Replay maju/mundur) →
+// indeks di kanan bar terakhir berganti arti: dulu ekstrapolasi linear (weekend ikut dihitung),
+// kini bar nyata. Titik gambar ber-dataIndex dipetakan ulang lewat WAKTU-nya (js/util.js drawBars)
+// supaya tetap di candle yang memuatnya. Snapshot membaca data chart SEBELUM `fn` (drawBarsAt).
+// Tanpa ini: titik future Senin 05:00 (H1, digambar Jumat) jadi Rabu 05:00 begitu bar Senin masuk,
+// dan saat Replay mundur penyimpanan menulis waktu ekstrapolasi (Sabtu) ke server (audit 2026-12-07).
+// Ditahan selama switchTF: di sana titik masih berindeks TF lama sampai reanchorFuturePoints-nya sendiri.
 let drawTailHold=false;
 function remapDrawTail(fn){
   if(drawTailHold || typeof drawIds==='undefined' || !drawIds.length){ fn(); return; }
-  let snap=null; try{ snap=snapshotFuturePoints(); }catch(_){}
+  let snap=null;
+  try{ drawBarsAt=chart.getDataList(); snap=snapshotFuturePoints(); }catch(_){}
+  finally{ drawBarsAt=null; }
   fn();
-  try{ reanchorFuturePoints(snap); }catch(_){}
+  // Daftar bar dihitung SEKALI (revealed() = salinan s/d 5000 bar) — bukan per titik; Replay Play memanggil ini tiap bar.
+  if(!snap || !snap.length) return;
+  try{ drawBarsAt=drawBars(); reanchorFuturePoints(snap); }catch(_){}
+  finally{ drawBarsAt=null; }
 }
 // Seed RAKITAN utk TF yang belum punya seed sama sekali (pertama kali dibuka sejak halaman dimuat):
 // high/low periode berjalan disusun dari data yang sudah ada di memori — candle TF lain yang open-nya

@@ -26,10 +26,13 @@ function reanchorFuturePoints(snap){
     const pts=o.points.map(p=>Object.assign({},p));
     // vt → dataIndex: pusat candle (bc) lewat candle yang MEMUAT waktunya, sisanya pemetaan slot.
     // Keduanya GAP-AWARE (bisection ke bar nyata; area future = ekstrapolasi kalender).
+    let moved=false;
     byId[id].forEach(s=>{ if(pts[s.i]){ const fi=s.bc?barOpenTsToIdx(s.vt):slotTsToFidx(s.vt);
-      pts[s.i].dataIndex = (fi!=null)?fi:(li+barStepsFrom(currentTF,lt,s.vt)); delete pts[s.i].timestamp;
+      const ni=(fi!=null)?fi:(li+barStepsFrom(currentTF,lt,s.vt));
+      if(pts[s.i].dataIndex!==ni || pts[s.i].timestamp!=null) moved=true;
+      pts[s.i].dataIndex = ni; delete pts[s.i].timestamp;
       if(s.bc) rememberCenterTs(id, s.i, s.vt); } });   // M5 10:10 → H1 10:00 → M5 10:10 lagi
-    chart.overrideOverlay({id, points:pts});
+    if(moved) chart.overrideOverlay({id, points:pts});   // tiap bar baru (Replay Play) → hanya yang bergeser
   }catch(e){} });
 }
 // ---- cache TF lain basi di mode Live ----
