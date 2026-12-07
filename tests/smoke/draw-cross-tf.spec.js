@@ -287,3 +287,50 @@ test('verticalStraightLine tersimpan 08:30 dibuka langsung di H1 → candle 08:0
   expect(H1_0800).toBeLessThan(r.vt);
   assertNoPageErrors(page);
 });
+
+// Lanjutan PR #362: Long/Short Position (BAR_ANCHOR juga) mengalami hal yang sama — entry M15 08:30
+// dibuka di H1 jatuh di dataIndex li+1.5 (antara candle 08:00 & 09:00), sisi kanan ikut pecahan.
+// Urutan 6 titik posisi = expandPosition (js/draw-position-tool.js): Kiri, Kanan, Kanan, Kiri, Kiri, Kanan.
+for (const name of ['longPosition', 'shortPosition']) {
+  test(`${name} M15 entry 08:30 → H1: entry & sisi kanan di candle yang memuatnya, balik M15 utuh`, async ({ page }) => {
+    await gotoApp(page);
+    await setupEdgeWindows(page);
+    const r = await page.evaluate(async (name) => {
+      const L = Date.parse('2026-11-25T08:30:00Z'), R = L + 15 * 900e3;   // 12:15 (area future)
+      const side = [L, R, R, L, L, R], val = [1.1, 1.103, 1.098, 1.103, 1.098, 1.1];
+      buildDrawsFromArray([{ name, points: side.map((vt, i) => ({ vt, value: val[i] })) }]);
+      const id = drawIds[drawIds.length - 1];
+      const before = serializeDraws()[0].points.map((p) => p.vt);
+      await switchTF('H1');
+      const li = revealed('H1').length - 1;
+      const idx = chart.getOverlayById(id).points.map((p) => p.dataIndex);
+      const saved = serializeDraws()[0].points.map((p) => p.vt);
+      const alert = snapTimeOf(id, 0, chart.getOverlayById(id).points[0]);
+      await switchTF('M15');
+      return { before, li, idx, saved, alert, back: serializeDraws()[0].points.map((p) => p.vt), L };
+    }, name);
+    // H1 terakhir 07:00 (li) → 08:00 = li+1, 12:00 = li+5
+    const k = (s) => (s === 'L' ? r.li + 1 : r.li + 5);
+    expect(r.idx, 'H1: semua titik di indeks bulat candle yang memuat waktunya').toEqual(['L', 'R', 'R', 'L', 'L', 'R'].map(k));
+    expect(r.saved, 'simpan di H1 tak boleh membuang menitnya').toEqual(r.before);
+    expect(r.alert, 'anchor alert = waktu entry asli').toBe(r.L);
+    expect(r.back, 'kembali ke M15 posisi utuh').toEqual(r.before);
+    assertNoPageErrors(page);
+  });
+}
+
+test('longPosition in-data M15 06:45 → H1: entry di candle 06:00 (yang memuatnya), bukan 07:00 (terdekat)', async ({ page }) => {
+  await gotoApp(page);
+  await setupEdgeWindows(page);
+  const r = await page.evaluate(async () => {
+    const L = Date.parse('2026-11-25T06:45:00Z'), R = Date.parse('2026-11-25T08:15:00Z');
+    const side = [L, R, R, L, L, R], val = [1.1, 1.103, 1.098, 1.103, 1.098, 1.1];
+    buildDrawsFromArray([{ name: 'longPosition', points: side.map((vt, i) => ({ vt, value: val[i] })) }]);
+    await switchTF('H1');
+    const a = revealed('H1'), p = chart.getOverlayById(drawIds[drawIds.length - 1]).points;
+    return { e: p[0].dataIndex, want: a.findIndex((b) => b.timestamp === Date.parse('2026-11-25T06:00:00Z')), r: p[1].dataIndex, li: a.length - 1 };
+  });
+  expect(r.e).toBe(r.want);
+  expect(r.r, '08:15 = candle forming 08:00').toBe(r.li + 1);
+  assertNoPageErrors(page);
+});

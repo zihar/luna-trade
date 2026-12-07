@@ -148,7 +148,7 @@ function vlineAnchorsOf(overlayId){
 function posAnchorsOf(overlayId, cond){
   const o=chart.getOverlayById(overlayId); if(!o||!o.points||o.points.length<6) return null;
   const k=POS_LEVEL_IDX[cond]; if(k==null) return null;
-  const t1=tsOf(o.points[0]), v=o.points[k]&&o.points[k].value;
+  const t1=snapTimeOf(overlayId, 0, o.points[0]), v=o.points[k]&&o.points[k].value;   // waktu asli entry
   if(t1==null||v==null||!isFinite(v)) return null;
   return {t1, p1:v, t2:t1+1, p2:v};
 }

@@ -6,14 +6,14 @@ function snapshotFuturePoints(){
   const snap=[];
   drawIds.forEach(id=>{ try{ const o=chart.getOverlayById(id); if(!o||!o.points) return;
     // Tool sub-bar lewat pemetaan SLOT (js/util.js slotTs) — titik di kiri candle B tetap di periode
-    // B pada TF baru. BAR_ANCHOR (titik future posisi/vline) tetap pemetaan lama.
-    const slot=subBar(o.name), snapT=!!SNAP_TIME_TOOLS[o.name];
+    // B pada TF baru.
+    const slot=subBar(o.name), snapT=!slot;   // BAR_ANCHOR
     // Pusat candle (indeks bulat) lewat WAKTU-BUKA bar (js/util.js barOpenTs): H1 10:00 → M5 10:00.
-    // Garis vertikal/silang selalu lewat jalur pusat candle: waktu M15 08:30 di area future H1 →
+    // BAR_ANCHOR (garis vertikal/silang, posisi) selalu lewat jalur pusat candle: waktu M15 08:30 di area future H1 →
     // candle 08:00, bukan dataIndex pecahan di antara dua candle (tak bisa diklik/digeser).
     o.points.forEach((p,i)=>{ if(p&&p.timestamp==null&&p.dataIndex!=null){
       const bc=(slot&&isCenterIdx(p.dataIndex))||snapT;
-      const vt=snapT?snapTimeOf(id,i,p):bc?centerTsOf(id,i,p.dataIndex):slot?fidxToSlotTs(p.dataIndex):tsOf(p); if(vt!=null) snap.push({id,i,vt,slot,bc}); } });
+      const vt=snapT?snapTimeOf(id,i,p):bc?centerTsOf(id,i,p.dataIndex):fidxToSlotTs(p.dataIndex); if(vt!=null) snap.push({id,i,vt,slot,bc}); } });
   }catch(e){} });
   return snap;
 }
@@ -24,11 +24,9 @@ function reanchorFuturePoints(snap){
   snap.forEach(s=>{ (byId[s.id]||(byId[s.id]=[])).push(s); });
   Object.keys(byId).forEach(id=>{ try{ const o=chart.getOverlayById(id); if(!o||!o.points) return;
     const pts=o.points.map(p=>Object.assign({},p));
-    // vt → dataIndex via tsToFracIndex (GAP-AWARE). Rumus linear li+(vt-lt)/DUR eksak hanya bila
-    // jarak antar-bar seragam; utk titik in-data (mis. trendline) yg melewati gap weekend, tiap jam
-    // gap dihitung sbg 1 bar hantu → "kegeser jauh". tsToFracIndex bisection ke bar nyata = presisi.
-    // Titik future (vt>=lt): tsToFracIndex jatuh ke ekstrapolasi linear yg sama → tanpa regresi.
-    byId[id].forEach(s=>{ if(pts[s.i]){ const fi=s.bc?barOpenTsToIdx(s.vt):s.slot?slotTsToFidx(s.vt):tsToFracIndex(s.vt);
+    // vt → dataIndex: pusat candle (bc) lewat candle yang MEMUAT waktunya, sisanya pemetaan slot.
+    // Keduanya GAP-AWARE (bisection ke bar nyata; area future = ekstrapolasi kalender).
+    byId[id].forEach(s=>{ if(pts[s.i]){ const fi=s.bc?barOpenTsToIdx(s.vt):slotTsToFidx(s.vt);
       pts[s.i].dataIndex = (fi!=null)?fi:(li+barStepsFrom(currentTF,lt,s.vt)); delete pts[s.i].timestamp;
       if(s.bc) rememberCenterTs(id, s.i, s.vt); } });   // M5 10:10 → H1 10:00 → M5 10:10 lagi
     chart.overrideOverlay({id, points:pts});
