@@ -101,7 +101,9 @@ var dxyRetryDelay = 400 * time.Millisecond
 //
 // DXY butuh 6 seri SEKALIGUS dan satu saja gagal = seluruh DXY 502, jadi tiap komponen dilindungi
 // sama seperti instrumen biasa — dulu jalur ini langsung ke OANDA tanpa apa pun, dan ganti TF di DXY
-// berujung "market data temporarily unavailable" (produksi 2026-12-07):
+// berujung "market data temporarily unavailable" (produksi 2026-12-07: OANDA practice membalas 504
+// ±1.900× dalam sehari, padahal biasanya puluhan; satu komponen 504 = DXY gagal, jadi peluang gagal
+// DXY ≈ 6× instrumen biasa):
 //   - permintaan "terbaru" (tanpa `to`) lewat cache candle: singleflight + TTL 5 dtk + stale-if-error,
 //     berbagi entri dgn EUR_USD/USD_JPY/… yang dibuka langsung. Poll seed 5 dtk DXY tak lagi 6 request;
 //   - gangguan sementara (jaringan/5xx/429) dicoba ulang sekali sebelum menyerah.

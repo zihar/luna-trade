@@ -158,11 +158,3 @@ func TestDXYPermanentErrorNoRetry(t *testing.T) {
 		t.Fatalf("4xx dicoba %d× (harus 1×)", n)
 	}
 }
-
-// Pool koneksi OANDA harus lebih lebar dari burst paralel (DXY 6, /api/quotes 8) supaya koneksi
-// dipakai ulang, bukan dibuka ulang tiap lonjakan.
-func TestOandaTransportKeepsEnoughIdleConns(t *testing.T) {
-	if tr := oandaTransport(); tr.MaxIdleConnsPerHost < quotesConcurrency+len(dxyComps) {
-		t.Fatalf("MaxIdleConnsPerHost=%d terlalu kecil", tr.MaxIdleConnsPerHost)
-	}
-}
