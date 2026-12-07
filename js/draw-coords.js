@@ -100,10 +100,12 @@ function coordsPaneHTML(o){
 // hanya ada satu tempat yang memutuskan timestamp vs dataIndex.
 function coordBarAnchor(name, fidx){
   if(subBar(name)) return {dataIndex:fidx};
-  // BAR_ANCHOR (verticalStraightLine): penanda waktu harus = waktu SEBUAH candle, jadi dibulatkan
-  // ke bar terdekat seperti snapTimeToBar di jalur gambar. Di area future tak ada candle-nya.
+  // BAR_ANCHOR (verticalStraightLine, crossLine): penanda waktu harus = waktu SEBUAH candle, jadi
+  // dibulatkan ke bar terdekat seperti snapTimeToBar di jalur gambar. Di area future (dan kiri data)
+  // tak ada candle-nya → indeks BULAT candle virtual, bukan pecahan: pecahan = garis di antara dua
+  // candle yang tak bisa diklik/digeser (keluhan 2026-12-07, sama dgn PR #362).
   const a=revealed(currentTF), li=a.length-1, r=Math.round(fidx);
-  return (li>=0 && r>=0 && r<=li) ? {timestamp:a[r].timestamp} : {dataIndex:fidx};
+  return (li>=0 && r>=0 && r<=li) ? {timestamp:a[r].timestamp} : {dataIndex:r};
 }
 
 /** Tulis SATU field ke objek. true bila berhasil. */
