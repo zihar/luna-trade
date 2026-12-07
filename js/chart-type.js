@@ -1,9 +1,10 @@
-// ===================== chart type switcher (candle/hollow/bar/area/heikin ashi) =====================
+// ===================== chart type switcher (candle/hollow/bar/line/area/heikin ashi) =====================
 (function(){
   const CHART_TYPES=[
     {v:'candle_solid', label:'Candles'},
     {v:'candle_stroke',label:'Hollow candles'},
     {v:'ohlc',         label:'Bars'},
+    {v:'line',         label:'Line'},          // area klinecharts tanpa isi (candleAreaCfg)
     {v:'area',         label:'Area'},
     {v:'heikin_ashi',  label:'Heikin Ashi'},   // js/chart-heikin.js
   ];

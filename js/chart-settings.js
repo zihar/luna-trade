@@ -2,10 +2,16 @@
 // bg & grid disimpan PER-TEMA (light/dark) supaya setting global tetap berfungsi di kedua tema
 const CHART_DEFAULT={up:'#089981',down:'#f23645',upBorder:'#089981',downBorder:'#f23645',bgDark:'#101013',gridDark:'#1f1f24',bgLight:'#ffffff',gridLight:'#eceff3'};
 let chartCfg; try{ chartCfg=Object.assign({},CHART_DEFAULT,JSON.parse(localStorage.getItem('br_chartcfg')||'{}')); }catch(e){ chartCfg=Object.assign({},CHART_DEFAULT); }
-// tipe chart: candle_solid | candle_stroke | ohlc | area (= candle.type klinecharts) | heikin_ashi (js/chart-heikin.js)
+// tipe chart: candle_solid | candle_stroke | ohlc | area (= candle.type klinecharts) | line (area tanpa isi) | heikin_ashi (js/chart-heikin.js)
 let chartType; try{ chartType=localStorage.getItem('br_charttype')||'candle_solid'; }catch(e){ chartType='candle_solid'; }
-if(!['candle_solid','candle_stroke','ohlc','area','heikin_ashi'].includes(chartType)) chartType='candle_solid';
+if(!['candle_solid','candle_stroke','ohlc','line','area','heikin_ashi'].includes(chartType)) chartType='candle_solid';
 // style bar candle dari chartCfg (border fallback ke warna body utk cfg lama tanpa key border)
+// style area klinecharts: Line = garis close 2px `#2962FF` tanpa isi & tanpa titik berdenyut (Line TV;
+// gradasi garis TV baru tak dipakai — deep-merge setStyles merusak objek CanvasGradient). Area = default klinecharts.
+const AREA_DEFAULT={lineSize:2,lineColor:'#1677FF',value:'close',backgroundColor:[{offset:0,color:'rgba(22, 119, 255, .01)'},{offset:1,color:'rgba(22, 119, 255, .2)'}],point:{show:true}};
+function candleAreaCfg(){ return chartType==='line' ? {lineSize:2,lineColor:'#2962FF',value:'close',backgroundColor:'transparent',point:{show:false}} : AREA_DEFAULT; }
+// seluruh style candle (tipe + warna) utk chart utama & panel sekunder
+function candleStyleCfg(){ return {type:klcCandleType(), bar:candleBarCfg(), area:candleAreaCfg()}; }
 function candleBarCfg(){ return {upColor:chartCfg.up,downColor:chartCfg.down,upBorderColor:chartCfg.upBorder||chartCfg.up,downBorderColor:chartCfg.downBorder||chartCfg.down,upWickColor:chartCfg.up,downWickColor:chartCfg.down}; }
 // migrasi skema lama {bg,grid} (dulu dipakai utk dark) → kunci per-tema
 if('bg' in chartCfg){ chartCfg.bgDark=chartCfg.bg; delete chartCfg.bg; }
@@ -17,9 +23,9 @@ function applyChartCfg(){
   const grid = light ? chartCfg.gridLight : chartCfg.gridDark;
   try{ chart.setStyles({
     grid:{horizontal:{color:grid},vertical:{color:grid}},
-    candle:{type:klcCandleType(), bar:candleBarCfg()},
+    candle:candleStyleCfg(),
   }); }catch(e){}
-  try{ secondaries.forEach(sc=>sc.chart.setStyles({grid:{horizontal:{color:grid},vertical:{color:grid}},candle:{type:klcCandleType(), bar:candleBarCfg()}})); }catch(e){}
+  try{ secondaries.forEach(sc=>sc.chart.setStyles({grid:{horizontal:{color:grid},vertical:{color:grid}},candle:candleStyleCfg()})); }catch(e){}
   const c=document.querySelector('.center'), ch=document.getElementById('chart');
   if(c) c.style.background=bg; if(ch) ch.style.background=bg;
 }
