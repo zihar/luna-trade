@@ -334,3 +334,70 @@ test('longPosition in-data M15 06:45 → H1: entry di candle 06:00 (yang memuatn
   expect(r.r, '08:15 = candle forming 08:00').toBe(r.li + 1);
   assertNoPageErrors(page);
 });
+
+// Keluhan 2026-12-07: trendline H1 hari Senin dibuka di Daily jatuh 2 bar di KANAN candle hari itu
+// (bentuknya garis tegak di area future). Akar: candle D hari ini = bar BERJALAN (forming), tak masuk
+// revealed() → waktu Senin diekstrapolasi linear dari bar tutup Jumat (open Kamis 22:00Z) melintasi
+// weekend → li+2/li+3, padahal klinecharts menaruh bar berjalan (open Minggu 22:00Z) di li+1.
+async function setupWeekendDaily(page) {
+  await page.evaluate(async () => {
+    const H = 3600e3, D = 864e5;
+    const bars = (ts) => ts.map((t) => ({ timestamp: t, open: 1.1, high: 1.102, low: 1.098, close: 1.1005, volume: 1 }));
+    // D: open 22:00Z Minggu–Kamis, terakhir Kamis 2026-12-03 (bar Jumat). Senin 12-07 = bar berjalan.
+    const d = []; for (let t = Date.parse('2026-06-01T22:00:00Z'); t <= Date.parse('2026-12-03T22:00:00Z'); t += D) {
+      const dow = new Date(t).getUTCDay(); if (dow !== 5 && dow !== 6) d.push(t); }
+    // H1: tiap jam kecuali Jumat 22:00Z – Minggu 22:00Z, s/d Senin 2026-12-07 14:00Z.
+    const h = []; for (let t = Date.parse('2026-11-20T00:00:00Z'); t <= Date.parse('2026-12-07T14:00:00Z'); t += H) {
+      const x = new Date(t), dow = x.getUTCDay(), hr = x.getUTCHours();
+      if ((dow === 5 && hr >= 22) || dow === 6 || (dow === 0 && hr < 22)) continue; h.push(t); }
+    tfData.D = bars(d); tfData.H1 = bars(h);
+    T = Date.parse('2026-12-07T15:00:00Z');
+    fetchCandles = async (tf) => tfData[tf];
+    await switchTF('H1');
+    drawIds.slice().forEach((id) => chart.removeOverlay(id)); drawIds.length = 0;
+    // bar berjalan D (open Minggu 22:00Z), dipasang seperti pushFormingCandle
+    window.__pushFormingD = () => { formingBar = { timestamp: Date.parse('2026-12-06T22:00:00Z'), open: 1.1, high: 1.103, low: 1.097, close: 1.1, volume: 0 }; chart.updateData(formingBar); };
+  });
+}
+const FORMING_D = Date.parse('2026-12-06T22:00:00Z');
+const MON_PTS = ['2026-12-07T03:00:00Z', '2026-12-07T11:00:00Z'].map(ms);
+
+test('trendline H1 Senin → Daily: bar berjalan muncul sesudah ganti TF → titik pindah ke candle hari itu, waktu utuh', async ({ page }) => {
+  await gotoApp(page);
+  await setupWeekendDaily(page);
+  const r = await page.evaluate(async (vts) => {
+    const h = revealed('H1'), [i1, i2] = vts.map((vt) => h.findIndex((b) => b.timestamp === vt));
+    const id = chart.createOverlay({ name: 'trendline', points: [{ dataIndex: i1, value: 1.102 }, { dataIndex: i2, value: 1.1 }] }); drawIds.push(id);
+    const before = serializeDraws()[0].points.map((p) => p.vt);
+    await switchTF('D');
+    remapDrawTail(window.__pushFormingD);   // seed D tiba async SESUDAH switchTF (fetchFormingSeed → pushFormingCandle)
+    const li = revealed('D').length - 1, idx = chart.getOverlayById(id).points.map((p) => p.dataIndex);
+    const onD = serializeDraws()[0].points.map((p) => p.vt), dl = chart.getDataList();
+    // keluar Live (bar berjalan dibuang dari chart, spt stopLive) → waktu tetap utuh, tak jadi Sabtu
+    remapDrawTail(() => { clearFormingBar(); lastLen = -1; render(true); });
+    const afterStop = serializeDraws()[0].points.map((p) => p.vt);
+    await switchTF('H1');
+    return { before, li, idx, onD, tailTs: dl[dl.length - 1].timestamp, afterStop, back: serializeDraws()[0].points.map((p) => p.vt) };
+  }, MON_PTS);
+  expect(r.before).toEqual(MON_PTS);
+  expect(r.tailTs).toBe(FORMING_D);
+  expect(r.idx, 'Daily: kedua titik di candle hari Senin (bar berjalan, li+1)').toEqual([r.li + 1, r.li + 1]);
+  expect(r.onD, 'simpan di Daily tak boleh menggeser jamnya').toEqual(MON_PTS);
+  expect(r.afterStop).toEqual(MON_PTS);
+  expect(r.back, 'kembali ke H1 di candle aslinya').toEqual(MON_PTS);
+  assertNoPageErrors(page);
+});
+
+test('trendline tersimpan (Senin) dibuka di Daily yang sudah punya bar berjalan: langsung di candle hari itu', async ({ page }) => {
+  await gotoApp(page);
+  await setupWeekendDaily(page);
+  const r = await page.evaluate(async (vts) => {
+    await switchTF('D');
+    window.__pushFormingD();
+    buildDrawsFromArray([{ name: 'trendline', xm: 1, points: vts.map((vt, i) => ({ vt, value: 1.1 + i * 0.002, bc: 1 })) }]);
+    return { li: revealed('D').length - 1, idx: chart.getOverlayById(drawIds[0]).points.map((p) => p.dataIndex), saved: serializeDraws()[0].points.map((p) => p.vt) };
+  }, MON_PTS);
+  expect(r.idx).toEqual([r.li + 1, r.li + 1]);
+  expect(r.saved).toEqual(MON_PTS);
+  assertNoPageErrors(page);
+});

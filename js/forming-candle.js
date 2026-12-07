@@ -48,7 +48,8 @@ function pushFormingCandle(){
   // Cek pakai prevTs (bukan openTs>last+dur) supaya boundary sah tetap lolos: H4/D align
   // 18:00 NY & gap akhir pekan memang membuat openTs > last+dur tanpa ada bar yang terlewat.
   if(seed && formingSeed.prevTs!=null && formingSeed.prevTs>last.timestamp){ scheduleRollRefresh(); return; }
-  if(!formingBar || formingBar.timestamp!==openTs){
+  const fresh = !formingBar || formingBar.timestamp!==openTs;
+  if(fresh){
     const o = last.close;
     const hi = seed ? Math.max(seed.high, o) : o;
     const lo = seed ? Math.min(seed.low,  o) : o;
@@ -61,9 +62,22 @@ function pushFormingCandle(){
     formingBar.high = Math.max(hi, mid);
     formingBar.low  = Math.min(lo, mid);
   }
-  try{ chart.updateData(formingBar); }catch(e){}
+  if(fresh) remapDrawTail(()=>{ try{ chart.updateData(formingBar); }catch(e){} });
+  else{ try{ chart.updateData(formingBar); }catch(e){} }
 }
 function clearFormingBar(){ formingBar=null; }
+// Bar berjalan muncul/hilang di ekor chart → indeks li+1 berganti arti (bar virtual linear ↔ bar
+// berjalan yang open-nya bisa sesudah weekend). Titik gambar ber-dataIndex dipetakan ulang lewat
+// WAKTU-nya (js/util.js drawBars) supaya tetap di candle yang memuatnya — seed D tiba async sesudah
+// ganti TF, jadi titiknya sempat dipetakan tanpa bar berjalan. Ditahan selama switchTF: di sana
+// titik masih berindeks TF lama sampai reanchorFuturePoints-nya sendiri.
+let drawTailHold=false;
+function remapDrawTail(fn){
+  if(drawTailHold || typeof drawIds==='undefined' || !drawIds.length){ fn(); return; }
+  let snap=null; try{ snap=snapshotFuturePoints(); }catch(_){}
+  fn();
+  try{ reanchorFuturePoints(snap); }catch(_){}
+}
 // Seed RAKITAN utk TF yang belum punya seed sama sekali (pertama kali dibuka sejak halaman dimuat):
 // high/low periode berjalan disusun dari data yang sudah ada di memori — candle TF lain yang open-nya
 // jatuh di periode ini (tfData & seed tersimpan), plus `extra` (bar berjalan TF lama). Tanpa ini bar
