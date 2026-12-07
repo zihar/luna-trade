@@ -271,23 +271,38 @@ function centerTsOf(id, i, idx){
 // di sana menulis ulang timestamp-nya ke bar tepi itu → waktu aslinya hilang. Parkir sebagai
 // dataIndex ekstrapolasi (barIdxAt, boleh negatif) + ingat waktu aslinya (centerVt): garis tergambar
 // di tempat yang benar dari luar layar, dan pindah TF/simpan memakai waktu asli lewat centerTsOf.
-// BAR_ANCHOR (garis vertikal, long/short position) diparkir lewat tsToFracIndex: di luar data ia
+// Garis vertikal/silang (SNAP_TIME_TOOLS) ikut jalur pusat candle yang sama — juga DI DALAM data
+// bila waktunya bukan waktu-buka bar TF ini — dan waktunya dibaca lewat snapTimeOf.
+// BAR_ANCHOR lain (long/short position) diparkir lewat tsToFracIndex: di luar data ia
 // ekstrapolasi linear yang dibalik PERSIS oleh fidxToTs (tsOf, dipakai serialize/snapshot tool
 // ini), jadi waktunya utuh tanpa ingatan centerVt.
 function parkOutOfRangeTs(id){
   const o=chart.getOverlayById(id); if(!o||!o.points) return;
   const a=revealed(currentTF); if(!a.length) return;
   const li=a.length-1, sb=subBar(o.name); let changed=false;
+  const snapT=!!SNAP_TIME_TOOLS[o.name];
   const pts=o.points.map((p,i)=>{
     if(!p||p.timestamp==null) return p;
     const k=barIdxAt(a, currentTF, p.timestamp);
+    // Garis vertikal/silang: waktu yang bukan waktu-buka bar TF ini (M15 08:30 dibuka di H1) →
+    // candle yang MEMUATNYA, ala TV. klinecharts sendiri memilih bar TERDEKAT (08:45 → 09:00).
+    if(snapT && k!=null && k>=0 && k<=li && a[k].timestamp!==p.timestamp){
+      changed=true; rememberCenterTs(id, i, p.timestamp); return {dataIndex:k, value:p.value}; }
     if(k==null||(k>=0&&k<=li)) return p;
     changed=true;
+    if(snapT){ rememberCenterTs(id, i, p.timestamp); return {dataIndex:k, value:p.value}; }
     if(!sb) return {dataIndex:tsToFracIndex(p.timestamp), value:p.value};
     rememberCenterTs(id, i, p.timestamp);
     return {dataIndex:k, value:p.value};
   });
   if(changed) chart.overrideOverlay({id, points:pts});
+}
+// Waktu ASLI titik garis vertikal/silang (SNAP_TIME_TOOLS). Di TF kasar titiknya duduk di indeks
+// bulat candle yang memuat waktunya (snapTimeIdx) — tsOf() di situ = waktu-BUKA candle, sehingga
+// simpan/ganti TF/anchor alert akan menggeser M15 08:30 jadi 08:00 cuma karena sempat dibuka di H1.
+function snapTimeOf(id, i, p){
+  if(!p) return null; if(p.timestamp!=null) return p.timestamp;
+  return isCenterIdx(p.dataIndex) ? centerTsOf(id, i, p.dataIndex) : tsOf(p);
 }
 // timestamp (virtual bila future) — untuk label/durasi/anchor teks
 function tsOf(p){ if(!p) return null; if(p.timestamp!=null) return p.timestamp;

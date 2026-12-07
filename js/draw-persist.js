@@ -31,6 +31,7 @@ function serializeDraws(){
       // di candle M5 10:00. Titik pecahan (gambar lama) tetap format slot.
       if(sb && p && p.dataIndex!=null && isCenterIdx(p.dataIndex)) return {vt:centerTsOf(id,i,p.dataIndex), value:p.value, bc:1};
       if(sb && p && p.dataIndex!=null) return {vt:fidxToSlotTs(p.dataIndex), value:p.value};
+      if(SNAP_TIME_TOOLS[o.name]) return {vt:snapTimeOf(id,i,p), value:p.value};   // menit asli, bukan waktu-buka candle TF kasar
       return {vt:tsOf(p), value:p.value};
     });
     if(pts.some(p=>p.vt==null)) return;   // jangan simpan gambar dgn titik anchorless (rusak → far-left saat restore)
@@ -85,6 +86,9 @@ function buildDrawsFromArray(arr){
         if(d.xm && pt.bc){ const k=barOpenTsToIdx(pt.vt); return k!=null ? {dataIndex:k, value:pt.value} : {timestamp:pt.vt, value:pt.value}; }
         const fi = d.xm ? slotTsToFidx(pt.vt) : tsToFracIndex(pt.vt);   // tool sub-bar: dataIndex pecahan (presisi)
         return fi!=null ? {dataIndex:fi, value:pt.value} : {timestamp:pt.vt, value:pt.value}; }
+      // Garis vertikal/silang: timestamp apa adanya — parkOutOfRangeTs di bawah memasangnya di candle
+      // yang memuat waktunya (termasuk area future), bukan dataIndex pecahan.
+      if(SNAP_TIME_TOOLS[d.name]) return {timestamp:pt.vt, value:pt.value};
       // BAR_ANCHOR: future → dataIndex. Lewat tsToFracIndex (bukan (vt-lt)/DUR sendiri) supaya
       // rumus future hidup di SATU tempat & ikut benar untuk MN yang panjang barnya tak seragam.
       return (lt!=null && pt.vt>lt) ? {dataIndex: tsToFracIndex(pt.vt), value:pt.value}
