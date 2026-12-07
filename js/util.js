@@ -179,6 +179,18 @@ function leftTs(a, tf, steps){
   const n=w.length-1, k=Math.floor(steps/n), r=steps-k*n, i=Math.min(n-1, Math.floor(r));
   return a[0].timestamp + k*WEEK_MS + w[i] + (r-i)*(w[i+1]-w[i]);
 }
+// Bar yang benar-benar ADA di chart untuk pemetaan waktu ↔ dataIndex titik gambar: revealed() +
+// bar berjalan (forming Live / partial Replay) bila chart memuatnya. Bar berjalan tak masuk
+// revealed(), padahal klinecharts memberinya indeks li+1. Tanpa ini waktu di bar berjalan
+// diekstrapolasi linear dari bar TUTUP terakhir — di D melintasi weekend (Jumat → Minggu 17:00 NY)
+// → trendline H1 hari ini dibuka di Daily jatuh 2 bar di KANAN candle hari ini (keluhan 2026-12-07).
+// Ditambahkan hanya bila chart memuat tepat SATU bar lebih (sinkron); selain itu revealed() apa adanya.
+function drawBars(){
+  const a=revealed(currentTF); if(!a.length) return a;
+  let cl=null; try{ cl=chart.getDataList(); }catch(_){}
+  const t=(cl && cl.length===a.length+1) ? cl[cl.length-1] : null;
+  return (t && t.timestamp>a[a.length-1].timestamp) ? a.concat([{timestamp:t.timestamp}]) : a;
+}
 // fractional dataIndex → wall-clock ms. In-data: interpolasi antar 2 bar tetangga (anti-gap
 // weekend). Future (idx>=li): ekstrapolasi linear DUR. Kebalikan dari tsToFracIndex.
 // SEBELUM bar pertama (idx<0) juga DIEKSTRAPOLASI, bukan dijepit ke bar 0: tiap TF hanya memuat
@@ -186,7 +198,7 @@ function leftTs(a, tf, steps){
 // hilang → kembali ke H1 garisnya sudah pindah (keluhan 2026-11-28). Indeks negatif aman di
 // klinecharts: piksel diekstrapolasi linear & applyNewData tak menempelkan timestamp ke titiknya.
 function fidxToTs(idx){
-  const a=revealed(currentTF); if(!a.length||idx==null) return null;
+  const a=drawBars(); if(!a.length||idx==null) return null;
   const li=a.length-1;
   if(idx>=li) return Math.round(tsAfterSteps(currentTF, a[li].timestamp, idx-li));
   if(idx<=0) return Math.round(leftTs(a, currentTF, idx));
@@ -196,7 +208,7 @@ function fidxToTs(idx){
 // wall-clock ms → fractional dataIndex. Future (vt>=last): ekstrapolasi DUR. In-data:
 // cari bar pengapit lalu interpolasi. Kebalikan dari fidxToTs.
 function tsToFracIndex(vt){
-  const a=revealed(currentTF); if(!a.length||vt==null) return null;
+  const a=drawBars(); if(!a.length||vt==null) return null;
   const li=a.length-1, lt=a[li].timestamp;
   if(vt>=lt) return li + barStepsFrom(currentTF, lt, vt);
   if(vt<=a[0].timestamp) return leftSteps(a, currentTF, vt);   // ≤0: kiri data
@@ -229,8 +241,8 @@ function slotIdx(a, tf, vt){
   const k=lo-1, t0=a[k].timestamp, t1=a[k+1].timestamp;
   return k-0.5 + (t1>t0 ? (vt-t0)/(t1-t0) : 0);
 }
-function fidxToSlotTs(idx){ return slotTs(revealed(currentTF), currentTF, idx); }
-function slotTsToFidx(vt){ return slotIdx(revealed(currentTF), currentTF, vt); }
+function fidxToSlotTs(idx){ return slotTs(drawBars(), currentTF, idx); }
+function slotTsToFidx(vt){ return slotIdx(drawBars(), currentTF, vt); }
 // ---- anchor PUSAT candle (kontrak sejak 2026-11-20: X tool sub-bar selalu di tengah candle) ----
 // Dibawa lintas TF lewat WAKTU-BUKA bar-nya, bukan tengah periodenya (slotTs): candle H1 10:00 →
 // candle M5 10:00 (ala TradingView), bukan 10:30 yang di M5 malah jatuh di BATAS dua candle.
@@ -252,7 +264,7 @@ function barIdxAt(a, tf, vt){
   let lo=0,hi=li; while(lo<hi){ const m=(lo+hi)>>1; if(a[m].timestamp<=vt) lo=m+1; else hi=m; }
   return lo-1;
 }
-function barOpenTsToIdx(vt){ return barIdxAt(revealed(currentTF), currentTF, vt); }
+function barOpenTsToIdx(vt){ return barIdxAt(drawBars(), currentTF, vt); }
 // Waktu ASLI tiap titik pusat candle, per objek. Tanpa ini M5 10:10→10:40 dibuka di H1 (keduanya
 // candle 10:00) lalu balik ke M5 jadi 10:00→10:00 — menit aslinya hilang karena posisi dihitung
 // ulang dari candle H1. Ingatan dipakai hanya selama candle yang tampak MASIH memuat waktu itu:
@@ -260,7 +272,7 @@ function barOpenTsToIdx(vt){ return barIdxAt(revealed(currentTF), currentTF, vt)
 const centerVt=new Map();   // overlay id → {indeks titik: waktu asli}
 function rememberCenterTs(id, i, vt){ if(id==null||vt==null) return; let m=centerVt.get(id); if(!m) centerVt.set(id, m={}); m[i]=vt; }
 function centerTsOf(id, i, idx){
-  const a=revealed(currentTF), m=centerVt.get(id), vt=m?m[i]:null;
+  const a=drawBars(), m=centerVt.get(id), vt=m?m[i]:null;
   if(vt!=null && barIdxAt(a, currentTF, vt)===Math.round(idx)) return vt;
   return barOpenTs(a, currentTF, idx);
 }
@@ -276,7 +288,7 @@ function centerTsOf(id, i, idx){
 // Dulu di luar data ia jadi dataIndex PECAHAN (tsToFracIndex) → di antara dua candle (PR #362).
 function parkOutOfRangeTs(id){
   const o=chart.getOverlayById(id); if(!o||!o.points) return;
-  const a=revealed(currentTF); if(!a.length) return;
+  const a=drawBars(); if(!a.length) return;
   const li=a.length-1, sb=subBar(o.name); let changed=false;
   const snapT=!sb;   // BAR_ANCHOR
   const pts=o.points.map((p,i)=>{

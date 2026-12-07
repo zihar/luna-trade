@@ -19,7 +19,7 @@ function snapshotFuturePoints(){
 }
 function reanchorFuturePoints(snap){
   if(!snap||!snap.length) return;
-  const a=revealed(currentTF); if(!a.length) return;
+  const a=drawBars(); if(!a.length) return;
   const li=a.length-1, lt=a[li].timestamp, byId={};
   snap.forEach(s=>{ (byId[s.id]||(byId[s.id]=[])).push(s); });
   Object.keys(byId).forEach(id=>{ try{ const o=chart.getOverlayById(id); if(!o||!o.points) return;
@@ -114,6 +114,8 @@ async function switchTF(tf){
   if(gen!==switchTF._gen){ if(loadTok!=null) chartLoad.hide(loadTok); return; }
   // Dari sini sampai reanchorFuturePoints TIDAK boleh ada await.
   const futSnap=snapshotFuturePoints();         // rekam waktu wall-clock titik future (TF lama)
+  drawTailHold=true;                            // titik masih berindeks TF lama s/d reanchor di bawah
+  try{
   // Live: kursor ikut bar terbaru TF BARU. T warisan TF lama bisa tertinggal (H1→M15: s/d 1 jam)
   // atau jatuh SEBELUM tutup bar TF kasar (M15→W saat weekend: Jumat 17:00 NY < tutup W 18:00 NY)
   // → bar terakhir tak tampil. Replay tidak disentuh: di sana T adalah posisi putar user.
@@ -130,6 +132,7 @@ async function switchTF(tf){
   if(liveMode && !formingSeed){ try{ formingSeed=synthFormingSeed(tf, [prevForming]); }catch(_){} }
   if(liveMode) pushFormingCandle();              // bar berjalan langsung tampil, tak menunggu tick berikutnya
   if(loadTok!=null) chartLoad.hide(loadTok);     // candle TF baru sudah tergambar → baru tutup overlay
+  }finally{ drawTailHold=false; }
   reanchorFuturePoints(futSnap);                 // petakan ulang ke dataIndex TF baru
   drawIds.forEach(id=>{ try{ parkOutOfRangeTs(id); }catch(_){} });   // titik timestamp di luar 5000 bar TF ini
   try{ applyDrawsVisibility(); objTreeDirty(); }catch(_){}           // Visibility on intervals (js/draw-object-tree.js)

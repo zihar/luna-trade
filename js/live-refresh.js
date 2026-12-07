@@ -21,8 +21,10 @@ function startLive(){
 function stopLive(){
   live=false; clearTimeout(liveTimer); liveTimer=null;
   clearInterval(formingTimer); formingTimer=null; formingSeed=null;
-  clearFormingBar();
-  if(T!=null){ lastLen=-1; render(true); }   // buang candle berjalan dari chart
+  remapDrawTail(()=>{
+    clearFormingBar();
+    if(T!=null){ lastLen=-1; render(true); }   // buang candle berjalan dari chart
+  });
   updatePriceTimer();
 }
 // ---- cache seed per instrumen|TF ----
