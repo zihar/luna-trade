@@ -107,6 +107,8 @@ function currencyFlag(cur){
   return cc.replace(/./g, c=>String.fromCodePoint(0x1F1E6 + c.charCodeAt(0)-65));
 }
 // Tentukan BUCKET (candle) tempat sebuah event jatuh — dasar grouping & posisi marker.
+// `a` = drawBars() (revealed + bar berjalan): tanpa bar berjalan, event Senin di Daily diproyeksi
+// linear dari bar tutup Jumat melintasi weekend → marker 2 bar di kanan candle hari ini (2026-12-07).
 // In-data: cari candle nyata yg memuat t (largest i dgn a[i].ts<=t) → batas W/MN tak rata,
 // jadi TAK bisa sekadar floor(t/DUR); bar terakhir mencakup [lt, lt+dur). Future (t>=lt+dur):
 // proyeksi per-periode DUR. kind 'c' pakai timestamp candle (tsToPx=pusat bar), 'f' pakai
@@ -133,7 +135,7 @@ function renderNewsMarkers(){
   // semua event yang jatuh di bar yang sama → satu marker. Penting di TF besar (Daily/Weekly/
   // Monthly) di mana banyak event beda-jam berbagi satu candle. Badge = highest-impact anggota;
   // count badge bila >1. Tanpa data candle (chart belum siap) → fallback grup jam-exact.
-  const a=(typeof revealed==='function')?revealed(currentTF):[];
+  const a=(typeof drawBars==='function')?drawBars():[];   // + bar berjalan: event hari ini di candle hari ini (js/util.js)
   const hasBars=!!(a&&a.length); const li=hasBars?a.length-1:0, lt=hasBars?a[li].timestamp:0;
   const groups=new Map();   // bucketKey → [idx release]
   rels.forEach((r,i)=>{ const t=Date.parse(r.time); if(isNaN(t)) return;
@@ -165,7 +167,7 @@ function renderNewsMarkers(){
 // dataIndex terproyeksi (pola reanchorFuturePoints). Di luar plot → display:none.
 function repositionNewsMarkers(){
   const layer=_newsLayer; if(!layer || layer.style.display==='none') return;
-  const a=(typeof revealed==='function')?revealed(currentTF):null;
+  const a=(typeof drawBars==='function')?drawBars():null;
   if(!a||!a.length) return;
   const li=a.length-1, lt=a[li].timestamp;
   let W=$('#chart').clientWidth||0;
