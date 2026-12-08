@@ -31,7 +31,7 @@ const DRAW_SMOKE = [
   'marquee', 'measure', 'multi-copy', 'multi-select', 'nested-groups', 'object-tree-dnd', 'object-tree',
   'objtree-other-symbols', 'objtree-search', 'path-tool', 'position-inputs', 'position-sltp-input',
   'position-style', 'shape-fill-text', 'text-pane', 'alert-modal', 'keyboard-nav', 'arrow-nudge',
-  'nav-hotkeys', 'alt-hotkeys',
+  'nav-hotkeys', 'alt-hotkeys', 'touch-draw',
 ].map((n) => `tests/smoke/${n}.spec.js`);
 
 const AREAS = {
@@ -73,7 +73,7 @@ const AREAS = {
       'js/draw-did.js', 'js/draw-undo.js', 'js/draw-catalog.js', 'js/draw-rail.js', 'js/draw-constrain.js',
       'js/draw-brush.js', 'js/draw-pitchfork.js', 'js/draw-patterns.js', 'js/draw-avwap.js', 'js/draw-fib-timezone.js', 'js/draw-hover-cursor.js', 'js/draw-obj-menu.js', 'js/overlays-custom.js',
       'js/box-resize.js', 'js/magnet-temp.js', 'js/measure.js', 'js/chart-draw-guard.js', 'js/click-guard.js',
-      'js/context-menu.js', 'js/keyboard.js', 'css/drawing.css', 'tests/helpers/draw.js', 'tests/helpers/spec.js'],
+      'js/context-menu.js', 'js/keyboard.js', 'js/touch-input.js', 'css/drawing.css', 'tests/helpers/draw.js', 'tests/helpers/spec.js'],
     specs: ['tests/drawing/**', ...DRAW_SMOKE],
   },
   // kelola objek: Object Tree, grup, urutan, seleksi ganda, kunci, salin/klon.

@@ -56,3 +56,7 @@
   .replaybar .clock{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
   .replaybar .price{font-variant-numeric:tabular-nums}
   .replaybar button{padding:5px 12px}
+  /* Tekan lama di chart = menu objek / crosshair (js/touch-input.js) — bukan callout & seleksi teks iOS. */
+  #chart{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  /* editor teks inline hidup di dalam #chart — Safari tak bisa mengetik di input ber-user-select:none */
+  #chart input, #chart textarea, #chart [contenteditable]{ -webkit-user-select:text; user-select:text; }

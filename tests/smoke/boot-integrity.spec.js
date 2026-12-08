@@ -167,6 +167,7 @@ const SENTINEL = {
   'context-menu.js': 'ctxMenu',
   // Menu konteks objek gambar (klik kanan objek jadi, ala TV) — modul domain baru.
   'draw-obj-menu.js': 'OBJ_MENU_ALERT',
+  'touch-input.js': 'widenFigureHits',
   'draw-templates.js': 'drawTplMenu',
   'draw-anchor.js': 'ANCHOR_TOOLS',
   'chart-type.js': {
