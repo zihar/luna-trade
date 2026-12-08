@@ -11,7 +11,7 @@ function showCtx(x,y,items){
       : it.sub ? `<div class="ctxitem has-sub" data-ci="${ci}">${it.label}<span class="ctxarrow">›</span>`
                  +`<div class="ctxsub">${it.sub.map((s,j)=>one(s,ci+'.'+j)).join('')}</div></div>`
       : `<div class="ctxitem${it.disabled?' disabled':''}${it.del?' has-del':''}" data-ci="${ci}">${it.label}${it.kbd?`<span class="ctxkbd">${it.kbd}</span>`:''}${it.del?`<span class="ctxdel" title="Delete" aria-label="Delete">${TRASH_SVG}</span>`:''}</div>`;
-  ctxMenu.innerHTML=items.map((it,i)=>one(it,String(i))).join('');
+  ctxMenu.innerHTML=items.map((it,i)=>one(it,String(i))).join(''); ctxMenu.dataset.src='';
   ctxMenu.style.display='block';
   const mw=ctxMenu.offsetWidth||190, mh=ctxMenu.offsetHeight||44;
   const left=Math.min(x,window.innerWidth-mw-6);
@@ -80,17 +80,21 @@ $('#chart').addEventListener('contextmenu',e=>{
     if(pa!=null && pb!=null){ const lo=Math.min(pa,pb), hi=Math.max(pa,pb);
       nearIdx=alerts.findIndex(a=>a.sym===inst && !a.ind && a.price>=lo && a.price<=hi); }
     if(nearIdx>=0) items.push({label:`✕ Delete alert @ ${alerts[nearIdx].price}`, fn:()=>removeAlert(nearIdx)});
-    items.push({label:`🔔 Create alert at ${(+price).toFixed(priceDecimals())}`, fn:()=>createAlertAt(price)});
   }
-  // Paste objek gambar di titik yang diklik — pintu masuk kedua selain Ctrl/⌘+V, sekaligus
-  // penanda satu-satunya bahwa clipboard berisi (Ctrl+C sengaja tak memberi toast, ikut TV).
-  items.push({label:'📋 Paste drawing', disabled:!drawClip, fn:()=>{
-    // Pakai `rect` yang sudah dihitung di atas (saat klik-kanan), BUKAN dihitung ulang saat item
-    // diklik: e.clientX/clientY sendiri dicatat saat klik-kanan, jadi mencocokkannya dgn rect yang
-    // dihitung belakangan (mis. chart sempat resize selagi menu terbuka) bisa mismatch — selain
-    // reflow yang tak perlu untuk sesuatu yang sudah ada di closure.
-    pasteOverlayAt(e.clientX-rect.left, e.clientY-rect.top);
-  }});
+  // Paste di titik yang diklik: pakai `rect` yang sudah dihitung di atas (saat klik-kanan), BUKAN
+  // dihitung ulang saat item diklik — e.clientX/clientY dicatat saat klik-kanan, jadi mencocokkannya
+  // dgn rect yang dihitung belakangan (mis. chart sempat resize selagi menu terbuka) bisa mismatch.
+  items.push(...chartMenuItems(price, ()=>pasteOverlayAt(e.clientX-rect.left, e.clientY-rect.top)));
+  showCtx(e.clientX, e.clientY, items);
+});
+// Item menu chart bersama: klik kanan area kosong (desktop, di atas) & tombol ⋯ toolbar (ponsel,
+// di bawah). price null/NaN → tanpa item alert. pasteAt = di mana objek salinan diletakkan.
+function chartMenuItems(price, pasteAt){
+  const items=[];
+  if(price!=null && !isNaN(price)) items.push({label:`🔔 Create alert at ${(+price).toFixed(priceDecimals())}`, fn:()=>createAlertAt(price)});
+  // Paste objek gambar — pintu masuk kedua selain Ctrl/⌘+V, sekaligus penanda satu-satunya bahwa
+  // clipboard berisi (Ctrl+C sengaja tak memberi toast, ikut TV).
+  items.push({label:'📋 Paste drawing', disabled:!drawClip, fn:pasteAt});
   // Grup objek (js/draw-groups.js). Klik kanan BADAN objek membuka menu objek (js/draw-obj-menu.js),
   // jadi Group/Ungroup hadir di menu area kosong + tombol di header Object Tree.
   { const n=[...multiSel].filter(id=>drawIds.includes(id)).length, gs=grpSelectedGroups();
@@ -102,8 +106,34 @@ $('#chart').addEventListener('contextmenu',e=>{
   if(drawIds.length){ const nd=drawIds.length; items.push({label:`🗑 Remove all drawings (${nd})`, fn:removeAllDrawings}); }
   items.push({label:'↺ Reset chart view', fn:resetChartView});
   items.push({label:'⚙ Chart settings', fn:()=>{ track('chart_settings'); showChartSet(); }});   // paling bawah
-  showCtx(e.clientX, e.clientY, items);
+  return items;
+}
+
+// ===================== tombol ⋯ toolbar (ponsel) =====================
+// Di sentuhan tak ada klik kanan, dan tekan lama di area kosong = crosshair (ikut TradingView mobile,
+// yang menaruh menu chart di tombol toolbar). Tombol hanya tampil di layout ponsel (css/controls.css).
+// Harga alert = posisi crosshair terakhir di pane candle (tap/tekan lama di chart menaruhnya), bila
+// tak ada → close bar terakhir. Alert langsung dibuat (sama dgn klik kanan desktop).
+let chartMoreXhY=null;
+chart.subscribeAction('onCrosshairChange', d=>{
+  chartMoreXhY = (d && d.paneId==='candle_pane' && d.y!=null) ? d.y : null;
 });
+function chartMorePrice(){
+  const v = chartMoreXhY!=null ? pxToValue(chartMoreXhY) : null;
+  if(v!=null && !isNaN(v)) return v;
+  const dl=chart.getDataList(), last=dl && dl[dl.length-1];
+  return last ? last.close : null;
+}
+{ const btn=$('#chartMoreBtn');
+  if(btn) btn.onclick=(e)=>{
+    e.stopPropagation();   // window 'click' menutup menu (hideCtx) — jangan sampai menutup yang baru dibuka
+    if(ctxMenu.style.display!=='none' && ctxMenu.dataset.src==='more'){ hideCtx(); return; }
+    const r=btn.getBoundingClientRect(), cr=$('#chart').getBoundingClientRect();
+    showCtx(r.left, r.bottom+6, chartMenuItems(chartMorePrice(), ()=>pasteOverlayAt(cr.width/2, cr.height/2)));
+    ctxMenu.dataset.src='more';
+  };
+}
+
 window.addEventListener('click',hideCtx);
 window.addEventListener('blur',hideCtx);
 // Kembalikan zoom/scroll/skala ke default utk instrument + TF yang sedang dibuka.

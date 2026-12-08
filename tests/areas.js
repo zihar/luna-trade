@@ -31,7 +31,7 @@ const DRAW_SMOKE = [
   'marquee', 'measure', 'multi-copy', 'multi-select', 'nested-groups', 'object-tree-dnd', 'object-tree',
   'objtree-other-symbols', 'objtree-search', 'path-tool', 'position-inputs', 'position-sltp-input',
   'position-style', 'shape-fill-text', 'text-pane', 'alert-modal', 'keyboard-nav', 'arrow-nudge',
-  'nav-hotkeys', 'alt-hotkeys', 'touch-draw',
+  'nav-hotkeys', 'alt-hotkeys', 'touch-draw', 'mobile-chart-menu',
 ].map((n) => `tests/smoke/${n}.spec.js`);
 
 const AREAS = {

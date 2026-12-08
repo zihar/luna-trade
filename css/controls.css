@@ -130,6 +130,10 @@
   .toolbar button.hticon{display:inline-flex;align-items:center;justify-content:center;padding:5px;color:var(--muted)}
   .toolbar button.hticon svg{width:16px;height:16px;display:block}
   .toolbar button.hticon:not(:disabled):hover{color:var(--txt)}
+  /* ⋯ menu chart (js/context-menu.js): pengganti klik kanan di sentuhan — hanya di layout ponsel.
+     Breakpoint = css/mobile.css. */
+  #chartMoreBtn{display:none}
+  @media (max-width:760px), (pointer:coarse) and (max-height:500px){ .toolbar #chartMoreBtn{display:inline-flex} }
   /* indikator teknikal: tombol ƒx + dropdown menu */
   .indwrap{position:relative;display:inline-flex}
   #indBtn{position:relative;display:inline-flex;align-items:center;gap:3px}
