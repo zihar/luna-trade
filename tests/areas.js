@@ -52,9 +52,9 @@ const AREAS = {
   },
   // inti halaman (markup, boot, state bersama, token & tata letak CSS): panel, modal, rail.
   corePage: {
-    src: ['index.html', 'js/boot.js', 'js/state.js', 'js/constants.js', 'css/tokens.css', 'css/layout.css'],
+    src: ['index.html', 'js/boot.js', 'js/state.js', 'js/constants.js', 'css/tokens.css', 'css/layout.css', 'manifest.json', 'sw.js'],
     specs: ['tests/smoke/areas.spec.js', 'tests/smoke/ui-layout-audit.spec.js', 'tests/smoke/no-page-hscroll.spec.js',
-      'tests/smoke/auth-gate.spec.js', 'tests/smoke/*-modal.spec.js', 'tests/smoke/toast.spec.js',
+      'tests/smoke/pwa.spec.js', 'tests/smoke/auth-gate.spec.js', 'tests/smoke/*-modal.spec.js', 'tests/smoke/toast.spec.js',
       'tests/smoke/shortcuts-help.spec.js', 'tests/smoke/data-window.spec.js', 'tests/smoke/object-tree.spec.js',
       'tests/smoke/watchlist-quotes.spec.js', 'tests/drawing/00-harness.spec.js', 'tests/drawing/50-rail.spec.js'],
   },
