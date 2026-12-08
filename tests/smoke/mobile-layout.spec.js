@@ -1,0 +1,91 @@
+// Layout ponsel (css/mobile.css): chart memakai lebar penuh, toolbar satu baris, dan setiap
+// panel/dropdown muat di layar. Sebelum ini: header pecah 3 baris, Markets (kolom 400px)
+// menggencet chart ke 0px, order panel mengambang keluar layar.
+
+const { test, expect, devices } = require('@playwright/test');
+const { gotoApp, assertNoPageErrors } = require('../helpers/app');
+
+const iphone = devices['iPhone 13'];   // 390×664 (viewport Playwright), touch, isMobile
+
+async function box(page, sel) {
+  return page.locator(sel).first().evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom };
+  });
+}
+
+async function expectInViewport(page, sel) {
+  const b = await box(page, sel);
+  const vw = await page.evaluate(() => innerWidth);
+  const vh = await page.evaluate(() => innerHeight);
+  expect(b.w, `${sel} tampil`).toBeGreaterThan(0);
+  expect(b.x, `${sel} kiri`).toBeGreaterThanOrEqual(-1);
+  expect(b.right, `${sel} kanan`).toBeLessThanOrEqual(vw + 1);
+  expect(b.bottom, `${sel} bawah`).toBeLessThanOrEqual(vh + 1);
+}
+
+test.describe('ponsel potret', () => {
+  test.use({ viewport: iphone.viewport, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+
+  test('toolbar satu baris & chart selebar layar', async ({ page }) => {
+    await gotoApp(page);
+    const tb = await box(page, '.toolbar');
+    expect(tb.h, 'toolbar tak wrap jadi beberapa baris').toBeLessThan(60);
+    const ch = await box(page, '#chart');
+    expect(ch.w, 'chart = lebar layar − rail').toBeGreaterThan(390 - 44 - 4);
+    expect(ch.h).toBeGreaterThan(300);
+    // tak ada gulir horizontal di level halaman
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // multi-chart disembunyikan
+    await expect(page.locator('#layoutbtns')).toBeHidden();
+    assertNoPageErrors(page);
+  });
+
+  test('Markets = lembar di atas chart, chart tak menyusut', async ({ page }) => {
+    await gotoApp(page);
+    const before = (await box(page, '#chart')).w;
+    await page.locator('#toggleMarkets').click();
+    await expect(page.locator('#watchlist')).toBeVisible();
+    await expectInViewport(page, '#watchlist');
+    expect((await box(page, '#watchlist')).w).toBeGreaterThan(300);
+    expect((await box(page, '#chart')).w, 'lebar chart tak berubah').toBeCloseTo(before, 0);
+  });
+
+  test('order panel mengambang = lembar bawah di dalam layar', async ({ page }) => {
+    await gotoApp(page);
+    await page.locator('#toggleOrder').click();
+    await expect(page.locator('#orderpanel')).toBeVisible();
+    await expectInViewport(page, '#orderpanel');
+    const b = await box(page, '#orderpanel');
+    expect(b.x).toBeLessThanOrEqual(1);
+    expect(b.w).toBeGreaterThan(385);
+  });
+
+  test('instrument picker & panel Alerts muat di layar', async ({ page }) => {
+    await gotoApp(page);
+    await page.locator('#ipickTrg').click();
+    await expect(page.locator('#ipickPanel')).toBeVisible();
+    await expectInViewport(page, '#ipickPanel');
+    await page.keyboard.press('Escape');
+    await page.locator('#railAlerts').click();
+    await expect(page.locator('#alertsPane')).toHaveClass(/open/);
+    await page.waitForTimeout(250);   // transisi slide-in .18s
+    await expectInViewport(page, '#alertsPane');
+    await expectInViewport(page, '#alertsClose');
+  });
+
+  test('rail kiri bisa digulir sampai tombol terakhir', async ({ page }) => {
+    await gotoApp(page);
+    const ov = await page.evaluate(() => getComputedStyle(document.querySelector('#rail')).overflowY);
+    expect(ov).toBe('auto');
+  });
+});
+
+test.describe('desktop tak berubah', () => {
+  test('toolbar & kolom Markets seperti semula', async ({ page }) => {
+    await gotoApp(page);
+    await expect(page.locator('#layoutbtns')).toBeVisible();
+    const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.app')).gridTemplateColumns);
+    expect(cols.split(' ')[0]).toBe('56px');
+  });
+});

@@ -265,6 +265,7 @@ document.querySelectorAll('.op-x').forEach(b=>b.onclick=toggleOrder);   // tutup
   let drag=false,sx,sy,ox,oy;
   op.addEventListener('pointerdown',e=>{
     if(e.target.closest('button,input,select,a,label,.op2-step')) return;   // kontrol = bukan drag
+    if(matchMedia('(max-width:760px), (pointer:coarse) and (max-height:500px)').matches) return;   // ponsel: lembar bawah tetap (css/mobile.css) — drag hanya menelan gulir
     if(op.dataset.dock!=='floating'){ setOrderDock(true,true); }
     const r=op.getBoundingClientRect();
     drag=true; sx=e.clientX; sy=e.clientY; ox=r.left; oy=r.top;
