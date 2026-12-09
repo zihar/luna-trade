@@ -51,9 +51,9 @@ func registerAuth(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/config", handleAuthConfig)
 }
 
-// GET /api/auth/config — kapabilitas auth utk FE (mis. tampilkan tombol Google?).
+// GET /api/auth/config — kapabilitas auth utk FE: tombol Google? tab Sign up email?
 func handleAuthConfig(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"google": cfg.GoogleEnabled()})
+	writeJSON(w, http.StatusOK, map[string]any{"google": cfg.GoogleEnabled(), "signup": cfg.PasswordSignupEnabled()})
 }
 
 type credsBody struct {
@@ -64,6 +64,10 @@ type credsBody struct {
 
 // POST /api/auth/register — buat user + paper account, lalu mulai sesi.
 func handleRegister(w http.ResponseWriter, r *http.Request) {
+	if !cfg.PasswordSignupEnabled() {
+		writeErr(w, http.StatusForbidden, "email sign-up is closed — please continue with Google")
+		return
+	}
 	if !authLimiter.allow(clientIP(r)) {
 		writeErr(w, http.StatusTooManyRequests, "too many attempts — please wait a moment")
 		return

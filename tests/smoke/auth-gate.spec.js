@@ -26,7 +26,7 @@ const UNAUTHORIZED = {
  * Buka aplikasi dalam keadaan tak-authed. Mengembalikan pengait untuk membalik keadaan itu
  * (`authed()`), daftar error JS, dan daftar path `/api` yang benar-benar diminta halaman.
  */
-async function gotoUnauthed(page) {
+async function gotoUnauthed(page, authCfg) {
   const errors = [];
   const apiCalls = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -51,36 +51,56 @@ async function gotoUnauthed(page) {
     return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: '{"ok":true}' });
   });
 
+  // Kapabilitas auth (handleAuthConfig): default stub = {google:false} (dev tanpa Google).
+  if (authCfg) {
+    await page.route('**/api/auth/config', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(authCfg) }));
+  }
+
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   return { errors, apiCalls, authed: () => isAuthed };
 }
 
 test('auth gate: /api/auth/me 401 → overlay login tampil & tak ada error JS', async ({ page }) => {
-  const { errors } = await gotoUnauthed(page);
+  // Produksi: Google aktif, sign up email ditutup (sejak 2026-12-09 akun baru hanya lewat Google).
+  const { errors } = await gotoUnauthed(page, { google: true, signup: false });
 
   const ov = page.locator('#authOverlay');
   await expect(ov, 'overlay login tak dibuat padahal sesi 401').toHaveCount(1);
   await expect(ov).toBeVisible();
 
-  // Bentuk minimal yang membuat overlay berguna — kalau salah satunya hilang, pengguna tak
-  // punya jalan masuk sama sekali.
+  // Jalur utama = Google, di ATAS form email.
+  await expect(page.locator('#googleBtn')).toBeVisible();
+  await expect(page.locator('#googleBtn')).toContainText('Continue with Google');
+  const gY = (await page.locator('#googleBtn').boundingBox()).y;
+  expect(gY, 'tombol Google harus di atas form email').toBeLessThan((await page.locator('#authEmail').boundingBox()).y);
+  // Teks UI wajib Inggris (CLAUDE.md "Teks UI"; docs/bug-backlog.md B3).
+  await expect(page.locator('.auth-or span')).toHaveText('or sign in with email', { useInnerText: false });
+  // Tak ada jalan daftar email; akun lama tetap bisa Sign in.
+  await expect(page.locator('.auth-tabs')).toBeHidden();
+  await expect(page.locator('#authForm .auth-name')).toBeHidden();
   await expect(page.locator('#authForm #authEmail')).toBeVisible();
   await expect(page.locator('#authForm #authPass')).toBeVisible();
-  await expect(page.locator('#authSubmit')).toBeVisible();
-  // Teks UI wajib Inggris (CLAUDE.md "Teks UI"; docs/bug-backlog.md B3).
-  await expect(page.locator('.auth-tab')).toHaveText(['Sign in', 'Sign up']);
   await expect(page.locator('#authSubmit')).toHaveText('Sign in');
-  await expect(page.locator('.auth-or span')).toHaveText('or', { useInnerText: false });
-  await expect(page.locator('#googleBtn')).toContainText('Continue with Google');
-  // Tab Sign up mengubah form jadi mode register (tombol Google tetap tersembunyi: stub
-  // /api/auth/config membalas {google:false}).
-  await page.locator('.auth-tab[data-mode="register"]').click();
-  await expect(page.locator('#authForm .auth-name')).toBeVisible();
-  await expect(page.locator('#authSubmit')).toHaveText('Sign up');
-  await expect(page.locator('#authForm .auth-name')).toContainText('Name');
-  await expect(page.locator('#googleWrap')).toBeHidden();
+  await expect(page.locator('#authHint')).toBeVisible();
+  await expect(page.locator('#authSubmit'), 'Sign in email = aksi sekunder').toHaveClass(/secondary/);
+  await expect(page.locator('#authHint')).toContainText('Continue with Google');
 
   expect(errors, 'error JS di halaman pada jalur tak-authed').toEqual([]);
+});
+
+test('auth gate: tanpa Google (dev/tes lokal) → tab Sign up email tersedia', async ({ page }) => {
+  const { errors } = await gotoUnauthed(page, { google: false, signup: true });
+  await expect(page.locator('#authOverlay')).toHaveCount(1);
+  await expect(page.locator('#googleWrap')).toBeHidden();
+  await expect(page.locator('#authHint')).toBeHidden();
+  await expect(page.locator('.auth-tab')).toHaveText(['Sign in', 'Sign up']);
+  await expect(page.locator('#authEmail')).toBeFocused();
+  await page.locator('.auth-tab[data-mode="register"]').click();
+  await expect(page.locator('#authForm .auth-name')).toBeVisible();
+  await expect(page.locator('#authForm .auth-name')).toContainText('Name');
+  await expect(page.locator('#authSubmit')).toHaveText('Sign up');
+  expect(errors).toEqual([]);
 });
 
 test('auth gate: 401 tak menjalankan bootApp — nol permintaan data server', async ({ page }) => {

@@ -40,11 +40,28 @@ type Config struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	GoogleRedirectURL  string
+
+	// Sign up email+password: "1" = buka, "0" = tutup, kosong = ikut kebalikan GoogleEnabled
+	// (produksi ber-Google → tertutup; dev/tes lokal tanpa kredensial Google → terbuka).
+	PasswordSignup string
 }
 
 // GoogleEnabled true bila ketiga kredensial Google terisi.
 func (c Config) GoogleEnabled() bool {
 	return c.GoogleClientID != "" && c.GoogleClientSecret != "" && c.GoogleRedirectURL != ""
+}
+
+// PasswordSignupEnabled: boleh daftar akun baru lewat email+password? Sejak 2026-12-09 akun baru
+// hanya lewat Google (email terverifikasi, tanpa akun dummy). Login password akun lama TETAP jalan;
+// login Google dgn email yang sama menautkan akun itu (Store.UpsertGoogleUser).
+func (c Config) PasswordSignupEnabled() bool {
+	switch c.PasswordSignup {
+	case "1":
+		return true
+	case "0":
+		return false
+	}
+	return !c.GoogleEnabled()
 }
 
 // loadConfig membaca semua env yang relevan (loadDotEnv sudah dipanggil di main).
@@ -112,6 +129,7 @@ func loadConfig() Config {
 	c.GoogleClientID = os.Getenv("GOOGLE_CLIENT_ID")
 	c.GoogleClientSecret = os.Getenv("GOOGLE_CLIENT_SECRET")
 	c.GoogleRedirectURL = os.Getenv("GOOGLE_REDIRECT_URL")
+	c.PasswordSignup = strings.TrimSpace(os.Getenv("ALLOW_PASSWORD_SIGNUP"))
 	return c
 }
 
