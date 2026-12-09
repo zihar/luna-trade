@@ -58,6 +58,11 @@ const AREAS = {
       'tests/smoke/shortcuts-help.spec.js', 'tests/smoke/data-window.spec.js', 'tests/smoke/object-tree.spec.js',
       'tests/smoke/watchlist-quotes.spec.js', 'tests/drawing/00-harness.spec.js', 'tests/drawing/50-rail.spec.js'],
   },
+  // halaman publik: landing `/`, `/privacy` (pages.go). Tak menyentuh aplikasi chart.
+  landing: {
+    src: ['landing.html', 'privacy.html', 'css/landing.css', 'js/landing.js'],
+    specs: ['tests/smoke/landing.spec.js'],
+  },
   indicator: {
     // draw-style-modal/draw-object-tree/switch-tf: helper Visibility on intervals dipakai bersama indikator.
     src: ['js/ind-tv.js', 'js/indicators.js', 'tests/helpers/tv-ref.js',

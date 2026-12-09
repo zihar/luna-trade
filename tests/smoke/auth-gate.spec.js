@@ -57,7 +57,7 @@ async function gotoUnauthed(page, authCfg) {
       route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(authCfg) }));
   }
 
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/chart', { waitUntil: 'domcontentloaded' });
   return { errors, apiCalls, authed: () => isAuthed };
 }
 

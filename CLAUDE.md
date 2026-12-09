@@ -98,7 +98,7 @@ di atas.
   sumbu harga di dalam `#chart`, titik overlay tak selalu di atas bentuknya, jumlah titik
   mengembang setelah objek jadi). Temuan yang masih merah: `docs/e2e-drawing-findings.md`.
 - Sisanya verifikasi manual via browser. Server lokal:
-  `PORT=8765 ./luna-trade` (butuh `.env`: `OANDA_TOKEN`, dll). Serve dari disk (no-cache),
+  `PORT=8765 ./luna-trade` (butuh `.env`: `OANDA_TOKEN`, dll) — aplikasi di `/chart`; `/` = landing publik, `/privacy` (pages.go). Serve dari disk (no-cache),
   jadi edit `index.html` langsung tampil saat reload.
 - Chart butuh login OANDA untuk memuat candle; tanpa login, verifikasi terbatas ke
   "tak ada error JS + fungsi/DOM benar" (cukup untuk kebanyakan perubahan UI).

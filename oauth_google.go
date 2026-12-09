@@ -124,7 +124,7 @@ func handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		redirectAuthError(w, r, "could not start a session")
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/chart", http.StatusFound)
 }
 
 func clearStateCookie(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +141,7 @@ func clearStateCookie(w http.ResponseWriter, r *http.Request) {
 
 // redirectAuthError balik ke shell dengan pesan; FE menampilkannya di overlay.
 func redirectAuthError(w http.ResponseWriter, r *http.Request, msg string) {
-	http.Redirect(w, r, "/?auth_error="+url.QueryEscape(msg), http.StatusFound)
+	http.Redirect(w, r, "/chart?auth_error="+url.QueryEscape(msg), http.StatusFound)
 }
 
 // googleExchangeCode menukar authorization code → access token.

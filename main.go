@@ -166,6 +166,8 @@ func main() {
 	mux := http.NewServeMux()
 	// Shell statik (index.html, assets/) publik; data di balik sesi (requireUser).
 	mux.Handle("/", noCache(http.FileServer(http.Dir("."))))
+	// Landing `/`, aplikasi `/chart`, `/privacy` — pola lebih spesifik menang atas "/" (pages.go).
+	registerPages(mux)
 	// Font statik jarang berubah → cache lama (bukan no-store) supaya tak
 	// re-download tiap reload. Prefix lebih panjang menang atas "/" di ServeMux.
 	// Catatan: nama file tak di-hash — kalau MENGGANTI isi font, pakai nama file

@@ -55,7 +55,7 @@ test.describe('@integration server asli', () => {
   });
 
   test('chart benar-benar memuat candle dari server & drawing bisa digambar', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/chart', { waitUntil: 'domcontentloaded' });
 
     // Login lewat form bila overlay auth muncul.
     const overlay = page.locator('#authOverlay');

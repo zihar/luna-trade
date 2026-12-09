@@ -12,7 +12,8 @@ test('manifest tertaut, valid, dan ikonnya ada', async ({ page, request }) => {
   expect(res.ok()).toBe(true);
   const m = await res.json();
   expect(m.name).toBe('Luna Trade');
-  expect(m.start_url).toBe('/');
+  expect(m.start_url, 'ikon di HP langsung membuka aplikasi, bukan landing').toBe('/chart');
+  expect(m.id, 'id JANGAN diganti: id baru = aplikasi terpasang lain bagi browser').toBe('/');
   expect(m.display).toBe('standalone');
   const sizes = m.icons.map((i) => i.sizes);
   expect(sizes).toContain('192x192');

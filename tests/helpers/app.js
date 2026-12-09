@@ -116,7 +116,7 @@ async function gotoApp(page, opts = {}) {
   if (LIVE) await loginLive(page);
   if (opts.beforeGoto) await opts.beforeGoto(page);
 
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/chart', { waitUntil: 'domcontentloaded' });
 
   // Chart siap = data termuat, cursor waktu terisi, bookkeeping drawing ada.
   // `chart`/`T`/`drawIds` adalah `const`/`let` top-level di classic script → ada di global
