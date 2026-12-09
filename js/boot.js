@@ -14,3 +14,10 @@ function bootApp(){
   track('app_open',{inst});                             // analytics: sesi dibuka
 }
 
+
+// PWA (manifest.json + sw.js): service worker = syarat "Install app" di Chrome Android, sekaligus
+// cadangan offline. Didaftarkan di luar bootApp supaya layar login pun bisa di-install. Network-first
+// & tak menyentuh /api (lihat sw.js), jadi deploy baru tetap langsung terpakai.
+if('serviceWorker' in navigator && window.isSecureContext){
+  addEventListener('load', ()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); });
+}

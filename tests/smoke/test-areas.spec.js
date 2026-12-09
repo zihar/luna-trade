@@ -23,7 +23,7 @@ test('setiap spec hermetik masuk minimal satu area', () => {
 });
 
 test('setiap glob specs/src area cocok dengan minimal satu file (tak ada yang basi)', () => {
-  const specs = allSpecs(), src = srcFiles().concat(['index.html', 'playwright.config.js', 'package.json', 'package-lock.json']
+  const specs = allSpecs(), src = srcFiles().concat(['index.html', 'manifest.json', 'sw.js', 'playwright.config.js', 'package.json', 'package-lock.json']
     .filter((f) => fs.existsSync(path.join(ROOT, f))), testFiles());
   const stale = [];
   Object.entries(AREAS).forEach(([a, d]) => {
