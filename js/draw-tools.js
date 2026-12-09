@@ -3,7 +3,9 @@ let selectedId=null, hoverId=null, hoverName=null, inProgressId=null, addTextTim
 // seleksi SEBELUM mousedown diproses klinecharts (capture phase) → onClick bisa membedakan
 // "klik yang memilih" dari "klik kedua pada objek yang sudah terpilih" (Text: buka editor inline).
 let selDownId=null;
-try{ $('#chart').addEventListener('mousedown',()=>{ selDownId=selectedId; },true); }catch(_){}
+// touchstart juga: di sentuhan klinecharts memproses tap SEBELUM mousedown emulasi browser, jadi tanpa
+// ini selDownId basi dan "tap kedua pada objek terpilih" (edit teks inline) tak pernah terpicu.
+try{ ['mousedown','touchstart'].forEach(t=>$('#chart').addEventListener(t,()=>{ selDownId=selectedId; },{capture:true,passive:true})); }catch(_){}
 // State gestur clone (Ctrl/⌘ + seret badan). Hidup berdampingan dgn dragBase karena ia bagian
 // dari daur hidup drag yang sama, dan direset bersamanya di onPressedMoveEnd.
 let cloneArmed=false, cloneDone=false;
@@ -144,7 +146,8 @@ function delHooks(){ return {
   // Guard subBar(): tool BAR_ANCHOR dilewati dengan sengaja. verticalStraightLine memang harus
   // snap ke bar, dan long/shortPosition punya jalur pressed-move sendiri (panel posisi + handle
   // SL/TP) yang tak boleh ditimpa.
-  onPressedMoveStart:(e)=>{ const o=e&&e.overlay; if(o) dragBase={pts:(o.points||[]).map(p=>Object.assign({},p)), x:e.x, y:e.y};
+  onPressedMoveStart:(e)=>{ const o=e&&e.overlay; if(o) touchPressId=o.id;   // tekan lama → menu objek (js/touch-input.js)
+    if(o) dragBase={pts:(o.points||[]).map(p=>Object.assign({},p)), x:e.x, y:e.y};
     // Ctrl/⌘ ditahan saat gestur DIMULAI → drag ini meninggalkan salinan (js/draw-clone.js).
     //
     // Objek WAJIB terpilih dulu, sesuai TradingView: "To make a copy of drawing, select the item
