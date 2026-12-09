@@ -122,6 +122,14 @@ function lineTextFigs(overlay, seg){
   }
   return lines.map((ln,i)=>({type:'text', attrs:{x, y:y+i*lh, text:ln, align, baseline:'top'}, styles:textFigStyles(ts)}));
 }
+// Kotak teks dipangkas ke tinggi pane yang tampak: level Fib bisa membentang jauh di luar layar
+// (ext 4.236) → tanpa ini teks yang rata tengah ikut terlempar ke luar dan tak terlihat sama sekali.
+// Kotak yang seluruhnya di luar pane dibiarkan apa adanya.
+function clipBoxY(box, bounding){
+  const H=bounding&&bounding.height; if(!H) return box;
+  const y0=Math.max(box.y,0), y1=Math.min(box.y+box.h,H);
+  return y1>y0 ? {x:box.x, y:y0, w:box.w, h:y1-y0} : box;
+}
 // Teks DI DALAM bentuk (rect/circle/ellipse): box = kotak pembatas pixel {x,y,w,h}.
 // Horizontal/Vertical = posisi di dalam kotak; multi-baris ditumpuk per lh.
 function boxTextFigs(overlay, box){
