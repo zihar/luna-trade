@@ -22,6 +22,15 @@
 //    Bila browser ternyata mengirim click asli (mis. double-tap), sintetisnya dilewati.
 //
 // 4. iOS: tekan lama di canvas memunculkan callout/seleksi teks → dimatikan di css/drawing.css.
+//
+// 5. SERET-UNTUK-GAMBAR. klinecharts hanya menanam titik lewat tap; seretan satu jari selama tool
+//    armed diperlakukan sebagai pan → chart bergeser, tak ada titik, dan objek tertinggal setengah
+//    jadi dengan karet di posisi tap terakhir. TradingView mobile: tekan → seret → angkat = garis.
+//    Selama menggambar, touchmove satu jari TAK diteruskan ke klinecharts (tak ada pan); begitu
+//    jari bergeser > LONG_PRESS_MOVE, titik yang belum ditanam dipasang di posisi awal sentuhan,
+//    karet mengikuti jari, dan saat jari diangkat titik berikutnya ditanam di sana. Tool 3+ titik
+//    tetap in-progress → seret/tap lagi untuk titik berikutnya. Goyangan kecil tetap tap biasa
+//    (klinecharts sendiri yang menanam). Di luar area plot karet berhenti (aturan T3, draw-pointer.js).
 
 const TOUCH_SLOP = 10;          // px — radius toleransi kena untuk jari
 const LONG_PRESS_MS = 500;      // = ambang longTap klinecharts
@@ -121,6 +130,71 @@ function widenFigureHits() {
   window.addEventListener('touchcancel', end, { capture: true, passive: false });
 
   window.addEventListener('click', (e) => { if (e.isTrusted && touchActive) nativeClick = true; }, true);
+
+  // ---- butir 5: seret-untuk-gambar ----
+  // Didaftarkan SETELAH listener tekan-lama/tap di atas (capture window, urutan pendaftaran) → state
+  // tap sudah diperbarui, lalu stopImmediatePropagation di sini menahan klinecharts (listener-nya di
+  // documentElement) tanpa memotong listener di atas.
+  let dd = null;   // {x0,y0: client awal, lx,ly: posisi terakhir di plot, active}
+  const kcEvents = () => {
+    try { const ce = chart._chartEvent; return ce && ce._event && typeof ce.mouseClickEvent === 'function' && typeof ce.mouseMoveEvent === 'function' ? ce : null; }
+    catch (_) { return null; }
+  };
+  const ddPx = (cx, cy) => { const r = host.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top }; };
+  // Setara _makeCompatEvent SyntheticEvent klinecharts: x/y relatif kontainer chart.
+  const ddEvent = (ce, cx, cy) => {
+    const r = (ce._event._target || host).getBoundingClientRect();
+    return { x: cx - r.left, y: cy - r.top, pageX: cx + window.scrollX, pageY: cy + window.scrollY, isTouch: true, preventDefault() {} };
+  };
+  // Posisi karet untuk onDrawing (js/draw-tools.js) — pointermove tak selalu ada (mis. TouchEvent sintetis).
+  const ddPtr = (cx, cy) => { const p = ddPx(cx, cy); if (!inPlot(p.x, p.y)) return false; drawPtrPx = p; return true; };
+  const progressInst = () => { try { const i = chart.getChartStore().getOverlayStore().getProgressInstanceInfo(); return i && i.instance; } catch (_) { return null; } };
+
+  window.addEventListener('touchstart', (e) => {
+    dd = null;
+    if (!host.contains(e.target) || e.touches.length !== 1 || inProgressId == null || !kcEvents()) return;
+    const t = e.touches[0], p = ddPx(t.clientX, t.clientY);
+    if (!inPlot(p.x, p.y)) return;     // sumbu harga/waktu: biarkan klinecharts
+    dd = { x0: t.clientX, y0: t.clientY, lx: t.clientX, ly: t.clientY, active: false };
+    // Tekan lama klinecharts (500ms) = crosshair + batal tap → jari yang diam lama lalu diangkat tak
+    // menanam titik. Selama menggambar matikan; timernya dipasang touchstart klinecharts (sesudah ini).
+    setTimeout(() => { try { const se = chart._chartEvent._event; if (dd && se._clearLongTapTimeout) se._clearLongTapTimeout(); } catch (_) {} }, 0);
+  }, { capture: true, passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    if (!dd) return;
+    if (e.touches.length !== 1 || inProgressId == null) { dd = null; return; }   // pinch → klinecharts
+    const ce = kcEvents(); if (!ce) { dd = null; return; }
+    e.stopImmediatePropagation();
+    if (e.cancelable) e.preventDefault();          // jangan gulir halaman
+    const t = e.touches[0];
+    if (!dd.active) {
+      if (Math.hypot(t.clientX - dd.x0, t.clientY - dd.y0) <= LONG_PRESS_MOVE) return;
+      dd.active = true;
+      const o = progressInst();
+      if (o && typeof o.isStart === 'function' && o.isStart()) {   // belum ada titik → titik pertama di posisi awal
+        ddPtr(dd.x0, dd.y0);
+        ce.mouseClickEvent(ddEvent(ce, dd.x0, dd.y0));
+      }
+    }
+    if (ddPtr(t.clientX, t.clientY)) { dd.lx = t.clientX; dd.ly = t.clientY; }
+    if (inProgressId == null) return;               // tool 1 titik: sudah jadi oleh titik pertama
+    ce.mouseMoveEvent(ddEvent(ce, dd.lx, dd.ly));
+  }, { capture: true, passive: false });
+
+  const ddEnd = (e) => {
+    const d = dd; dd = null;
+    if (!d || !d.active) return;                    // tap/goyang kecil → jalur tap klinecharts
+    // klinecharts tak ikut menanam (tap) dan tak melempar chart (fling: touchend < 200ms sejak
+    // touchstart dgn jarak dari _startScrollCoordinate ≠ 0 → scroll beruntun).
+    try { const ce = chart._chartEvent; ce._event._cancelTap = true; ce._startScrollCoordinate = null; } catch (_) {}
+    if (e.type !== 'touchend' || inProgressId == null) return;
+    const ce = kcEvents(); if (!ce) return;
+    ddPtr(d.lx, d.ly);
+    ce.mouseClickEvent(ddEvent(ce, d.lx, d.ly));
+  };
+  window.addEventListener('touchend', ddEnd, { capture: true, passive: false });
+  window.addEventListener('touchcancel', ddEnd, { capture: true, passive: false });
 
   // Android memicu contextmenu ASLI dari tekan lama → handler desktop (js/context-menu.js) akan
   // membuka menu chart di atas menu objek kita. Sentuhan diurus di atas; redam yang asli.
