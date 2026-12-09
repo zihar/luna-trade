@@ -1,0 +1,72 @@
+/* ===================== Layout ponsel =====================
+   Dimuat PALING AKHIR (menimpa aturan desktop). Satu breakpoint untuk dua kasus:
+   - potret ponsel: lebar ≤ 760px;
+   - lanskap ponsel: pointer kasar + tinggi ≤ 500px (lebar 800+ tapi tinggi sempit).
+   Desktop sama sekali tak tersentuh: semua aturan di dalam @media ini.
+   Pola mengikuti TradingView mobile: toolbar satu baris yang digeser horizontal, chart
+   memakai lebar penuh, panel (Markets/News/Alerts/…) jadi lembar menutup chart, bukan kolom. */
+@media (max-width:760px), (pointer:coarse) and (max-height:500px){
+  /* 100vh di iOS Safari = tinggi DENGAN address bar → baris bawah (tab Trades) tenggelam. */
+  body{ height:100dvh; }
+
+  /* --- toolbar: satu baris, geser horizontal (bukan wrap 3 baris yang memakan chart) --- */
+  .toolbar{ flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; gap:6px; padding:6px 8px;
+            scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .toolbar::-webkit-scrollbar{ display:none; }
+  .toolbar > *{ flex:none; }
+  .toolbar .sep{ margin:0 1px; }
+  .toolbar .grow{ display:none; }
+  /* multi-chart (2/4 panel) tak masuk akal di layar ponsel */
+  #layoutbtns{ display:none !important; }
+  /* "⏮ Bar Replay" → ikon saja; teks disembunyikan lewat font-size 0, ikon dipulihkan ::before */
+  #replayPick{ font-size:0; padding:6px 10px; }
+  #replayPick::before{ content:'⏮'; font-size:14px; }
+
+  /* Dropdown toolbar tadinya position:absolute di dalam .toolbar — sekarang .toolbar wadah gulir
+     (overflow) sehingga akan memotongnya. Jadikan fixed selebar layar tepat di bawah toolbar. */
+  .ipick-panel, .tf-menu, .dropmenu, .user-pop{
+    position:fixed !important; top:52px !important; left:8px !important; right:8px !important;
+    width:auto !important; max-width:none !important; max-height:calc(100dvh - 64px); overflow-y:auto; }
+
+  /* --- grid: kolom Markets keluar dari grid → chart selebar layar --- */
+  .app{ grid-template-columns:44px 1fr 0 !important; }
+  .rh{ display:none !important; }   /* pembatas geser: tak ada kolom untuk di-resize */
+
+  /* rail kiri lebih ramping & bisa digulir (isinya lebih tinggi dari layar ponsel) */
+  #rail{ overflow-y:auto; overflow-x:hidden; scrollbar-width:none; padding:6px 0; gap:2px; }
+  #rail::-webkit-scrollbar{ display:none; }
+  #rail > *{ flex:none; }
+  .railbtn{ width:36px; height:36px; }
+
+  /* Markets & News: lembar menutup area chart (tadinya kolom 400px yang menggencet chart ke 0) */
+  /* grid-area:auto WAJIB: item grid absolut memakai area grid-nya (kolom 0px) sebagai containing
+     block — tanpa ini left/right dihitung dari kolom selebar 0 dan lembarnya tak terlihat. */
+  #watchlist, #newspanel{ grid-area:auto; position:absolute; z-index:64; top:0; left:44px; right:0;
+    bottom:var(--trades-h,210px); width:auto !important; border-left:0; }
+  /* tabel Markets: cukup Symbol · Bid · Ask · Spread — Day Hi/Lo memotong nama simbol */
+  .wl-row{ grid-template-columns:minmax(64px,1fr) 66px 66px 40px; }
+  .wl-row .wl-hi, .wl-row .wl-lo, .wl-hdr > :nth-child(n+5){ display:none; }
+  /* Alerts / Object Tree / Data Window: selebar area di kanan rail */
+  #alertsPane, #objTreePane, #dataWinPane{ width:auto; left:44px; }
+
+  /* Order panel mengambang → lembar bawah selebar layar. Posisi inline (left/top dari drag &
+     localStorage desktop) sengaja ditimpa. */
+  .orderpanel[data-dock="floating"]{ left:0 !important; right:0 !important; top:auto !important; bottom:0;
+    width:auto; max-height:75dvh; border-radius:14px 14px 0 0; cursor:auto; }
+
+  /* --- panel Trades bawah: tab digeser horizontal, metrik akun disembunyikan
+     (saldo tetap ada di menu akun & tab Statistics) --- */
+  .bottomhead{ padding:4px 6px; gap:4px; }
+  .tp-tabs{ overflow-x:auto; scrollbar-width:none; min-width:0; flex:1; }
+  .tp-tabs::-webkit-scrollbar{ display:none; }
+  .tp-tabs button{ flex:none; white-space:nowrap; padding:6px 9px; }
+  .bottomhead .acctbar{ display:none; }
+  .bottomhead .grow{ display:none; }
+
+  /* watermark "Luna Trade" menumpuk legend & marker di chart sempit */
+  .chart-brand{ display:none; }
+
+  /* modal: muat di layar sempit */
+  .dmodal{ max-width:calc(100vw - 16px); }
+  .dmodal.ind-modal-box{ width:calc(100vw - 16px); max-height:calc(100dvh - 32px); }
+}
