@@ -26,7 +26,11 @@ const MIME = {
 
 const server = http.createServer((req, res) => {
   let rel = decodeURIComponent((req.url || '/').split('?')[0]);
-  if (rel === '/' || rel === '') rel = '/index.html';
+  // Rute halaman = pages.go (server Go): `/` landing, `/chart` aplikasi, `/privacy`.
+  // (Tanpa cabang sesi: tes aplikasi membuka /chart langsung.)
+  if (rel === '/' || rel === '') rel = '/landing.html';
+  else if (rel === '/chart') rel = '/index.html';
+  else if (rel === '/privacy') rel = '/privacy.html';
 
   // Tolak path traversal: resolve dulu, lalu pastikan masih di bawah ROOT.
   const file = path.join(ROOT, rel);

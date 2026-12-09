@@ -36,7 +36,7 @@ self.addEventListener('fetch', (e) => {
       const hit = await caches.match(req, { ignoreSearch: req.mode === 'navigate' });
       if (hit) return hit;
       if (req.mode === 'navigate') {
-        const shell = await caches.match('/');
+        const shell = await caches.match('/chart');   // aplikasi (pages.go); `/` = landing
         if (shell) return shell;
       }
       throw err;

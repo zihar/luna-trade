@@ -3,7 +3,7 @@
   "short_name": "Luna Trade",
   "description": "Forex charting, bar replay & paper trading.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/chart",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
