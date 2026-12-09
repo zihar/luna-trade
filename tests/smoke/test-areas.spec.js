@@ -8,7 +8,7 @@ const { select, allSpecs, globRe, checksFor } = require('../../scripts/test-affe
 
 const ROOT = path.resolve(__dirname, '../..');
 const m = (f, globs) => globs.some((g) => globRe(g).test(f));
-const srcFiles = () => ['js', 'css'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((n) => /\.(js|css)$/.test(n)).map((n) => `${d}/${n}`));
+const srcFiles = () => ['js', 'css', 'site'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((n) => /\.(js|css)$/.test(n)).map((n) => `${d}/${n}`));
 const testFiles = () => fs.readdirSync(path.join(ROOT, 'tests'), { recursive: true }).map((n) => `tests/${n}`);
 
 test('setiap js/*.js & css/*.css terpetakan (minimal satu area)', () => {
@@ -23,7 +23,7 @@ test('setiap spec hermetik masuk minimal satu area', () => {
 });
 
 test('setiap glob specs/src area cocok dengan minimal satu file (tak ada yang basi)', () => {
-  const specs = allSpecs(), src = srcFiles().concat(['index.html', 'manifest.json', 'sw.js', 'playwright.config.js', 'package.json', 'package-lock.json']
+  const specs = allSpecs(), src = srcFiles().concat(['index.html', 'landing.html', 'privacy.html', 'manifest.json', 'sw.js', 'playwright.config.js', 'package.json', 'package-lock.json']
     .filter((f) => fs.existsSync(path.join(ROOT, f))), testFiles());
   const stale = [];
   Object.entries(AREAS).forEach(([a, d]) => {

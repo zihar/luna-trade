@@ -1,4 +1,4 @@
-/* Landing publik (landing.html) + kebijakan privasi (privacy.html). Token warna & font = aplikasi
+/* Landing publik (landing.html) + kebijakan privasi (privacy.html), di site/ supaya terpisah dari aplikasi chart. Token warna & font = aplikasi
    (css/tokens.css), disalin di sini supaya halaman publik tak memuat CSS aplikasi chart. */
 @font-face{font-family:'Inter Tight';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/inter-tight-400.woff2) format('woff2');}
 @font-face{font-family:'Inter Tight';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/inter-tight-600.woff2) format('woff2');}

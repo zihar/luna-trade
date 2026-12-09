@@ -58,9 +58,10 @@ const AREAS = {
       'tests/smoke/shortcuts-help.spec.js', 'tests/smoke/data-window.spec.js', 'tests/smoke/object-tree.spec.js',
       'tests/smoke/watchlist-quotes.spec.js', 'tests/drawing/00-harness.spec.js', 'tests/drawing/50-rail.spec.js'],
   },
-  // halaman publik: landing `/`, `/privacy` (pages.go). Tak menyentuh aplikasi chart.
+  // halaman publik: landing `/`, `/privacy` (pages.go). Aset di site/ (BUKAN js/ & css/: itu modul
+  // aplikasi chart — boot-integrity mewajibkan tiap js/*.js termuat di /chart).
   landing: {
-    src: ['landing.html', 'privacy.html', 'css/landing.css', 'js/landing.js'],
+    src: ['landing.html', 'privacy.html', 'site/**'],
     specs: ['tests/smoke/landing.spec.js'],
   },
   indicator: {
