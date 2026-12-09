@@ -568,7 +568,7 @@ klinecharts.registerOverlay({
     });
     // teks pengguna (tab Text) di dalam kotak antar level terluar
     const ys=rows.map(r=>r.y), yT=Math.min(...ys), yB=Math.max(...ys);
-    figs.push(...boxTextFigs(overlay,{x:Math.min(xL,xR), y:yT, w:Math.abs(xR-xL), h:yB-yT}));
+    figs.push(...boxTextFigs(overlay,clipBoxY({x:Math.min(xL,xR), y:yT, w:Math.abs(xR-xL), h:yB-yT},bounding)));
     figs.push(...fibLevelTextFigs(overlay,rows,xL,xR));
     return figs;
   },
@@ -635,7 +635,7 @@ klinecharts.registerOverlay({
     });
     // teks pengguna (tab Text, extendData) di dalam kotak antar level terluar, selebar rentang B..C
     const ys=rows.map(r=>r.y), yT=Math.min(...ys), yB=Math.max(...ys);
-    figs.push(...boxTextFigs(overlay,{x:Math.min(xL,xR), y:yT, w:Math.abs(xR-xL), h:yB-yT}));
+    figs.push(...boxTextFigs(overlay,clipBoxY({x:Math.min(xL,xR), y:yT, w:Math.abs(xR-xL), h:yB-yT},bounding)));
     figs.push(...fibLevelTextFigs(overlay,rows,xL,xR));
     return figs;
   },

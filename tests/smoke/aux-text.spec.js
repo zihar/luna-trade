@@ -53,6 +53,26 @@ test.describe('teks pelengkap (Fib, penanda panah)', () => {
     });
   }
 
+  // Level Fib Extension (s/d 4.236) sering membentang ke luar layar; teks rata tengah kotak tarikan
+  // dulu ikut terlempar ke luar pane → tak terlihat. Kotak dipangkas ke tinggi pane yang tampak.
+  test('kotak teks Fib dipangkas ke pane yang tampak', async ({ page }) => {
+    await gotoApp(page);
+    const r = await page.evaluate(() => {
+      const b = { width: 800, height: 500 };
+      return {
+        over: clipBoxY({ x: 10, y: -900, w: 100, h: 1200 }, b),
+        inside: clipBoxY({ x: 10, y: 50, w: 100, h: 100 }, b),
+        outside: clipBoxY({ x: 10, y: -300, w: 100, h: 100 }, b),
+        noBounds: clipBoxY({ x: 10, y: -900, w: 100, h: 1200 }, null),
+      };
+    });
+    expect(r.over).toEqual({ x: 10, y: 0, w: 100, h: 300 });
+    expect(r.inside).toEqual({ x: 10, y: 50, w: 100, h: 100 });
+    expect(r.outside).toEqual({ x: 10, y: -300, w: 100, h: 100 });
+    expect(r.noBounds).toEqual({ x: 10, y: -900, w: 100, h: 1200 });
+    assertNoPageErrors(page);
+  });
+
   test('posisi teks penanda panah: di bawah ekor (Up), di atas ekor (Down)', async ({ page }) => {
     await gotoApp(page);
     const r = await page.evaluate(() => {
