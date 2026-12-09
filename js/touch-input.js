@@ -31,9 +31,17 @@
 //    karet mengikuti jari, dan saat jari diangkat titik berikutnya ditanam di sana. Tool 3+ titik
 //    tetap in-progress → seret/tap lagi untuk titik berikutnya. Goyangan kecil tetap tap biasa
 //    (klinecharts sendiri yang menanam). Di luar area plot karet berhenti (aturan T3, draw-pointer.js).
+//
+// 6. TAP CEPAT TERTELAN. Kembaran klik cepat desktop (js/click-guard.js): _touchEndHandler klinecharts
+//    memperlakukan SETIAP tap ke-2 dalam 500ms sejak tap ke-1 sebagai calon double-tap. Bila jaraknya
+//    ≥ DBLTAP_SLOP_PX, cabang double-tap gugur karena jarak dan cabang tap biasa tak kesampaian → tap
+//    itu hilang tanpa event. Menggambar dgn tap cepat kehilangan titik ke-2, dst. Di touchstart (sebelum
+//    handler klinecharts) jendela tap ditutup bila sentuhan baru jelas BUKAN calon double-tap; double-tap
+//    asli (< ambang, menyelesaikan Path / membuka modal) tak tersentuh.
 
 const TOUCH_SLOP = 10;          // px — radius toleransi kena untuk jari
 const LONG_PRESS_MS = 500;      // = ambang longTap klinecharts
+const DBLTAP_SLOP_PX = 30;       // = ambang manhattan double-tap klinecharts (ManhattanDistance.DoubleTap)
 const LONG_PRESS_MOVE = 8;      // px — gerak lebih dari ini = seret, bukan tekan lama
 
 let touchActive = false, touchIdleTimer = null;
@@ -130,6 +138,17 @@ function widenFigureHits() {
   window.addEventListener('touchcancel', end, { capture: true, passive: false });
 
   window.addEventListener('click', (e) => { if (e.isTrusted && touchActive) nativeClick = true; }, true);
+
+  // ---- butir 6: tap cepat ----
+  window.addEventListener('touchstart', (e) => {
+    try {
+      if (!host.contains(e.target) || e.touches.length !== 1) return;
+      const se = chart._chartEvent._event;
+      if (!se || se._tapTimeoutId == null || !se._tapCoordinate || typeof se._resetTapTimeout !== 'function') return;
+      const t = e.touches[0];
+      if (Math.abs(t.pageX - se._tapCoordinate.x) + Math.abs(t.pageY - se._tapCoordinate.y) >= DBLTAP_SLOP_PX) se._resetTapTimeout();
+    } catch (_) {}
+  }, { capture: true, passive: true });
 
   // ---- butir 5: seret-untuk-gambar ----
   // Didaftarkan SETELAH listener tekan-lama/tap di atas (capture window, urutan pendaftaran) → state

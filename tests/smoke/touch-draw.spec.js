@@ -4,7 +4,7 @@
 
 const { test, expect, devices } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
-const { armTool } = require('../helpers/draw');
+const { armTool, openFlyout } = require('../helpers/draw');
 const { chartRect, toPixels } = require('../helpers/chart');
 
 const iphone = devices['iPhone 13'];
@@ -207,4 +207,52 @@ test('tanpa tool armed seret tetap menggeser chart', async ({ page }) => {
   await dragInPage(page, [r.x + r.width * 0.3, r.y + r.height * 0.5], [r.x + r.width * 0.6, r.y + r.height * 0.5]);
   await expect.poll(() => visRange(page)).not.toEqual(before);
   expect(await page.evaluate(() => drawIds.length)).toBe(0);
+});
+
+// ===== tap cepat (js/touch-input.js butir 6) =====
+// klinecharts menganggap tap ke-2 dalam 500ms sebagai calon double-tap; bila jaraknya ≥30px, cabang
+// double-tap gugur dan tap biasa pun tak dipancarkan → titik ke-2 hilang (kembaran klik desktop,
+// js/click-guard.js).
+test('tap cepat (jeda 200ms) dua titik → Trend Line jadi', async ({ page }) => {
+  await gotoApp(page);
+  const r = await chartRect(page);
+  const A = [r.x + r.width * 0.3, r.y + r.height * 0.6], B = [r.x + r.width * 0.6, r.y + r.height * 0.35];
+  await armTool(page, 'trendline');
+  await page.touchscreen.tap(...A); await page.waitForTimeout(200); await page.touchscreen.tap(...B);
+  await expect.poll(() => page.evaluate(() => inProgressId)).toBeNull();
+  const P = await objPts(page, r);
+  expect(Math.abs(P[1][1] - B[1])).toBeLessThan(3);
+  assertNoPageErrors(page);
+});
+
+test('tap cepat beruntun Path (jeda 200ms) lalu double-tap → semua titik tertanam', async ({ page }) => {
+  await gotoApp(page);
+  const r = await chartRect(page);
+  await openFlyout(page, 'shapes');
+  await page.locator('#dtFlyout .dt-item', { has: page.locator('.dt-nm', { hasText: /^Path$/ }) }).click();
+  await page.waitForFunction(() => inProgressId != null && chart.getOverlayById(inProgressId).name === 'path');
+  const T = [[0.3, 0.55], [0.42, 0.3], [0.55, 0.5], [0.68, 0.25]].map(([fx, fy]) => [r.x + r.width * fx, r.y + r.height * fy]);
+  for (const t of T) { await page.touchscreen.tap(...t); await page.waitForTimeout(200); }
+  await page.touchscreen.tap(...T[3]);
+  await expect.poll(() => page.evaluate(() => inProgressId)).toBeNull();
+  const P = await objPts(page, r);
+  expect(P).toHaveLength(4);
+  P.forEach((p, i) => expect(Math.abs(p[1] - T[i][1]), `titik #${i} Y`).toBeLessThan(3));
+});
+
+test('Path: tap demi tap lalu double-tap → selesai, titik = jumlah posisi, tanpa kembar', async ({ page }) => {
+  await gotoApp(page);
+  const r = await chartRect(page);
+  await openFlyout(page, 'shapes');
+  await page.locator('#dtFlyout .dt-item', { has: page.locator('.dt-nm', { hasText: /^Path$/ }) }).click();
+  await page.waitForFunction(() => inProgressId != null && chart.getOverlayById(inProgressId).name === 'path');
+  const T = [[0.3, 0.55], [0.42, 0.3], [0.55, 0.5], [0.68, 0.25]].map(([fx, fy]) => [r.x + r.width * fx, r.y + r.height * fy]);
+  for (const t of T.slice(0, 3)) { await page.touchscreen.tap(...t); await page.waitForTimeout(TAP_GAP); }
+  expect(await page.evaluate(() => inProgressId)).not.toBeNull();
+  await page.touchscreen.tap(...T[3]); await page.waitForTimeout(120); await page.touchscreen.tap(...T[3]);
+  await expect.poll(() => page.evaluate(() => inProgressId)).toBeNull();
+  const P = await objPts(page, r);
+  expect(P).toHaveLength(4);
+  P.forEach((p, i) => expect(Math.abs(p[1] - T[i][1]), `titik #${i} Y`).toBeLessThan(3));
+  assertNoPageErrors(page);
 });
