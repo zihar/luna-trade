@@ -126,3 +126,85 @@ test('tap di chart menutup menu objek yang terbuka', async ({ page }) => {
   await page.touchscreen.tap(...empty);
   await expect(page.locator('.ctxmenu')).toBeHidden();
 });
+
+// ===== seret-untuk-gambar (butir 5 js/touch-input.js) =====
+// klinecharts mentah: seretan saat tool armed = pan → tak ada titik, objek setengah jadi tertinggal.
+// TouchEvent dibuat di halaman (lihat catatan tes 'seret dengan jari…': CDP menunda touchmove ±500ms).
+async function dragInPage(page, a, b, steps = 10, gap = 16) {
+  await page.evaluate(async ([a, b, steps, gap]) => {
+    const el = document.elementFromPoint(a[0], a[1]);
+    const mk = (type, x, y) => {
+      const t = new Touch({ identifier: 7, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+      return new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] });
+    };
+    el.dispatchEvent(mk('touchstart', a[0], a[1]));
+    for (let i = 1; i <= steps; i++) {
+      await new Promise((r) => setTimeout(r, gap));
+      el.dispatchEvent(mk('touchmove', a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps));
+    }
+    el.dispatchEvent(mk('touchend', b[0], b[1]));
+  }, [a, b, steps, gap]);
+}
+const objPts = async (page, r) => (await toPixels(page, await page.evaluate(() => {
+  const o = chart.getOverlayById(drawIds[drawIds.length - 1]);
+  return o.points.map((p) => ({ dataIndex: p.dataIndex, value: p.value }));
+}))).map((p) => [r.x + p.x, r.y + p.y]);
+const visRange = (page) => page.evaluate(() => { const v = chart.getVisibleRange(); return [v.from, v.to]; });
+
+test('seret saat Trend Line armed → garis dari titik sentuh ke titik angkat, chart tak bergeser', async ({ page }) => {
+  await gotoApp(page);
+  const r = await chartRect(page);
+  const A = [r.x + r.width * 0.3, r.y + r.height * 0.6], B = [r.x + r.width * 0.6, r.y + r.height * 0.35];
+  await armTool(page, 'trendline');
+  const before = await visRange(page);
+  await dragInPage(page, A, B);
+  await expect.poll(() => page.evaluate(() => inProgressId)).toBeNull();
+  expect(await page.evaluate(() => drawIds.length)).toBe(1);
+  const P = await objPts(page, r);
+  expect(P).toHaveLength(2);
+  // x jatuh ke pusat bar (tanpa fidx klik presisi) → toleransi ½ bar; y = harga persis
+  expect(Math.abs(P[0][0] - A[0])).toBeLessThan(8); expect(Math.abs(P[0][1] - A[1])).toBeLessThan(3);
+  expect(Math.abs(P[1][0] - B[0])).toBeLessThan(8); expect(Math.abs(P[1][1] - B[1])).toBeLessThan(3);
+  expect(await visRange(page), 'seret menggambar ≠ pan').toEqual(before);
+  assertNoPageErrors(page);
+});
+
+test('tool 3 titik: seret = 2 titik, tap = titik ke-3', async ({ page }) => {
+  await gotoApp(page);
+  const r = await chartRect(page);
+  await armTool(page, 'parallelStraightLine');
+  await dragInPage(page, [r.x + r.width * 0.25, r.y + r.height * 0.6], [r.x + r.width * 0.55, r.y + r.height * 0.45]);
+  await page.waitForTimeout(TAP_GAP);
+  expect(await page.evaluate(() => inProgressId), 'masih menunggu titik ke-3').not.toBeNull();
+  await page.touchscreen.tap(r.x + r.width * 0.4, r.y + r.height * 0.3);
+  await expect.poll(() => page.evaluate(() => inProgressId)).toBeNull();
+  expect(await page.evaluate(() => chart.getOverlayById(drawIds[0]).points.length)).toBe(3);
+  assertNoPageErrors(page);
+});
+
+test('seret pelan (> ambang tekan lama) tetap menggambar', async ({ page }) => {
+  await gotoApp(page);
+  const r = await chartRect(page);
+  const A = [r.x + r.width * 0.3, r.y + r.height * 0.55], B = [r.x + r.width * 0.55, r.y + r.height * 0.4];
+  await armTool(page, 'trendline');
+  const cdp = await page.context().newCDPSession(page);
+  await touch(cdp, 'touchStart', [A]);
+  for (let i = 1; i <= 5; i++) {
+    await touch(cdp, 'touchMove', [[A[0] + (B[0] - A[0]) * i / 5, A[1] + (B[1] - A[1]) * i / 5]]);
+    await page.waitForTimeout(150);
+  }
+  await touch(cdp, 'touchEnd', []);
+  await expect.poll(() => page.evaluate(() => inProgressId)).toBeNull();
+  const P = await objPts(page, r);
+  expect(Math.abs(P[1][1] - B[1])).toBeLessThan(3);
+  await expect(page.locator('.ctxmenu')).toBeHidden();
+});
+
+test('tanpa tool armed seret tetap menggeser chart', async ({ page }) => {
+  await gotoApp(page);
+  const r = await chartRect(page);
+  const before = await visRange(page);
+  await dragInPage(page, [r.x + r.width * 0.3, r.y + r.height * 0.5], [r.x + r.width * 0.6, r.y + r.height * 0.5]);
+  await expect.poll(() => visRange(page)).not.toEqual(before);
+  expect(await page.evaluate(() => drawIds.length)).toBe(0);
+});
