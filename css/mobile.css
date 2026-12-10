@@ -66,6 +66,20 @@
   /* watermark "Luna Trade" menumpuk legend & marker di chart sempit */
   .chart-brand{ display:none; }
 
+  /* iOS men-zoom halaman saat input < 16px difokus (± 30 input: lot, SL/TP, cari, …). Dicegah lewat
+     maximum-scale=1 di meta viewport index.html — iOS tetap mengizinkan pinch-zoom pengguna. */
+  /* --- target sentuh ≥ 36px (dulu 26–32px: chip TF 31×28, ▾ TF 28×26, tool rail 32×32, tab
+     bawah 29px → sering meleset/kena tetangga). 36 = batas yang masih muat di toolbar & rail 44px. */
+  .toolbar button, .toolbar #ipickTrg{ min-height:36px; min-width:36px; }
+  #rail .dtool{ width:36px; height:36px; }
+  /* baris grup drawing: tombol 36 + tab caret 8 = lebar rail 44 (slot bayangan kiri dilepas) */
+  .dt-catrow{ height:36px; }
+  .dt-catrow::before{ flex-basis:0; }
+  .dt-catrow .dt-cat{ flex-basis:36px; width:36px; height:36px; }
+  .dt-caret{ flex-basis:8px; height:36px; }
+  .tp-tabs button, #bottomToggle{ min-height:36px; }
+  #bottomToggle{ min-width:36px; }
+
   /* modal: muat di layar sempit */
   .dmodal{ max-width:calc(100vw - 16px); }
   /* modal Indicators = lembar bawah ala TV mobile: kategori jadi chip mendatar di atas daftar
