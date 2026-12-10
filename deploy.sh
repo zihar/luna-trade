@@ -12,7 +12,7 @@
 # hanya bertahan sampai tick berikutnya kalau `release` tak ikut dipindah.
 #
 # Build binary statis arm64 → scp ke instance → restart systemd service.
-# Hanya update binary + index.html + assets/ + css/ + js/; service unit & /etc/bar-replay.env
+# Hanya update binary + index.html + assets/ + css/ + js/ + site/ + halaman publik/PWA; service unit & /etc/bar-replay.env
 # (token + basic-auth) sudah terpasang di instance, tidak disentuh.
 # Catatan: nama service/path di server tetap "bar-replay" (legacy), tak diubah.
 #
@@ -32,6 +32,10 @@ echo "    binary: $(ls -lh "$BIN" | awk '{print $5}')"
 
 echo "==> Kirim binary + index.html + assets/ + css/ + js/ ke ${HOST} ..."
 scp -o StrictHostKeyChecking=accept-new "$BIN" index.html "$HOST:/tmp/"
+# Halaman publik + PWA (daftar = WEB_FILES/WEB_DIRS di deploy/luna-deploy.sh).
+ssh "$HOST" 'rm -rf /tmp/luna-web /tmp/luna-site && mkdir -p /tmp/luna-web'
+scp -o StrictHostKeyChecking=accept-new landing.html privacy.html manifest.json sw.js "$HOST:/tmp/luna-web/"
+scp -o StrictHostKeyChecking=accept-new -r site "$HOST:/tmp/luna-site"
 scp -o StrictHostKeyChecking=accept-new -r assets "$HOST:/tmp/luna-assets"
 scp -o StrictHostKeyChecking=accept-new -r css "$HOST:/tmp/luna-css"
 # js/ = modul JS Fase 2. Guard: skrip ini juga dipakai saat folder belum ada (set -e →
@@ -57,6 +61,9 @@ if [ "$HAS_JS" = 1 ]; then
 	sudo rm -rf $REMOTE_DIR/js
 	sudo mv /tmp/luna-js $REMOTE_DIR/js
 fi
+sudo rm -rf $REMOTE_DIR/site
+sudo mv /tmp/luna-site $REMOTE_DIR/site
+sudo mv /tmp/luna-web/* $REMOTE_DIR/
 sudo mv /tmp/index.html $REMOTE_DIR/
 sudo chmod +x $REMOTE_DIR/bar-replay
 sudo systemctl restart bar-replay
