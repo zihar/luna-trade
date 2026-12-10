@@ -182,3 +182,34 @@ test.describe('ponsel potret — flyout rail drawing', () => {
     assertNoPageErrors(page);
   });
 });
+
+// Panel Trades bawah di ponsel: kepala panel lipat dulu terpotong ±9px (tinggi lipat dipatok 36px,
+// kepala ponsel 45px sejak target sentuh 36px), baris akun disembunyikan → Close All & Reset tak
+// terjangkau, dan grid Statistics 4 kolom terpotong di potret.
+for (const [name, vp] of [['potret', iphone.viewport], ['landscape', { width: 844, height: 390 }]]) {
+  test.describe(`ponsel ${name} — panel Trades bawah`, () => {
+    test.use({ viewport: vp, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+
+    test('kepala panel lipat utuh; dibuka: Close All & Reset terjangkau, Statistics muat', async ({ page }) => {
+      await gotoApp(page);
+      await expect(page.locator('#bottompanel')).toHaveClass(/collapsed/);
+      for (const sel of ['.bottomhead', '#bottomToggle', '#tpTabs button[data-tab="positions"]']) await expectInViewport(page, sel);
+      await expect(page.locator('#closeAllBtn')).toBeHidden();         // lipat: hanya tab
+
+      await page.locator('#bottomToggle').tap();
+      await expect(page.locator('#bottompanel')).not.toHaveClass(/collapsed/);
+      for (const sel of ['#closeAllBtn', '#resetBtn']) {
+        await page.locator(sel).scrollIntoViewIfNeeded();
+        await expectInViewport(page, sel);
+        expect((await box(page, sel)).h, `${sel} target sentuh`).toBeGreaterThanOrEqual(35.5);
+      }
+      await expect(page.locator('#acEq')).toBeVisible();
+
+      await page.locator('#tpTabs button[data-tab="stats"]').tap();
+      const over = await page.locator('#paneStats .stat').evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect()).filter((r) => r.right > innerWidth + 1).length);
+      expect(over, 'kartu Statistics keluar layar kanan').toBe(0);
+      assertNoPageErrors(page);
+    });
+  });
+}
