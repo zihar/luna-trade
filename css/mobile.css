@@ -100,4 +100,11 @@
   .ind-row{ min-height:52px; padding:8px 10px; }
   .ind-row-name{ font-size:14px; }
   .ind-row-desc{ font-size:12px; }
+
+  /* rail drawing: tanpa hover, caret ▸ selalu tampak sbg penanda "tekan lama = daftar tool";
+     flyout muat di layar & bisa digulir, baris tool cukup tinggi untuk jari */
+  .dt-caret{ opacity:.55; }
+  .dt-cat{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  #dtFlyout{ max-height:calc(100dvh - 16px); overflow-y:auto; overscroll-behavior:contain; }
+  .dt-item{ min-height:40px; }
 }
