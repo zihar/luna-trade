@@ -88,6 +88,11 @@ di atas.
     Kalau Release merah, perbaiki di PR baru lalu jalankan Release lagi.
   - Menambah file JS/CSS atau spec baru → daftarkan di `tests/areas.js`
     (`tests/smoke/test-areas.spec.js` gagal bila ada yang tak terpetakan).
+  - Menambah **file web di akar repo** (`*.html`, `manifest.json`, `sw.js`, …) atau **folder aset baru**
+    → daftarkan di `WEB_FILES`/`WEB_DIRS` `deploy/luna-deploy.sh`. Server menyajikan dari disk EC2, jadi
+    yang lupa = 404 **hanya di produksi** (lokal & e2e tetap hijau; rekaman 2026-12-10: `/` 404 di ponsel).
+    Penjaganya `scripts/tests/deploy-guards.rb`. Ingat: skrip deploy men-self-update di akhir run →
+    perubahan daftar baru berlaku pada Release **berikutnya**.
   - Tambahkan tes baru untuk perilaku baru; Go: `go test -run <Nama> .`.
   - Laporkan di PR spec mana yang dijalankan & hasilnya.
 
