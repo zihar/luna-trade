@@ -140,3 +140,45 @@ test.describe('ponsel potret — target sentuh', () => {
     assertNoPageErrors(page);
   });
 });
+
+// Rail drawing di layar sentuh: caret ▸ hanya muncul saat hover → tanpa ini tool lain dalam grup
+// (Fib Extension, Path, ...) tak terjangkau di ponsel. Tekan lama ikon grup = buka flyout.
+test.describe('ponsel potret — flyout rail drawing', () => {
+  test.use({ viewport: iphone.viewport, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+  const touch = (cdp, type, pts) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
+
+  test('tekan lama ikon grup membuka flyout; pilih tool dari sana', async ({ page }) => {
+    await gotoApp(page);
+    const cdp = await page.context().newCDPSession(page);
+    const cat = page.locator('.dt-cat[data-cat="fib"]');
+    const b = await cat.boundingBox(); const p = [b.x + b.width / 2, b.y + b.height / 2];
+    await touch(cdp, 'touchStart', [p]); await page.waitForTimeout(650); await touch(cdp, 'touchEnd', []);
+    await page.waitForTimeout(300);
+    await expect(page.locator('#dtFlyout')).toBeVisible();          // klik sintetis tak menutupnya
+    await expect(cat).not.toHaveClass(/armed/);                      // dan tak meng-arm tool grup
+    await expectInViewport(page, '#dtFlyout');
+    const item = page.locator('#dtFlyout .dt-item', { hasText: 'Trend-Based Fib Extension' });
+    expect((await item.boundingBox()).height, 'baris tool cukup tinggi untuk jari').toBeGreaterThanOrEqual(39.5);
+    await item.tap();
+    await expect(page.locator('#dtFlyout')).toBeHidden();
+    await expect(cat).toHaveClass(/armed/);
+    expect(await cat.getAttribute('data-tool')).toBe('fibExtension');
+    assertNoPageErrors(page);
+  });
+
+  test('tap singkat tetap arm 1-klik; flyout panjang muat & bisa digulir', async ({ page }) => {
+    await gotoApp(page);
+    await page.locator('.dt-cat[data-cat="trend"]').tap();
+    await expect(page.locator('.dt-cat[data-cat="trend"]')).toHaveClass(/armed/);
+    await expect(page.locator('#dtFlyout')).toBeHidden();
+    expect(await page.locator('.dt-caret').first().evaluate((e) => +getComputedStyle(e).opacity)).toBeGreaterThan(0.3);
+    await page.setViewportSize({ width: 844, height: 390 });         // landscape: daftar Trend > tinggi layar
+    await page.waitForTimeout(200);
+    await page.evaluate(() => openFlyout(DRAW_GROUPS.find((g) => g.key === 'trend'),
+      document.querySelector('.dt-cat[data-cat="trend"]')));
+    await expectInViewport(page, '#dtFlyout');
+    expect(await page.locator('#dtFlyout').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+    assertNoPageErrors(page);
+  });
+});

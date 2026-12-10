@@ -108,6 +108,21 @@ function openFlyout(g, catBtn){
   let top=r.top; const fh=_fly.offsetHeight; if(top+fh>window.innerHeight-8) top=Math.max(8,window.innerHeight-8-fh);
   _fly.style.left=(r.right+6)+'px'; _fly.style.top=top+'px';
 }
+// Layar sentuh tak punya hover → caret ▸ (pembuka daftar tool grup) tak pernah terlihat & cuma 9px.
+// Tekan lama ikon grup = buka flyout (pola TradingView mobile); tap biasa tetap arm 1-klik.
+// Klik sintetis setelah jari diangkat ditelan agar tool tak ikut ter-arm & flyout tak langsung tertutup.
+const RAIL_HOLD_MS=450, RAIL_HOLD_SLOP=10;
+function attachRailHold(el, fire){
+  let t=null, sx=0, sy=0, fired=false;
+  const cancel=()=>{ clearTimeout(t); t=null; };
+  el.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse') return;
+    fired=false; sx=e.clientX; sy=e.clientY; cancel();
+    t=setTimeout(()=>{ t=null; fired=true; fire(); }, RAIL_HOLD_MS); });
+  el.addEventListener('pointermove',e=>{ if(t && Math.hypot(e.clientX-sx,e.clientY-sy)>RAIL_HOLD_SLOP) cancel(); });
+  ['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,cancel));
+  el.addEventListener('click',e=>{ if(fired){ fired=false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  el.addEventListener('contextmenu',e=>{ if(fired||t) e.preventDefault(); });   // menu konteks bawaan saat tekan lama
+}
 function buildDrawRail(){
   DRAW_GROUPS.forEach(g=>{
     const row=document.createElement('div'); row.className='dt-catrow';
@@ -121,6 +136,7 @@ function buildDrawRail(){
     const caret=document.createElement('span'); caret.className='dt-caret'; caret.setAttribute('aria-hidden','true'); caret.textContent='▸';
     caret.title=g.title;
     caret.onclick=(e)=>{ e.stopPropagation(); if(_flyOpenKey===g.key){ closeFlyout(); return; } openFlyout(g, cat); };
+    attachRailHold(cat, ()=>openFlyout(g, cat));
     row.appendChild(cat); row.appendChild(caret);
     _dt.appendChild(row);
   });
