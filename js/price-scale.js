@@ -65,7 +65,12 @@ function paneAtY(c, y){
 function scaleRange(c, pane, f){
   const ax = pane.getAxisComponent();
   if(!ax || !ax.getScrollZoomEnabled || !ax.getScrollZoomEnabled()) return false;
-  const r = ax.getRange();
+  return setScaledRange(c, ax, ax.getRange(), f);
+}
+// Terapkan rentang `base` yang diskalakan f. Dipisah supaya seret jari menghitung dari rentang
+// AWAL sentuhan (bukan inkremental per touchmove) → tak ada galat yang menumpuk.
+function setScaledRange(c, ax, base, f){
+  const r = base;
   if(!r || !isFinite(r.range)) return false;
   const w = (r.range*f - r.range)/2;
   const from = r.from - w, to = r.to + w;
@@ -91,6 +96,91 @@ function attachPriceScale(el, c){
     try{ ok = scaleRange(c, pane, Math.pow(SCALE_PER_NOTCH, notches)); }catch(err){ ok = false; }
     if(ok){ e.preventDefault(); e.stopPropagation(); }
   },{passive:false,capture:true});
+  attachAxisTouch(el, c);
+}
+
+// ===================== gestur sentuh di sumbu (ponsel/tablet) =====================
+// klinecharts 9.8.10 hanya men-skala lewat seret sumbu di jalur MOUSE (mouseDown menyimpan
+// _prevYAxisRange); di sentuhan touchmove pada widget sumbu cuma diteruskan tanpa skala, dan pinch
+// hanya zoom-waktu. Akibatnya di ponsel rentang harga tak bisa diubah sama sekali. Ala TradingView
+// mobile & sama arahnya dengan seret mouse desktop:
+//  - seret vertikal di SUMBU HARGA: ke bawah = memampatkan (rentang membesar), ke atas = meregang.
+//    Pane yang disentuh yang diskalakan (osilator juga). Mematikan auto-scale, sama seperti desktop.
+//  - ketuk 2× di sumbu harga: kembali auto-scale (desktop: double-click sumbu).
+//  - seret horizontal di SUMBU WAKTU: ke kiri = bar melebar, ke kanan = memampatkan (arah desktop).
+// Listener capture di window: jalan sebelum klinecharts (listener-nya di documentElement/kontainer)
+// & sebelum js/touch-input.js; gestur yang diambil di sini tak diteruskan sama sekali (start/move/end)
+// supaya klinecharts tak menyisakan sentuhan setengah jalan (mis. timer tekan-lama → crosshair).
+const AXIS_TOUCH_PX_PER_DOUBLE = 160;   // seret 160px = rentang ×2 (atau ÷2)
+const AXIS_DBLTAP_MS = 350, AXIS_DBLTAP_SLOP = 30;
+function axisTouchZone(c, el, cx, cy){
+  const rect = el.getBoundingClientRect();
+  const x = cx - rect.left, y = cy - rect.top;
+  if(x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
+  const right = plotRightEdge(c, rect);
+  try{
+    const b = c.getXAxisPane().getBounding();
+    if(y >= b.top && y < b.top + b.height) return x < right ? {kind:'time'} : null;
+  }catch(e){}
+  if(x < right) return null;
+  const pane = paneAtY(c, y);
+  return pane ? {kind:'price', pane} : null;
+}
+function attachAxisTouch(el, c){
+  let g = null, lastTap = null;
+  const swallow = (e) => { e.stopImmediatePropagation(); };
+  window.addEventListener('touchstart', (e) => {
+    g = null;
+    if(!el.contains(e.target) || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const z = axisTouchZone(c, el, t.clientX, t.clientY);
+    if(!z) return;
+    g = {kind:z.kind, pane:z.pane, x0:t.clientX, y0:t.clientY, t0:performance.now(), moved:false};
+    if(z.kind === 'price'){
+      const ax = z.pane.getAxisComponent();
+      if(!ax || !ax.getScrollZoomEnabled || !ax.getScrollZoomEnabled()){ g = null; return; }
+      const r = ax.getRange();
+      g.ax = ax; g.base = r && {from:r.from, to:r.to, range:r.range};
+    }else{
+      try{ g.base = c.getBarSpace(); }catch(err){ g = null; return; }
+      if(typeof g.base === 'object' && g.base) g.base = g.base.bar;   // jaga-jaga bentuk lain
+      if(!(g.base > 0)){ g = null; return; }
+    }
+    swallow(e);
+  }, {capture:true, passive:true});
+
+  window.addEventListener('touchmove', (e) => {
+    if(!g) return;
+    if(e.touches.length !== 1){ g = null; return; }   // jari ke-2 → biarkan pinch klinecharts
+    swallow(e);
+    if(e.cancelable) e.preventDefault();               // jangan gulir/zoom halaman
+    const t = e.touches[0];
+    const dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+    if(!g.moved && Math.hypot(dx, dy) < 4) return;
+    g.moved = true;
+    try{
+      if(g.kind === 'price') setScaledRange(c, g.ax, g.base, Math.pow(2, dy / AXIS_TOUCH_PX_PER_DOUBLE));
+      else c.setBarSpace(g.base * Math.pow(2, -dx / AXIS_TOUCH_PX_PER_DOUBLE));
+    }catch(err){}
+  }, {capture:true, passive:false});
+
+  const end = (e) => {
+    if(!g) return;
+    const cur = g; g = null;
+    swallow(e);
+    if(e.type !== 'touchend' || cur.moved || cur.kind !== 'price') { lastTap = null; return; }
+    const now = performance.now();
+    if(lastTap && now - lastTap.t < AXIS_DBLTAP_MS &&
+       Math.abs(cur.x0 - lastTap.x) + Math.abs(cur.y0 - lastTap.y) < AXIS_DBLTAP_SLOP){
+      lastTap = null;
+      if(e.cancelable) e.preventDefault();             // jangan zoom halaman (double-tap browser)
+      try{ cur.pane.getAxisComponent().setAutoCalcTickFlag(true); c.adjustPaneViewport(false, true, true, true); }catch(err){}
+    }else{
+      lastTap = {t: now, x: cur.x0, y: cur.y0};
+    }
+  };
+  window.addEventListener('touchend', end, {capture:true, passive:false});
+  window.addEventListener('touchcancel', end, {capture:true, passive:false});
 }
 attachPriceScale($('#chart'), chart);
 
