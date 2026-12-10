@@ -81,6 +81,34 @@ test.describe('ponsel potret', () => {
   });
 });
 
+test.describe('ponsel potret — modal Indicators', () => {
+  test.use({ viewport: iphone.viewport, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+
+  test('Indicators = lembar bawah: kategori chip mendatar, daftar selebar layar, tanpa auto-fokus', async ({ page }) => {
+    await gotoApp(page);
+    await page.locator('#indBtn').tap();
+    await expect(page.locator('#indModal')).toBeVisible();
+    const sheet = await box(page, '.ind-modal-box');
+    expect(sheet.w, 'selebar layar').toBeGreaterThan(385);
+    expect(sheet.bottom, 'menempel di bawah').toBeGreaterThan(iphone.viewport.height - 2);
+    const cats = await box(page, '#indCats');
+    const list = await box(page, '#indList');
+    expect(list.y, 'kategori di atas daftar, bukan kolom kiri').toBeGreaterThanOrEqual(cats.bottom - 1);
+    expect(list.w, 'daftar tak berbagi lebar dengan kategori').toBeGreaterThan(370);
+    const row = await box(page, '#indList .ind-row');
+    expect(row.h, 'target sentuh baris ≥ 44px').toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('indSearch')).fontSize),
+      'input ≥16px supaya iOS tak men-zoom').toBe('16px');
+    // pilih kategori lewat chip
+    await page.locator('#indCats .ind-cat', { hasText: 'Oscillators' }).tap();
+    await expect(page.locator('#indCats .ind-cat.on')).toHaveText('Oscillators');
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => document.activeElement && document.activeElement.id),
+      'keyboard tak muncul sendiri').not.toBe('indSearch');
+    assertNoPageErrors(page);
+  });
+});
+
 test.describe('desktop tak berubah', () => {
   test('toolbar & kolom Markets seperti semula', async ({ page }) => {
     await gotoApp(page);

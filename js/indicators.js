@@ -525,7 +525,9 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape' && indEditorScrim&&
 let indModalCat='All', indModalQ='';
 function indCatOf(d){ return d.overlay?'Overlays':'Oscillators'; }
 function openIndModal(){ const m=$('#indModal'); if(!m) return; m.hidden=false; renderIndModal();
-  const s=$('#indSearch'); if(s){ s.value=indModalQ; setTimeout(()=>s.focus(),0); } }
+  // layar sentuh: fokus otomatis memunculkan keyboard yang menutupi separuh daftar → jangan fokus
+  const s=$('#indSearch'); if(s){ s.value=indModalQ;
+    if(!matchMedia('(pointer:coarse)').matches) setTimeout(()=>s.focus(),0); } }
 function closeIndModal(){ const m=$('#indModal'); if(m) m.hidden=true; }
 function renderIndModal(){
   const cats=['All','Overlays','Oscillators'];
