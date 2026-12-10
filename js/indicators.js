@@ -287,7 +287,8 @@ function positionIndLegends(){
   const wrap=indLegendWrap; if(!wrap) return;
   // overlay indikator (candle pane) di-stack di bawah baris info instrumen (top ~30px).
   // osilator: top = top pane-nya (getSize('root')). Fallback: sembunyikan bila getSize gagal.
-  let overlayTop=30;
+  // ponsel: OHLC menempati baris kedua (chart-legend.js) → legend indikator turun satu baris
+  let overlayTop=(typeof chartLegendStacked!=='undefined' && chartLegendStacked) ? 48 : 30;
   wrap.querySelectorAll('.ind-leg').forEach(el=>{
     const name=el.dataset.leg; const pid=indLegPaneId(name); const d=indDef(name);
     if(d && d.overlay){ el.style.top=overlayTop+'px'; el.style.display=''; overlayTop+=el.offsetHeight+2; return; }

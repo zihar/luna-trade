@@ -11,6 +11,15 @@ function chartLegendColors(){
     ? {up:'#1a9d6e', down:'#d8504e', mut:'#697280'}
     : {up:'#54c88c', down:'#ff6f6f', mut:'#89898b'};
 }
+// Chart sempit (ponsel potret): nama instrumen + OHLC tak muat satu baris → OHLC native pindah ke
+// BARIS KEDUA dari kiri & baris change hanya persen, supaya muat satu baris (dulu terbungkus jadi
+// 5 baris bertumpuk & terpotong "-0.00013 (-0.0…"). Ambang = lebar plot; diperbarui ResizeObserver.
+const LEGEND_STACK_MAX_W=600;
+let chartLegendStacked=false;
+function chartLegendShouldStack(){
+  const el=document.getElementById('chart');
+  return !!el && el.clientWidth>0 && el.clientWidth<LEGEND_STACK_MAX_W;
+}
 function candleTooltipCustom(d){
   const c=d&&d.current; if(!c) return [];
   const col=chartLegendColors(), dec=priceDecimals(), f=v=>(+v).toFixed(dec);
@@ -24,7 +33,8 @@ function candleTooltipCustom(d){
     {title:t('H'), value:{text:f(c.high),  color:vc}},
     {title:t('L'), value:{text:f(c.low),   color:vc}},
     {title:t('C'), value:{text:f(c.close), color:vc}},
-    {title:t(''),  value:{text:`${sg}${f(chg)} (${sg}${pct.toFixed(2)}%)`, color:cc}},
+    {title:t(''),  value:{text: chartLegendStacked ? `${sg}${pct.toFixed(2)}%`
+                                                    : `${sg}${f(chg)} (${sg}${pct.toFixed(2)}%)`, color:cc}},
   ];
 }
 // Info instrumen (overlay HTML) hanya berubah saat ganti instrumen/TF; OHLC ditangani native (sejajar
@@ -40,7 +50,12 @@ function updateChartLegend(){
     const legLeft=parseInt(getComputedStyle($('#chartLegend')).left)||12;   // 12px
     const marL=parseInt(getComputedStyle(btn).marginLeft)||0;               // -5px
     const w=btn.offsetWidth;
-    if(w) chart.setStyles({ candle:{ tooltip:{ offsetLeft: legLeft+marL+w+6 } } });
+    chartLegendStacked=chartLegendShouldStack();
+    if(chartLegendStacked){
+      const legTop=parseInt(getComputedStyle($('#chartLegend')).top)||6;
+      chart.setStyles({ candle:{ tooltip:{ offsetLeft: legLeft, offsetTop: legTop+(btn.offsetHeight||22)+2 } } });
+    } else if(w) chart.setStyles({ candle:{ tooltip:{ offsetLeft: legLeft+marL+w+6, offsetTop: 11 } } });
+    try{ positionIndLegends(); }catch(e){}
   }catch(e){}
 }
 // Jalur render(): dipanggil TIAP frame saat Play replay (~25×/dtk). updateChartLegend penuh menulis
@@ -66,5 +81,12 @@ function updateChartLegendIfChanged(){
   // lebar blok nama berubah begitu font self-hosted selesai dimuat → offsetLeft OHLC dihitung ulang
   // sekali (dulu "tersembuhkan" diam-diam oleh render berikutnya, kini render tak lagi menghitungnya).
   try{ document.fonts.ready.then(()=>{ try{ updateChartLegend(); }catch(e){} }); }catch(e){}
+  // rotasi/resize melewati ambang sempit → tata ulang (hanya saat modusnya berubah)
+  try{
+    const el=document.getElementById('chart');
+    if(el && window.ResizeObserver) new ResizeObserver(()=>{
+      if(chartLegendShouldStack()!==chartLegendStacked){ try{ updateChartLegend(); }catch(e){} }
+    }).observe(el);
+  }catch(e){}
 })();
 
