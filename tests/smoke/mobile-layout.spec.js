@@ -117,3 +117,26 @@ test.describe('desktop tak berubah', () => {
     expect(cols.split(' ')[0]).toBe('56px');
   });
 });
+
+test.describe('ponsel potret — target sentuh', () => {
+  test.use({ viewport: iphone.viewport, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+
+  test('tombol toolbar, rail & tab bawah ≥ 36px; input tak memicu zoom iOS', async ({ page }) => {
+    await gotoApp(page);
+    const small = await page.evaluate(() => {
+      const sel = '.toolbar button, #ipickTrg, #rail .dtool, #rail .railbtn, .tp-tabs button, #bottomToggle';
+      return [...document.querySelectorAll(sel)].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+      }).map((e) => { const r = e.getBoundingClientRect();
+        return { el: e.id || e.className, w: Math.round(r.width), h: Math.round(r.height) }; })
+        .filter((x) => Math.min(x.w, x.h) < 35.5);
+    });
+    expect(small, 'target sentuh < 36px').toEqual([]);
+    const tb = await box(page, '.toolbar');
+    expect(tb.h, 'toolbar tetap satu baris').toBeLessThan(60);
+    expect(await page.locator('meta[name=viewport]').getAttribute('content'),
+      'maximum-scale=1 mencegah zoom otomatis iOS saat input <16px difokus').toContain('maximum-scale=1');
+    assertNoPageErrors(page);
+  });
+});
