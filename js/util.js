@@ -9,14 +9,27 @@ function nyTime(ms){
 }
 // Candle Daily di-align buka 18:00 NY (sesi ICT/FOREX.com) → satu sesi membentang 18:00→18:00 (mayoritas
 // hari berikutnya). Konvensi trading-day: candle dinamai per hari TUTUP-nya (buka + durasi), bukan hari buka.
-// Contoh: sesi buka 17 Feb 18:00 (tutup 18 Feb 18:00) dilabeli "18 Feb". Hanya untuk D (W/MN tak diubah).
+// Contoh: sesi buka 17 Feb 18:00 (tutup 18 Feb 18:00) dilabeli "18 Feb". Hanya untuk D (W & MN punya penawar sendiri di bawah).
 const CLOSE_LABEL_TF={D:1};
 // MN butuh penawarnya sendiri: OANDA menandai bar bulanan dengan waktu BUKA-nya, yaitu 17:00 NY di
 // hari TERAKHIR bulan sebelumnya — jadi tanpa pergeseran, bar Juli dilabeli "30 Jun". Menggeser
 // sebesar DUR.MN tidak bisa dipakai (30,44 hari bisa mendarat di bulan yang salah untuk Februari);
 // +12 jam sudah cukup mendarat di hari ke-1 bulan dagang, apa pun keadaan DST-nya.
+// W butuh penawar juga: OANDA (weeklyAlignment default = Friday, + dailyAlignment=18 di main.go)
+// membuka bar pekanan Jumat 18:00 NY — jadi bar pekan 7–11 Dec dilabeli "Fri 04 Dec". TradingView
+// melabelinya dengan SENIN pekan dagang itu ("Mon 07 Dec"). Hanya LABEL yang digeser; batas bar
+// (OHLC) tetap Jumat 18:00 NY. Jarak ke Senin dihitung dari kalender NY (bukan dipatok +3 hari),
+// jadi tetap benar kalau jangkar pekanan berubah; jam 06:00 NY = 10–11Z → masih "Senin" untuk
+// timezone tampilan UTC-10 s/d UTC+12.
+function weeklyLabelTs(ms){
+  const p = nyParts(ms);
+  const toMon = (2 - p.dow + 7) % 7;               // dow: Sun=1 Mon=2 … → Fri:3 Sat:2 Sun:1 Mon:0
+  const m = nyParts(nyTimestamp(p.y, p.mo, p.d, 12, 0) + toMon * 86400000);   // siang → aman DST
+  return nyTimestamp(m.y, m.mo, m.d, 6, 0);
+}
 function labelTs(ms){
   if(currentTF==='MN') return ms + 12*3600000;
+  if(currentTF==='W') return weeklyLabelTs(ms);
   return CLOSE_LABEL_TF[currentTF] ? ms + DUR[currentTF] : ms;
 }
 // label tanggal crosshair sumbu-X: "Tue 30 Jun '26 10:00" (ada hari) — hormati timezone chart.
