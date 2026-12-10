@@ -68,5 +68,22 @@
 
   /* modal: muat di layar sempit */
   .dmodal{ max-width:calc(100vw - 16px); }
-  .dmodal.ind-modal-box{ width:calc(100vw - 16px); max-height:calc(100dvh - 32px); }
+  /* modal Indicators = lembar bawah ala TV mobile: kategori jadi chip mendatar di atas daftar
+     selebar layar (dulu dua kolom → nama & deskripsi terbungkus/terpotong). */
+  .ind-modal{ align-items:flex-end; }
+  .dmodal.ind-modal-box{ width:100vw; max-width:100vw; max-height:85dvh; height:85dvh;
+    border-radius:14px 14px 0 0; border-bottom:0; padding-bottom:env(safe-area-inset-bottom); }
+  /* < 16px → iOS men-zoom halaman saat input difokus */
+  .ind-modal-search input{ height:40px; font-size:16px; }
+  .ind-modal-body{ flex-direction:column; }
+  .ind-modal-cats{ width:auto; display:flex; gap:6px; padding:8px 14px; border-right:0;
+    border-bottom:1px solid var(--border); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; flex:none; }
+  .ind-modal-cats::-webkit-scrollbar{ display:none; }
+  .ind-cat{ flex:none; white-space:nowrap; padding:8px 14px; border-radius:16px; font-size:13px;
+    border:1px solid var(--border); }
+  .ind-cat.on{ border-color:transparent; }
+  .ind-modal-list{ padding:4px 6px; }
+  .ind-row{ min-height:52px; padding:8px 10px; }
+  .ind-row-name{ font-size:14px; }
+  .ind-row-desc{ font-size:12px; }
 }
