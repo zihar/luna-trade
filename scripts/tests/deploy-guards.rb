@@ -131,5 +131,32 @@ Dir.mktmpdir do |dir|
                             harap_kode: 0, harap_isi: 'deploy:')
 end
 
+# --- daftar aset web di skrip deploy LENGKAP ---------------------------------------------------
+# Server Go menyajikan dari disk /opt/bar-replay (bukan repo), jadi file web yang lupa disinkron
+# hanya 404 di PRODUKSI — lokal & e2e tetap hijau. Rekaman 2026-12-10: landing.html, privacy.html,
+# site/, manifest.json, sw.js tak pernah ter-deploy → `/` 404 di ponsel tanpa sesi.
+#   - tiap file web di akar repo (html/json/js/webmanifest, selain tooling) wajib ada di WEB_FILES
+#     (index.html dipasang terpisah, terakhir);
+#   - tiap folder akar yang dirujuk halaman/manifest/SW (src/href/"/x/…") wajib ada di WEB_DIRS.
+src_deploy = File.read('deploy/luna-deploy.sh')
+ambil = ->(nama) { (src_deploy[/^#{nama}=\(([^)]*)\)$/, 1] || abort("#{nama}=(…) tak ditemukan")).split }
+web_dirs, web_files = ambil.('WEB_DIRS'), ambil.('WEB_FILES')
+abort 'index.html tak dipasang' unless src_deploy.include?('install -m 0644 "$REPO/index.html"')
+
+tooling = %w[package.json package-lock.json playwright.config.js]
+akar = IO.popen(%w[git ls-files], &:read).lines.map(&:strip).reject { |f| f.include?('/') }
+file_web = akar.select { |f| f =~ /\.(html|json|js|webmanifest)\z/ } - tooling - ['index.html']
+kurang_file = file_web - web_files
+
+halaman = (file_web + ['index.html']).map { |f| File.read(f) }.join("\n")
+dirujuk = halaman.scan(%r{(?:(?:src|href)=["']/?|["'(]/)([a-z][\w-]*)/}).flatten.uniq
+kurang_dir = dirujuk.select { |d| File.directory?(d) } - web_dirs
+
+ok = kurang_file.empty? && kurang_dir.empty?
+puts "#{ok ? 'OK   ' : 'GAGAL'} aset web akar tersinkron deploy (file: #{file_web.size}, folder dirujuk: #{dirujuk.select { |d| File.directory?(d) }.sort.join(' ')})"
+puts "        file belum di WEB_FILES: #{kurang_file.join(' ')}" unless kurang_file.empty?
+puts "        folder belum di WEB_DIRS: #{kurang_dir.join(' ')}" unless kurang_dir.empty?
+gagal += 1 unless ok
+
 puts gagal.zero? ? "\nSEMUA LULUS" : "\n#{gagal} GAGAL"
 exit(gagal.zero? ? 0 : 1)

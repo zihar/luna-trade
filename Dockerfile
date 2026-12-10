@@ -35,6 +35,9 @@ COPY index.html /app/index.html
 COPY css /app/css
 COPY js /app/js
 COPY assets /app/assets
+# Halaman publik + PWA (2026-12-10: dulu lupa → `/` & /manifest.json 404). Daftar = WEB_DIRS/WEB_FILES di luna-deploy.sh.
+COPY site /app/site
+COPY landing.html privacy.html manifest.json sw.js /app/
 
 # Token & kredensial basic-auth disuntik saat run (-e ...), jangan di-bake ke image.
 # BASIC_AUTH_USER + BASIC_AUTH_PASS: kalau kosong, auth dilewati (dev lokal).

@@ -91,7 +91,7 @@ git reset --hard "origin/$BRANCH"
 install -m 0755 /tmp/luna.new "$RUNTIME/bar-replay"
 rm -f /tmp/luna.new
 
-# Sync aset web (yang selama ini di-scp manual): assets/ + css/ + js/, LALU index.html.
+# Sync aset web (yang selama ini di-scp manual): WEB_DIRS + WEB_FILES (di bawah), LALU index.html.
 #
 # URUTANNYA MENGIKAT: index.html dipasang TERAKHIR. Ia satu-satunya file yang menunjuk ke semua
 # yang lain (50 tag <script src> + 11 <link> setelah pemecahan Fase 1 & 2), jadi memasangnya
@@ -119,9 +119,19 @@ sync_dir() {
 	mv "$RUNTIME/$name.new" "$RUNTIME/$name"
 	rm -rf "$RUNTIME/$name.old"
 }
-sync_dir assets
-sync_dir css
-sync_dir js
+# DAFTAR ASET WEB — satu-satunya sumber kebenaran apa yang sampai ke produksi. Server Go menyajikan
+# dari disk RUNTIME, bukan dari repo, jadi file web baru yang tak tercantum di sini = 404 DI PRODUKSI
+# SAJA (lokal & e2e tetap hijau karena serve dari working tree). Rekaman 2026-12-10: landing.html,
+# privacy.html, site/, manifest.json & sw.js tak pernah ter-deploy → `/` 404 bagi pengunjung tanpa
+# sesi (ponsel), PWA tak bisa di-install. Penjaga: scripts/tests/deploy-guards.rb mencocokkan daftar
+# ini dengan file web yang dilacak git di akar repo.
+WEB_DIRS=(assets css js site)
+WEB_FILES=(landing.html privacy.html manifest.json sw.js)
+for d in "${WEB_DIRS[@]}"; do sync_dir "$d"; done
+for f in "${WEB_FILES[@]}"; do
+	[ -f "$REPO/$f" ] || continue
+	install -m 0644 "$REPO/$f" "$RUNTIME/$f.new" && mv "$RUNTIME/$f.new" "$RUNTIME/$f"
+done
 install -m 0644 "$REPO/index.html" "$RUNTIME/index.html"   # TERAKHIR — lihat catatan urutan di atas
 
 # Sync unit bar-replay kalau berubah (mis. ExecStart/hardening baru) → daemon-reload.
