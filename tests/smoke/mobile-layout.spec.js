@@ -217,5 +217,33 @@ for (const [name, vp] of [['potret', iphone.viewport], ['landscape', { width: 84
       expect(over, 'kartu Statistics keluar layar kanan').toBe(0);
       assertNoPageErrors(page);
     });
+
+    // Panel dibuka dengan tinggi tersimpan 210px dulu menelan chart di landscape (chart ±120px dari
+    // layar 390px). Batasnya 45% tinggi .app; lembar Markets ikut berhenti di tepi panel.
+    test('panel dibuka tak menelan chart: tinggi ≤ 45% area, chart ≥ separuh', async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('br_tradesH', '400'));
+      await gotoApp(page);
+      await page.locator('#bottomToggle').tap();
+      await expect(page.locator('#bottompanel')).not.toHaveClass(/collapsed/);
+      const app = await box(page, '.app');
+      const panel = await box(page, '#bottompanel');
+      expect(panel.h, 'tinggi panel Trades').toBeLessThanOrEqual(app.h * 0.45 + 1);
+      expect(panel.h, 'panel tetap berguna').toBeGreaterThan(100);
+      const chart = await box(page, '#chart');
+      expect(chart.h, 'tinggi chart').toBeGreaterThanOrEqual(app.h * 0.5);
+      await page.locator('#toggleMarkets').click();
+      await expect(page.locator('#watchlist')).toBeVisible();
+      expect(Math.abs((await box(page, '#watchlist')).bottom - panel.y), 'Markets berhenti di tepi panel').toBeLessThanOrEqual(2);
+      assertNoPageErrors(page);
+    });
   });
 }
+
+test.describe('desktop — tinggi panel Trades tak dibatasi', () => {
+  test('tinggi tersimpan dipakai apa adanya', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('br_tradesH', '400'));
+    await gotoApp(page);
+    if (await page.locator('#bottompanel').evaluate((e) => e.classList.contains('collapsed'))) await page.locator('#bottomToggle').click();
+    await expect.poll(async () => Math.round((await box(page, '#bottompanel')).h)).toBe(400);
+  });
+});
