@@ -193,7 +193,17 @@ document.querySelectorAll('#dirSeg button').forEach(b=>b.onclick=()=>{
 });
 // tombol eksekusi besar (SELL/BUY 0.xx @ harga)
 $('#execBtn').onclick=()=>submitOrder(orderDir);
-$('#closeAllBtn').onclick=()=>{ if(spActive()){ spCloseAll(); return; } try{ broker.closeMarket(); }catch(e){} };
+// Close All = aksi massal tak bisa dibatalkan (akun live ikut) → wajib konfirmasi, seperti Reset.
+// Di ponsel tombolnya bersebelahan dengan Reset, jadi salah tap mudah terjadi. Tanpa apa pun yang
+// bisa ditutup → tak perlu bertanya.
+function closeAllSummary(){
+  if(spActive()) return { pos:SP.positions.length, pend:0 };
+  return { pos:trades.length, pend:pending?1:0 };
+}
+$('#closeAllBtn').onclick=()=>{ const {pos,pend}=closeAllSummary(); if(!pos && !pend) return;
+  const parts=[]; if(pos) parts.push('close '+pos+' open position'+(pos>1?'s':'')); if(pend) parts.push('cancel the pending order');
+  const msg=parts.join(' and '); if(!confirm(msg.charAt(0).toUpperCase()+msg.slice(1)+'?')) return;
+  if(spActive()){ spCloseAll(); return; } try{ broker.closeMarket(); }catch(e){} };
 // tab Market | Pending
 document.querySelectorAll('#ordType button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#ordType button').forEach(x=>x.classList.toggle('on',x===b));
