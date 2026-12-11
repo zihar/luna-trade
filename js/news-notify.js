@@ -222,8 +222,11 @@ function setNewsOpen(open){
 }
 function toggleNews(){ setNewsOpen($('#newspanel').classList.contains('hidden')); }
 function toggleOrder(){ const op=$('#orderpanel'); const hide=op.style.display!=='none'; op.style.display=hide?'none':''; $('#toggleOrder').classList.toggle('on',!hide); localStorage.setItem('br_orderHidden',hide?'1':'0'); try{ drawDraftLines(); }catch(e){} }
+// tinggi panel Trades saat dilipat = tinggi kepalanya; css/mobile.css menimpa --trades-hc (kepala ponsel
+// lebih tinggi karena target sentuh 36px — dulu dipatok 36px sehingga tab terpotong di bawah layar)
+const TRADES_COLLAPSED_H='var(--trades-hc,36px)';
 function toggleTrades(){ const b=$('#bottompanel'); const c=b.classList.toggle('collapsed');
-  app.style.setProperty('--trades-h', c?'36px':savedTradesH()+'px');
+  app.style.setProperty('--trades-h', c?TRADES_COLLAPSED_H:savedTradesH()+'px');
   $('#bottomToggle').textContent=c?'⏶':'⏷'; $('#toggleTrades').classList.toggle('on',!c);
   localStorage.setItem('br_bottomHidden',c?'1':'0'); try{chart.resize();}catch(e){} if(!c){try{drawEquity();}catch(e){}} }
 $('#toggleMarkets').onclick=toggleMarkets;
@@ -307,6 +310,6 @@ if(localStorage.getItem('br_newsOpen')==='1') setNewsOpen(true);   // restore Ne
 { const oh=localStorage.getItem('br_orderHidden'); const hideOrder=(oh===null?true:oh==='1');
   $('#orderpanel').style.display=hideOrder?'none':''; $('#toggleOrder').classList.toggle('on',!hideOrder); }
 const _coll=$('#bottompanel').classList.contains('collapsed');
-app.style.setProperty('--trades-h', _coll?'36px':savedTradesH()+'px');
+app.style.setProperty('--trades-h', _coll?TRADES_COLLAPSED_H:savedTradesH()+'px');
 $('#toggleTrades').classList.toggle('on',!_coll);
 
