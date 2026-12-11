@@ -88,11 +88,17 @@ test.describe('ponsel potret — modal Indicators', () => {
     await gotoApp(page);
     await page.locator('#indBtn').tap();
     await expect(page.locator('#indModal')).toBeVisible();
+    // .dmodal punya animasi muncul (transform): ukur setelah selesai, dan kategori+daftar dalam
+    // satu frame — dulu diukur terpisah di tengah animasi → selisih ±1px, flaky di beban paralel.
+    await page.locator('.ind-modal-box').evaluate((e) =>
+      Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
     const sheet = await box(page, '.ind-modal-box');
     expect(sheet.w, 'selebar layar').toBeGreaterThan(385);
     expect(sheet.bottom, 'menempel di bawah').toBeGreaterThan(iphone.viewport.height - 2);
-    const cats = await box(page, '#indCats');
-    const list = await box(page, '#indList');
+    const [cats, list] = await page.evaluate(() => ['#indCats', '#indList'].map((sel) => {
+      const r = document.querySelector(sel).getBoundingClientRect();
+      return { y: r.y, w: r.width, bottom: r.bottom };
+    }));
     expect(list.y, 'kategori di atas daftar, bukan kolom kiri').toBeGreaterThanOrEqual(cats.bottom - 1);
     expect(list.w, 'daftar tak berbagi lebar dengan kategori').toBeGreaterThan(370);
     const row = await box(page, '#indList .ind-row');
