@@ -122,4 +122,19 @@
   .dt-cat{ -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
   #dtFlyout{ max-height:calc(100dvh - 16px); overflow-y:auto; overscroll-behavior:contain; }
   .dt-item{ min-height:40px; }
+
+  /* teks minimum 11px (TV mobile tak memakai teks <11px): jam zona, countdown candle, hitungan tab.
+     Pengecualian sengaja: glif ikon (caret ▸, chip bendera, subskrip ƒx) — bukan teks baca. */
+  .tz-clock, .price-timer{ font-size:11px; }
+  .tp-tabs button b{ font-size:11px; }
+  .ipick-kbd{ display:none; }   /* petunjuk tombol "esc" tak berarti di layar sentuh */
+  /* panel yang dibuka (order, akun/statistik, Markets, News) — label mikro naik ke 11px */
+  .op3-pill, .op3-chip, .op-chev, .op3-margin, .op3-margin *, .op3-deal-lbl, .op2-step-val span,
+  .op3-risk, .op3-riskpct, .op3-stage-lbl, .op3-stage-out, .op3-adv>summary,
+  .acctbar .m i, .stat .k,
+  .wl-head, .wl-glbl, .wl-cnt, .wl-showall, .wl-chg, .nmk-toggle,
+  .cal-hero-eyebrow, .cal-implbl, .cal-cur, .cal-fpa i, .cal-dayhead, .cal-dayhead *{ font-size:11px; }
+  /* 11px + letter-spacing lebar desktop memakan header order → nama simbol tergencet; rapatkan */
+  .op3-pill{ padding:0 7px; letter-spacing:.04em; }
+  .op3-chip{ padding:0 5px; letter-spacing:.03em; }
 }

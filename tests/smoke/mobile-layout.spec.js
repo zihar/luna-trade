@@ -247,3 +247,45 @@ test.describe('desktop — tinggi panel Trades tak dibatasi', () => {
     await expect.poll(async () => Math.round((await box(page, '#bottompanel')).h)).toBe(400);
   });
 });
+
+// Teks baca di ponsel minimal 11px (audit 2026-12-10: 23 elemen <11px). Glif ikon dikecualikan.
+test.describe('ponsel potret — ukuran teks minimum', () => {
+  test.use({ viewport: iphone.viewport, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+  // Glif ikon (caret, chip bendera, subskrip ƒx, chevron grup) bukan teks baca → dikecualikan.
+  const scanSmall = () => {
+    const ICON = '.ipick-chip, .dt-caret, .ind-fx sub, .wl-chev';
+    const out = [];
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.matches(ICON)) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+      const cs = getComputedStyle(el), b = el.getBoundingClientRect();
+      if (!b.width || !b.height || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+      if (b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs > 0 && fs < 11) out.push(`${el.id ? '#' + el.id : el.className} ${fs}px "${el.textContent.trim().slice(0, 15)}"`);
+    }
+    return out;
+  };
+
+  test('tak ada teks tampak < 11px', async ({ page }) => {
+    await gotoApp(page);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#priceTimer')).display !== 'none');
+    expect(await page.evaluate(scanSmall)).toEqual([]);
+    assertNoPageErrors(page);
+  });
+
+  // Panel yang dibuka: order, akun + statistik, Markets, News (audit 2026-12-12: label 8–10px).
+  for (const [name, open, tab] of [
+    ['order', '#toggleOrder'], ['trades', '#toggleTrades'], ['stats', '#toggleTrades', '[data-tab=stats]'],
+    ['markets', '#toggleMarkets'], ['news', '#toggleNews'],
+  ]) {
+    test(`panel ${name}: tak ada teks < 11px`, async ({ page }) => {
+      await gotoApp(page);
+      await page.locator(open).click();
+      if (tab) await page.locator(tab).click();
+      await page.waitForTimeout(400); // transisi buka panel
+      expect(await page.evaluate(scanSmall)).toEqual([]);
+      assertNoPageErrors(page);
+    });
+  }
+});
