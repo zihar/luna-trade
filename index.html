@@ -173,8 +173,10 @@
     <div class="raildiv"></div>
     <div class="drawtools" id="drawtools"></div>
     <div class="railspacer"></div>
+    <button class="railbtn rail-fold" id="railCollapse" title="Hide toolbar" aria-label="Hide toolbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button>
   </aside>
   <div class="center">
+    <button type="button" class="rail-unfold" id="railExpand" title="Show toolbar" aria-label="Show toolbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     <div id="chartgrid" class="lay-1">
       <div class="cpanel cpanel-pri" data-slot="0"><div id="chart"><div class="chart-boot" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44"><mask id="lunaBootCut"><rect width="24" height="24" fill="#fff"/><circle cx="15.6" cy="9.4" r="8.4" fill="#000"/></mask><circle class="cl-disc" cx="11.6" cy="12" r="8.4" mask="url(#lunaBootCut)"/></svg></div><div class="chart-brand" aria-hidden="true"><svg class="glyph" viewBox="0 0 24 24" width="16" height="16"><mask id="lunaChartCut"><rect width="24" height="24" fill="#fff"/><circle cx="15.6" cy="9.4" r="8.4" fill="#000"/></mask><circle class="luna-disc" cx="11.6" cy="12" r="8.4" mask="url(#lunaChartCut)"/></svg>Luna&nbsp;Trade</div><div class="chart-legend" id="chartLegend"><button type="button" class="cl-inst" id="clInst" aria-label="Switch instrument"><span class="ipick-pair cl-pair" id="clPair"></span><span class="cl-name" id="clName"></span><span class="cl-tf" id="clTf"></span><svg class="cl-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div></div>
         <div class="replay-watermark" aria-hidden="true">
@@ -489,6 +491,7 @@
 <script src="/js/draw-rail.js"></script>
 <script src="/js/draw-object-tree.js"></script>
 <script src="/js/data-window.js"></script>
+<script src="/js/rail-fold.js"></script>
 <script src="/js/draw-multi-select.js"></script>
 <script src="/js/draw-groups.js"></script>
 <script src="/js/draw-zorder.js"></script>

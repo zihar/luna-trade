@@ -5,7 +5,23 @@
    Desktop sama sekali tak tersentuh: semua aturan di dalam @media ini.
    Pola mengikuti TradingView mobile: toolbar satu baris yang digeser horizontal, chart
    memakai lebar penuh, panel (Markets/News/Alerts/…) jadi lembar menutup chart, bukan kolom. */
+/* tombol lipat/buka rail hanya ada di ponsel (js/rail-fold.js) */
+.rail-fold, .rail-unfold{ display:none; }
+
 @media (max-width:760px), (pointer:coarse) and (max-height:500px){
+
+  /* --- rail bisa dilipat ala TV mobile: « di dasar rail → chart selebar layar, » di tepi kiri
+     chart untuk membukanya. sticky: rail bisa digulir, tombol « tetap terlihat di dasarnya. --- */
+  #rail .rail-fold{ display:flex; position:sticky; bottom:0; margin-top:auto; background:var(--panel); }
+  body.rail-folded .app{ grid-template-columns:0 1fr 0 !important; }
+  body.rail-folded #rail{ display:none; }
+  body.rail-folded #watchlist, body.rail-folded #newspanel,
+  body.rail-folded #alertsPane, body.rail-folded #objTreePane, body.rail-folded #dataWinPane{ left:0; }
+  body.rail-folded .rail-unfold{ display:flex; align-items:center; justify-content:center;
+    position:absolute; z-index:30; left:0; top:50%; transform:translateY(-50%);
+    width:36px; height:48px; padding:0; color:var(--muted); background:var(--panel);
+    border:1px solid var(--border); border-left:0; border-radius:0 12px 12px 0; opacity:.9; }
+  .rail-unfold svg{ width:18px; height:18px; }
   /* 100vh di iOS Safari = tinggi DENGAN address bar → baris bawah (tab Trades) tenggelam. */
   body{ height:100dvh; }
 

@@ -140,7 +140,7 @@ const AREAS = {
       'tests/drawing/40-modal-text.spec.js', 'tests/drawing/41-modal-coords.spec.js', 'tests/smoke/ui-layout-audit.spec.js'],
   },
   shell: {
-    src: ['js/auth-*.js', 'js/theme.js', 'js/toast.js', 'js/shortcuts-help.js', 'js/data-window.js', 'js/watchlist.js', 'js/news-notify.js',
+    src: ['js/auth-*.js', 'js/theme.js', 'js/toast.js', 'js/shortcuts-help.js', 'js/data-window.js', 'js/rail-fold.js', 'js/watchlist.js', 'js/news-notify.js',
       'css/sidebar.css', 'css/news.css', 'css/controls.css', 'css/polish.css', 'css/mobile.css', 'tests/helpers/ui-audit.js'],
     specs: ['tests/smoke/auth-gate.spec.js', 'tests/smoke/toast.spec.js', 'tests/smoke/shortcuts-help.spec.js', 'tests/smoke/data-window.spec.js',
       'tests/smoke/mobile-layout.spec.js',

@@ -289,3 +289,50 @@ test.describe('ponsel potret — ukuran teks minimum', () => {
     });
   }
 });
+
+// Rail kiri bisa dilipat ala TV mobile: « di dasar rail → chart selebar layar; » di tepi kiri
+// chart membukanya lagi; pilihan diingat lintas muat-ulang. Desktop tak punya kedua tombol.
+test.describe('ponsel potret — lipat rail', () => {
+  test.use({ viewport: iphone.viewport, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+
+  test('« melipat rail → chart selebar layar; » membuka lagi; diingat setelah reload', async ({ page }) => {
+    await gotoApp(page);
+    await expect(page.locator('#railExpand')).toBeHidden();
+    const fold = page.locator('#railCollapse');
+    await expect(fold).toBeVisible();
+    await expectInViewport(page, '#railCollapse');
+    const before = (await box(page, '#chart')).w;
+
+    await fold.tap();
+    await expect(page.locator('#rail')).toBeHidden();
+    await expect.poll(async () => (await box(page, '#chart')).w, 'chart melebar selebar rail').toBeGreaterThan(before + 40);
+    expect((await box(page, '#chart')).x, 'chart mulai di tepi kiri').toBeLessThanOrEqual(1);
+    const unfold = page.locator('#railExpand');
+    await expect(unfold).toBeVisible();
+    const ub = await box(page, '#railExpand');
+    expect(Math.min(ub.w, ub.h), 'tab » target sentuh').toBeGreaterThanOrEqual(35.5);
+    expect(ub.x).toBeLessThanOrEqual(1);
+    // panel lembar (Markets) ikut mulai dari tepi kiri, bukan menyisakan celah 44px
+    await page.evaluate(() => document.querySelector('#toggleMarkets').click());
+    await expect(page.locator('#watchlist')).toBeVisible();
+    expect((await box(page, '#watchlist')).x).toBeLessThanOrEqual(1);
+    await page.evaluate(() => document.querySelector('#toggleMarkets').click());
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => typeof chart !== 'undefined' && chart.getDataList().length > 0, null, { timeout: 20000 });
+    await expect(page.locator('#rail'), 'pilihan lipat diingat').toBeHidden();
+
+    await page.locator('#railExpand').tap();
+    await expect(page.locator('#rail')).toBeVisible();
+    await expect(page.locator('#railExpand')).toBeHidden();
+    await expect.poll(async () => (await box(page, '#chart')).w).toBeLessThan(before + 4);
+    await assertNoPageErrors(page);
+  });
+});
+
+test('desktop: tombol lipat rail tak tampil', async ({ page }) => {
+  await gotoApp(page);
+  await expect(page.locator('#railCollapse')).toBeHidden();
+  await expect(page.locator('#railExpand')).toBeHidden();
+  await expect(page.locator('#rail')).toBeVisible();
+});
