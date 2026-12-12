@@ -3,7 +3,7 @@
 //   Esc keluar. Di luar TOOL_SPEC (lihat VARIADIC_TOOLS di tests/helpers/spec.js): tak ada overlay
 //   in-progress saat armed, jadi helper armTool/drawTool generik tak berlaku.
 
-const { test, expect } = require('@playwright/test');
+const { test, expect, devices } = require('@playwright/test');
 const { gotoApp, assertNoPageErrors } = require('../helpers/app');
 const { overlays, openFlyout } = require('../helpers/draw');
 const { chartRect, toPixels } = require('../helpers/chart');
@@ -130,4 +130,49 @@ test('highlighter: goresan sendiri, default tebal & kuning', async ({ page }) =>
   await page.waitForFunction(() => inProgressId != null, null, { timeout: 3000 });
   expect(await page.evaluate(() => brushArmed)).toBeNull();
   assertNoPageErrors(page);
+});
+
+// Ponsel: tanpa jalur sentuh di js/draw-brush.js goresan jari diteruskan ke klinecharts = chart
+// bergeser, tak ada objek (audit iPhone 2026-12-12).
+test.describe('brush dengan jari (iPhone)', () => {
+  const iphone = devices['iPhone 13'];
+  test.use({ viewport: iphone.viewport, isMobile: true, hasTouch: true, userAgent: iphone.userAgent });
+  const touch = (cdp, type, pts) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
+
+  test('goresan jari = satu objek multi-titik, chart tak bergeser; tap = titik; pinch tak menggores', async ({ page }) => {
+    await gotoApp(page);
+    const rect = await chartRect(page);
+    const cdp = await page.context().newCDPSession(page);
+    await arm(page, 'Brush');
+    const vr0 = await page.evaluate(() => chart.getVisibleRange().from);
+    const a = [rect.x + rect.width * 0.3, rect.y + rect.height * 0.5], b = [rect.x + rect.width * 0.6, rect.y + rect.height * 0.35];
+    await touch(cdp, 'touchStart', [a]);
+    for (let i = 1; i <= 12; i++) await touch(cdp, 'touchMove', [[a[0] + (b[0] - a[0]) * i / 12, a[1] + (b[1] - a[1]) * i / 12]]);
+    await touch(cdp, 'touchEnd', []);
+    await page.waitForTimeout(600);
+    let objs = (await overlays(page)).filter((o) => o.name === 'brush');
+    expect(objs.length, 'satu goresan jari = satu objek').toBe(1);
+    expect(objs[0].points.length).toBeGreaterThan(5);
+    expect(await page.evaluate(() => chart.getVisibleRange().from), 'goresan jari tak boleh nge-pan chart').toBe(vr0);
+    const px = await toPixels(page, objs[0].points);
+    expect(Math.abs(rect.x + px[0].x - a[0])).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(rect.y + px[px.length - 1].y - b[1])).toBeLessThanOrEqual(1.5);
+    expect(await page.evaluate(() => brushArmed), 'tetap armed').toBe('brush');
+
+    // tap = objek SATU titik (tanpa titik kembar dari mousedown emulasi)
+    await page.touchscreen.tap(rect.x + rect.width * 0.5, rect.y + rect.height * 0.7);
+    await page.waitForTimeout(600);
+    objs = (await overlays(page)).filter((o) => o.name === 'brush');
+    expect(objs.length).toBe(2);
+    expect(objs[1].points.length).toBe(1);
+
+    // pinch dua jari → bukan goresan
+    await touch(cdp, 'touchStart', [[rect.x + 100, rect.y + 200], [rect.x + 200, rect.y + 300]]);
+    await touch(cdp, 'touchMove', [[rect.x + 90, rect.y + 190], [rect.x + 210, rect.y + 310]]);
+    await touch(cdp, 'touchEnd', []);
+    await page.waitForTimeout(600);
+    expect((await overlays(page)).filter((o) => o.name === 'brush').length).toBe(2);
+    assertNoPageErrors(page);
+  });
 });

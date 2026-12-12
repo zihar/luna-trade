@@ -66,29 +66,70 @@ function disarmBrush(){
   // men-snap X ke candle membuat goresan bertangga. Begitu juga saat badannya diseret (js/draw-tools.js FREEHAND).
   function ptAt(x,y){ const fa=fracAnchorFromPx(x), v=pxToValue(y);
     return (fa && isFinite(fa.dataIndex) && v!=null && isFinite(v)) ? {dataIndex:fa.dataIndex, value:v} : null; }
-  el.addEventListener('mousedown',(e)=>{
-    if(!brushArmed || e.button!==0) return;
-    const tgt=e.target; if(!tgt || tgt.tagName!=='CANVAS') return;
-    const r=el.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  // Awal/lanjut goresan dari koordinat client — dipakai mouse & sentuhan. Balikan true = gestur diambil.
+  function strokeStart(cx,cy,tgt){
+    if(!tgt || tgt.tagName!=='CANVAS') return false;
+    const r=el.getBoundingClientRect(), x=cx-r.left, y=cy-r.top;
     // sumbu harga (di DALAM #chart) & sumbu waktu/pane bawah tetap milik klinecharts
-    const pw=plotWidth(), pb=plotBottom(); if((pw && x>pw) || (pb && y>pb)) return;
-    const p=ptAt(x,y); if(!p) return;
-    e.preventDefault(); e.stopPropagation();
+    const pw=plotWidth(), pb=plotBottom(); if((pw && x>pw) || (pb && y>pb)) return false;
+    const p=ptAt(x,y); if(!p) return false;
     let id=null;
     try{ id=chart.createOverlay(Object.assign({name:brushArmed, points:[p]}, delHooks())); }catch(_){}
-    if(!id) return;
+    if(!id) return true;
     drawIds.push(id); didOf(id);
     try{ applyXDateFlag(chart.getOverlayById(id)); }catch(_){}
     brushStroke={id, pts:[p], last:{x,y}};
-  },{capture:true});
-  window.addEventListener('mousemove',(e)=>{
-    if(!brushStroke) return;
-    const r=el.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+    return true;
+  }
+  function strokeMove(cx,cy){
+    const r=el.getBoundingClientRect(), x=cx-r.left, y=cy-r.top;
     if(Math.hypot(x-brushStroke.last.x, y-brushStroke.last.y)<BRUSH_STEP_PX) return;
     const p=ptAt(x,y); if(!p) return;
     brushStroke.pts.push(p); brushStroke.last={x,y};
     try{ chart.overrideOverlay({id:brushStroke.id, points:brushStroke.pts.slice()}); }catch(_){}
+  }
+  el.addEventListener('mousedown',(e)=>{
+    if(!brushArmed || e.button!==0) return;
+    if(!strokeStart(e.clientX, e.clientY, e.target)) return;
+    e.preventDefault(); e.stopPropagation();
   },{capture:true});
+  window.addEventListener('mousemove',(e)=>{
+    if(brushStroke) strokeMove(e.clientX, e.clientY);
+  },{capture:true});
+  // Sentuhan: tanpa ini goresan jari diteruskan ke klinecharts = pan chart, tak ada objek (audit
+  // ponsel 2026-12-12). Dicegat di CAPTURE window — fase paling awal — supaya klinecharts tak melihat
+  // gesturnya sama sekali; preventDefault menahan gulir halaman & mousedown emulasi sesudah touchend
+  // (yang akan menanam titik kedua). Jari ke-2 (pinch): jari pertama hampir selalu mendarat sedikit
+  // lebih dulu dan sudah memulai goresan → goresan itu DIBUANG (niatnya zoom, bukan menggambar).
+  let touchStroke=false;
+  const dropStroke=()=>{
+    touchStroke=false;
+    const s=brushStroke; brushStroke=null;
+    if(s) try{ chart.removeOverlay({id:s.id}); }catch(_){}   // onRemoved membersihkan drawIds
+  };
+  window.addEventListener('touchstart',(e)=>{
+    if(e.touches.length>1){ if(touchStroke) dropStroke(); return; }
+    touchStroke=false;
+    if(!brushArmed || !el.contains(e.target)) return;
+    const t=e.touches[0];
+    if(!strokeStart(t.clientX, t.clientY, e.target)) return;
+    touchStroke=true;
+    e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
+  },{capture:true, passive:false});
+  window.addEventListener('touchmove',(e)=>{
+    if(!touchStroke) return;
+    if(e.touches.length!==1){ dropStroke(); return; }
+    e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
+    if(brushStroke) strokeMove(e.touches[0].clientX, e.touches[0].clientY);
+  },{capture:true, passive:false});
+  const touchEnd=(e)=>{
+    if(!touchStroke) return;
+    touchStroke=false;
+    e.stopImmediatePropagation(); if(e.cancelable) e.preventDefault();
+    endBrushStroke();
+  };
+  window.addEventListener('touchend', touchEnd, {capture:true, passive:false});
+  window.addEventListener('touchcancel', touchEnd, {capture:true, passive:false});
   window.addEventListener('mouseup', endBrushStroke, {capture:true});
   window.addEventListener('blur', endBrushStroke);
 })();
