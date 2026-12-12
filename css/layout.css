@@ -51,23 +51,27 @@
      Tanpa clip, dokumen 300px lebih lebar dari layar; body overflow:hidden hanya menahan gulir
      pengguna, BUKAN gulir programatik (fokus/Tab/scrollIntoView) → seluruh layar loncat 300px.
      clip (bukan hidden) supaya .app sendiri pun tak jadi wadah gulir. */
-  .app{ flex:1; min-height:0; position:relative; display:grid; overflow:clip;
+  /* --trades-hh = tinggi panel Trades yang DIPAKAI: --trades-h (inline, hasil drag/lipat) dibatasi
+     --trades-max (tak di-set di desktop; css/mobile.css: persen tinggi .app). Semua pembaca tinggi
+     panel memakai --trades-hh supaya grid, pembatas, & panel overlay tetap sejajar. */
+  .app{ --trades-hh:min(var(--trades-h,210px), var(--trades-max,100000px));
+        flex:1; min-height:0; position:relative; display:grid; overflow:clip;
         grid-template-columns:56px 1fr var(--markets-w,300px);
-        grid-template-rows:1fr var(--trades-h,210px);
+        grid-template-rows:1fr var(--trades-hh);
         grid-template-areas:"rail center markets" "rail trades trades"; }
 
   /* pembatas yang bisa digeser (resize Markets & Trades) */
   .rh{ position:absolute; z-index:60; background:transparent; transition:background .12s; }
   .rh:hover,.rh.drag{ background:var(--accent); }
-  .rh-markets{ top:0; bottom:var(--trades-h,210px); width:7px;
+  .rh-markets{ top:0; bottom:var(--trades-hh); width:7px;
                right:calc(var(--markets-w,300px) - 3px); cursor:col-resize; }
   .rh-markets.hidden{ display:none; }
   .rh-trades{ left:56px; right:0; height:7px;
-              bottom:calc(var(--trades-h,210px) - 3px); cursor:row-resize; }
+              bottom:calc(var(--trades-hh) - 3px); cursor:row-resize; }
   #rail{ grid-area:rail; background:var(--panel); border-right:1px solid var(--border);
          display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0; }
   /* panel Alerts — slide-in overlay dari kanan (tak reflow grid); dibuka dari tombol di rail KIRI */
-  #alertsPane, #objTreePane, #dataWinPane{ position:absolute; top:0; bottom:var(--trades-h,210px); right:0;
+  #alertsPane, #objTreePane, #dataWinPane{ position:absolute; top:0; bottom:var(--trades-hh); right:0;
                width:300px; z-index:65; background:var(--panel);
                border-left:1px solid var(--border); display:flex; flex-direction:column;
                transform:translateX(100%); visibility:hidden;   /* tertutup → tak terjangkau Tab */
