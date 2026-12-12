@@ -79,8 +79,25 @@ function suggestLotsFromRisk(){
 // disarankan ukurannya (cermin Live). Hanya `lotsManual` & toggle Risk yang menghentikannya.
 function refreshLotSuggestion(){ if(lotsManual||!$('#riskOn').checked) return; const s=suggestLotsFromRisk(); if(s!=null) setLots(s); }
 // harga dgn pemisah ribuan (ala TradeLocker): 4,117.74 / 1.14088
+// Dibulatkan dgn toFixed — SAMA dgn label harga klinecharts (formatter-nya toFixed). toLocaleString
+// membulatkan representasi desimal (half-expand): mid (bid+ask)/2 berakhiran …5 di digit ekstra (mis.
+// XAU 3732.0085, biner 3732.00849…) jadi …009 di header tapi …008 di chart — ±19% tick XAU beda 1 digit.
 function fmtPx(p){ if(p==null||isNaN(p)) return '—';
-  return (+p).toLocaleString('en-US',{minimumFractionDigits:priceDecimals(),maximumFractionDigits:priceDecimals()}); }
+  const [i,f]=(+p).toFixed(priceDecimals()).split('.');
+  return i.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(f!=null?'.'+f:''); }
+// Harga "terakhir" header (#hdrLast) & judul tab — satu sumber dgn label harga chart. Pasar buka:
+// mid tick = close bar berjalan (pushFormingCandle). Pasar tutup: close bar terakhir chart (candle
+// mid OANDA, dibulatkan OANDA) — mid tick beku terakhir bisa beda 1 digit (USDJPY 161.3845 vs 161.384).
+function lastPxForDisplay(){
+  const lt=liveTicks[inst], q=quoteCache[inst];
+  if(live && marketClosed()){
+    const c=currentCandle(), bar=(formingBar && c && formingBar.timestamp>c.timestamp)?formingBar:c;
+    if(bar && isFinite(bar.close)) return bar.close;
+  }
+  if(lt && isFinite(lt.bid) && isFinite(lt.ask)) return (lt.bid+lt.ask)/2;
+  if(q && isFinite(q.last)) return q.last;
+  return null;
+}
 const usdGrp=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // render ticket order: simbol, tab arah, exec button, SL/TP sub, Init. Margin
 function updateOrderBtns(){ renderOrderPanel(); }
@@ -96,8 +113,8 @@ function renderHeaderPrice(){
     box.classList.remove('has'); lastEl.textContent='—'; chgEl.textContent=''; chgEl.className='hdr-chg'; baEl.textContent=''; return;
   }
   box.classList.add('has');
-  const mid=(bid+ask)/2, chg=q?q.chg:null;
-  lastEl.textContent=fmtPx(mid);
+  const px=lastPxForDisplay(), chg=q?q.chg:null;
+  lastEl.textContent=fmtPx(px!=null?px:(bid+ask)/2);
   if(chg==null){ chgEl.textContent=''; chgEl.className='hdr-chg'; }
   else { const up=chg>=0; chgEl.textContent=(up?'▲ +':'▼ ')+chg.toFixed(2)+'%'; chgEl.className='hdr-chg '+(up?'up':'down'); }
   baEl.textContent=bid.toFixed(dec)+' / '+ask.toFixed(dec);

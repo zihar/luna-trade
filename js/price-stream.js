@@ -25,10 +25,7 @@ function queuePriceRender(){
 const DOC_TITLE_APP='Luna Trade', DOC_TITLE_BASE=document.title;
 function docTitleText(){
   if(!inst) return DOC_TITLE_BASE;
-  const sym=dispSym(inst), lt=liveTicks[inst], q=quoteCache[inst];
-  let px=null;
-  if(lt && isFinite(lt.bid) && isFinite(lt.ask)) px=(lt.bid+lt.ask)/2;
-  else if(q && isFinite(q.last)) px=q.last;
+  const sym=dispSym(inst), q=quoteCache[inst], px=lastPxForDisplay();   // sumber = #hdrLast (js/render.js)
   if(px==null) return DOC_TITLE_BASE;
   let s=sym+' '+fmtPx(px);
   if(q && isFinite(q.chg)) s+=q.chg>=0 ? ' ▲ +'+q.chg.toFixed(2)+'%' : ' ▼ '+q.chg.toFixed(2)+'%';
@@ -37,6 +34,9 @@ function docTitleText(){
 function updateDocTitle(){
   try{ const s=docTitleText(); if(document.title!==s) document.title=s; }catch(e){}
 }
+// Pasar tutup tak ada tick → header tak dirender ulang setelah chart pair baru termuat. Interval yg
+// sama dgn judul ikut menyegarkan header supaya pindah ke close bar chart (lastPxForDisplay).
+setInterval(()=>{ try{ if(marketClosed()) renderHeaderPrice(); }catch(e){} }, 1000);
 setInterval(updateDocTitle, 1000);
 
 function connectPriceStream(){
