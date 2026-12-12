@@ -47,3 +47,49 @@ test('tanpa harga → judul asli halaman dipertahankan', async ({ page }) => {
   expect(r.text).toBe(r.base);
   assertNoPageErrors(page);
 });
+
+// Regresi (2026-12-12): harga header/judul tab beda 1 digit dari label harga chart.
+//  1. Pembulatan: chart (klinecharts) memakai toFixed; header dulu toLocaleString (half-expand desimal).
+//     Mid XAU 3732.0085 (biner 3732.00849…) → chart 3732.008, header dulu 3,732.009.
+//  2. Pasar tutup: header dulu mid tick beku terakhir, chart = close candle mid OANDA (dibulatkan OANDA).
+test('harga header & judul = label harga chart (pembulatan sama)', async ({ page }) => {
+  await gotoApp(page);
+  await page.evaluate(() => { delete liveTicks.XAU_USD; quoteCache.XAU_USD = { last: 3732, chg: 0.1 }; selectSymbol('XAU_USD'); });
+  await page.waitForFunction(() => inst === 'XAU_USD' && priceDecimals() === 3);
+  const r = await page.evaluate(() => {
+    window.__e2e.pushTick({ instrument: 'XAU_USD', bid: 3732.002, ask: 3732.015, time: new Date().toISOString() });
+    renderHeaderPrice();
+    const mid = (3732.002 + 3732.015) / 2;
+    return { chartLabel: mid.toFixed(3), hdr: $('#hdrLast').textContent, title: docTitleText() };
+  });
+  // formatter label harga klinecharts = toFixed → 3732.008; dulu header 3,732.009
+  expect(r.chartLabel).toBe('3732.008');
+  expect(r.hdr).toBe('3,732.008');
+  expect(r.title).toMatch(/^XAUUSD 3,732\.008 /);
+  assertNoPageErrors(page);
+});
+
+test('pasar tutup → header & judul pakai close bar chart, bukan mid tick beku', async ({ page }) => {
+  await gotoApp(page);
+  const r = await page.evaluate(() => {
+    const c = currentCandle(), dec = priceDecimals(), step = Math.pow(10, -dec);
+    // tick beku 1 jam lalu, mid-nya beda 1 digit dari close chart (spt pembulatan OANDA)
+    const m = c.close + step / 2;
+    liveTicks[inst] = { bid: m - step, ask: m + step, time: new Date(Date.now() - 3600e3).toISOString() };
+    renderHeaderPrice();
+    const d = chart.getDataList(), bar = d[d.length - 1];
+    return { closed: marketClosed(), chart: fmtPx(bar.close), hdr: $('#hdrLast').textContent, title: docTitleText(),
+      tickMid: fmtPx(m) };
+  });
+  expect(r.closed).toBe(true);
+  expect(r.hdr).toBe(r.chart);
+  expect(r.title).toContain(' ' + r.chart + ' ');
+  assertNoPageErrors(page);
+});
+
+test('fmtPx: pemisah ribuan & negatif', async ({ page }) => {
+  await gotoApp(page);
+  const r = await page.evaluate(() => { selectSymbol('XAU_USD'); return [fmtPx(1234567.8916), fmtPx(-1234.5), fmtPx(12.3), fmtPx(null)]; });
+  expect(r).toEqual(['1,234,567.892', '-1,234.500', '12.300', '—']);
+  assertNoPageErrors(page);
+});
