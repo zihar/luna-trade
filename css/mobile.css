@@ -7,6 +7,7 @@
    memakai lebar penuh, panel (Markets/News/Alerts/…) jadi lembar menutup chart, bukan kolom. */
 /* tombol lipat/buka rail hanya ada di ponsel (js/rail-fold.js) */
 .rail-fold, .rail-unfold{ display:none; }
+.autoscale-btn{ display:none; }
 
 @media (max-width:760px), (pointer:coarse) and (max-height:500px){
 
@@ -22,6 +23,10 @@
     width:36px; height:48px; padding:0; color:var(--muted); background:var(--panel);
     border:1px solid var(--border); border-left:0; border-radius:0 12px 12px 0; opacity:.9; }
   .rail-unfold svg{ width:18px; height:18px; }
+  /* tombol Auto (js/price-scale.js): hanya selama skala harga manual, mis. setelah geser vertikal */
+  .autoscale-btn.on{ display:flex; align-items:center; position:absolute; z-index:8; min-height:36px;
+    padding:0 12px; font:600 12px/1 var(--font-sans); color:var(--txt); background:var(--panel);
+    border:1px solid var(--border); border-radius:18px; opacity:.92; }
   /* 100vh di iOS Safari = tinggi DENGAN address bar → baris bawah (tab Trades) tenggelam. */
   body{ height:100dvh; }
 

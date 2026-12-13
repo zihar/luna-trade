@@ -184,6 +184,106 @@ function attachAxisTouch(el, c){
 }
 attachPriceScale($('#chart'), chart);
 
+// ===================== geser harga vertikal dengan jari (ala TradingView mobile) =====================
+// klinecharts 9.8.10 di sentuhan hanya menggeser WAKTU: touchMoveEvent cabang 'main' memanggil
+// timeScale.scroll(dx) — itu pun hanya bila |dx| > (y0 − y), jadi seret ke ATAS yang lebih vertikal
+// dari horizontal tak menggeser apa pun. Geser harga vertikal hanya ada di jalur MOUSE dan hanya
+// saat auto-scale sudah mati. TradingView mobile: seret satu jari = geser bebas dua arah; begitu
+// jari bergerak vertikal, auto-scale mati dan harga ikut jari ("Auto" menyala lagi lewat tombol
+// Auto / ketuk 2× sumbu harga).
+// Caranya: bungkus touchStartEvent/touchMoveEvent instance ChartEvent (dipanggil dinamis oleh event
+// handler klinecharts) — tak ada event palsu. Yang TIDAK digeser: seret objek gambar/garis (overlay
+// kena di touchstart), crosshair (tekan lama/tap), menggambar (js/touch-input.js menahan touchmove),
+// sumbu (attachAxisTouch menelannya), pinch (dua jari).
+const PAN_V_ENGAGE_PX = 12;   // selama auto-scale hidup: getaran vertikal < ini tak mematikannya
+function attachTouchPan(c){
+  const ce = c._chartEvent;
+  if(!ce || typeof ce.touchStartEvent !== 'function' || typeof ce.touchMoveEvent !== 'function' ||
+     typeof ce._findWidgetByEvent !== 'function' || typeof ce._makeWidgetEvent !== 'function') return;
+  let pan = null;
+  const origStart = ce.touchStartEvent, origMove = ce.touchMoveEvent;
+  ce.touchStartEvent = function(t){
+    pan = null;
+    // Cabang "kena overlay" klinecharts keluar SEBELUM menyetel _startScrollCoordinate → nilai sisa
+    // sentuhan sebelumnya tertinggal. Dikosongkan dulu supaya "masih null" = objek yang ditekan.
+    this._startScrollCoordinate = null;
+    const r = origStart.call(this, t);
+    try{
+      const w = this._findWidgetByEvent(t);
+      if(w.widget && w.widget.getName() === 'main' && this._startScrollCoordinate && this._touchCoordinate === null){
+        const ax = w.pane.getAxisComponent();
+        const rg = ax && ax.getScrollZoomEnabled && ax.getScrollZoomEnabled() ? ax.getRange() : null;
+        if(rg && isFinite(rg.range)) pan = {ax, h: w.pane.getBounding().height, y0: t.pageY,
+          base: {from: rg.from, to: rg.to, range: rg.range}, engaged: !ax.getAutoCalcTickFlag()};
+      }
+    }catch(err){ pan = null; }
+    return r;
+  };
+  ce.touchMoveEvent = function(t){
+    const r = origMove.call(this, t);
+    if(!pan || this._touchCoordinate !== null || !this._startScrollCoordinate) return r;   // crosshair
+    try{
+      const w = this._findWidgetByEvent(t), st = this._startScrollCoordinate;
+      if(w.widget && w.widget.getName() === 'main'){
+        // horizontal yang dilewati klinecharts (seret ke atas) — scroll() absolut dari startScroll
+        const s = this._makeWidgetEvent(t, w.widget);
+        if(!(Math.abs(st.x - s.x) > st.y - s.y)) this._chart.getChartStore().getTimeScaleStore().scroll(s.x - st.x);
+      }
+      const dy = t.pageY - pan.y0;
+      if(!pan.engaged){ if(Math.abs(dy) < PAN_V_ENGAGE_PX) return r; pan.engaged = true; }
+      const ax = pan.ax, b = pan.base;
+      const d = b.range * (ax.isReverse && ax.isReverse() ? -dy : dy) / pan.h;   // = rumus drag mouse klinecharts
+      const from = b.from + d, to = b.to + d;
+      const realFrom = ax.convertToRealValue(from), realTo = ax.convertToRealValue(to);
+      ax.setRange({from, to, range: to-from, realFrom, realTo, realRange: realTo-realFrom});
+      c.adjustPaneViewport(false, true, true, true);
+    }catch(err){}
+    return r;
+  };
+  window.addEventListener('touchstart', (e) => { if(e.touches.length > 1) pan = null; }, {capture:true, passive:true});
+}
+try{ attachTouchPan(chart); }catch(e){}
+
+// Tombol "Auto" (ponsel): muncul di pojok kanan-bawah area plot selama skala harga pane candle
+// manual — satu-satunya petunjuk bahwa geser vertikal tadi membekukan skala. Tap = auto-scale lagi.
+// Status dibaca ulang setiap kali sumbu mana pun memanggil setRange/setAutoCalcTickFlag (prototipe
+// dibungkus sekali; dijadwalkan per frame).
+function candleAxis(){
+  try{ const p = chart.getAllDrawPanes().find(p => p.getId() === 'candle_pane'); return p ? p.getAxisComponent() : null; }catch(e){ return null; }
+}
+let autoBtnRaf = 0;
+function refreshAutoScaleBtn(){
+  autoBtnRaf = 0;
+  const btn = $('#autoScaleBtn'), ax = candleAxis();
+  if(!btn || !ax) return;
+  const manual = !ax.getAutoCalcTickFlag();
+  btn.classList.toggle('on', manual);
+  if(!manual) return;
+  try{
+    const host = $('#chart'), rect = host.getBoundingClientRect();
+    btn.style.right = Math.round(rect.width - plotRightEdge(chart, rect) + 6) + 'px';
+    btn.style.bottom = Math.round(chart.getXAxisPane().getBounding().height + 6) + 'px';
+  }catch(e){}
+}
+function scheduleAutoScaleBtn(){ if(!autoBtnRaf) autoBtnRaf = requestAnimationFrame(refreshAutoScaleBtn); }
+function restoreAutoScale(){
+  const ax = candleAxis(); if(!ax) return;
+  try{ ax.setAutoCalcTickFlag(true); chart.adjustPaneViewport(false, true, true, true); }catch(e){}
+  scheduleAutoScaleBtn();
+}
+(function watchAutoScale(){
+  const ax = candleAxis(), proto = ax && Object.getPrototypeOf(ax);
+  if(!proto || proto.__lunaAutoWatch) return;
+  ['setRange', 'setAutoCalcTickFlag'].forEach(k => {
+    const orig = proto[k]; if(typeof orig !== 'function') return;
+    proto[k] = function(){ const r = orig.apply(this, arguments); scheduleAutoScaleBtn(); return r; };
+  });
+  proto.__lunaAutoWatch = true;
+  const btn = $('#autoScaleBtn');
+  if(btn) btn.addEventListener('click', restoreAutoScale);
+  scheduleAutoScaleBtn();
+})();
+
 // ===================== mode skala harga: Regular / Percent / Logarithmic + Invert =====================
 //
 // Ala TV: menu klik-kanan SUMBU harga pane candle (js/context-menu.js) + hotkey ⌥P / ⌥L / ⌥I
